@@ -238,7 +238,7 @@
     </div>
 
 <!-- Edit Page Modal – Bootstrap style -->
-<div class="modal fade" id="editPageModal" tabindex="-1" aria-labelledby="editPageModalLabel" aria-hidden="true">
+<div class="modal fade" id="editPageModal" tabindex="-1" aria-labelledby="editPageModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-xl"> <!-- extra large for Quill -->
     <div class="modal-content">
         <span class="close" onclick="closeModal('editPageModal')">×</span>
@@ -326,7 +326,7 @@
         </form>
       </div>
       <div class="modal-footer">
-        <button type="submit" form="editPageForm" class="btn btn-primary">Save Changes</button>
+        <button type="button" onclick="savePageEdit()" class="btn btn-primary">Save Changes</button>
       </div>
     </div>
   </div>
@@ -538,42 +538,47 @@
     }
 
     // ─── Edit Wiki Page ──────────────────────────────────────────────
+    var currentEditPageId = null; // track which page is being edited
+
     function editPage(id, title) {
-        fetch(`/admin/pages/${id}/edit`)
-            .then(res => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load page`);
+        fetch('/admin/pages/' + id + '/edit')
+            .then(function(res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status + ': Failed to load page');
                 return res.json();
             })
-            .then(page => {
-                // Fill form fields (using correct IDs from your HTML)
-                const idEl    = document.getElementById('editPageId');
-                const titleEl = document.getElementById('editTitle');
-                const slugEl  = document.getElementById('editSlug');
-                const categoryEl = document.getElementById('editCategory');
-                const eventExpiryEl = document.getElementById('editEventExpiry');
-                const eventLocationEl = document.getElementById('editEventLocation');
+            .then(function(page) {
+                currentEditPageId = page.id;
 
-                if (idEl)    idEl.value    = page.id;
-                if (titleEl) titleEl.value = page.title || '';
-                if (slugEl)  slugEl.value  = page.slug || '';
-                if (categoryEl) categoryEl.value = page.category || '';
+                var idEl            = document.getElementById('editPageId');
+                var titleEl         = document.getElementById('editTitle');
+                var slugEl          = document.getElementById('editSlug');
+                var categoryEl      = document.getElementById('editCategory');
+                var difficultyEl    = document.getElementById('editDifficulty');
+                var summaryEl       = document.getElementById('editSummary');
+                var proTipsEl       = document.getElementById('editProTips');
+                var eventExpiryEl   = document.getElementById('editEventExpiry');
+                var eventLocationEl = document.getElementById('editEventLocation');
 
-                // Handle event-specific fields
-                if (eventExpiryEl && page.event_expiry) {
-                    eventExpiryEl.value = page.event_expiry;
-                }
-                if (eventLocationEl && page.event_location) {
-                    eventLocationEl.value = page.event_location;
-                }
+                if (idEl)            idEl.value            = page.id;
+                if (titleEl)         titleEl.value         = page.title || '';
+                if (slugEl)          slugEl.value          = page.slug || '';
+                if (categoryEl)      categoryEl.value      = page.category || '';
+                if (difficultyEl)    difficultyEl.value    = page.difficulty || 'Beginner';
+                if (summaryEl)       summaryEl.value       = page.summary || '';
+                if (proTipsEl)       proTipsEl.value       = page.pro_tips || '';
+                if (eventExpiryEl && page.event_expiry)   eventExpiryEl.value   = page.event_expiry;
+                if (eventLocationEl && page.event_location) eventLocationEl.value = page.event_location;
 
-                // Show/hide event fields based on category
                 toggleEventFields('edit');
 
                 // Show modal
-                const modal = document.getElementById('editPageModal');
-                if (modal) modal.style.display = 'block';
+                var modal = document.getElementById('editPageModal');
+                if (modal) {
+                    var bsModal = bootstrap.Modal.getOrCreateInstance(modal);
+                    bsModal.show();
+                }
 
-                // Initialize Quill for edit (once)
+                // Initialize Quill for edit (once only)
                 if (!editQuill) {
                     editQuill = new Quill('#editQuillEditor', {
                         theme: 'snow',
@@ -593,49 +598,51 @@
 
                 // Load content safely
                 try {
-                    const delta = JSON.parse(page.content || '[]');
+                    var delta = JSON.parse(page.content || '[]');
                     editQuill.setContents(delta);
                 } catch (e) {
-                    console.warn('Content not valid Delta – using HTML fallback');
+                    console.warn('Content not valid Delta - using HTML fallback');
                     editQuill.root.innerHTML = page.content || '';
                 }
-
-                // Handle form submit via AJAX
-                const editForm = document.getElementById('editPageForm');
-                if (editForm) {
-                    editForm.onsubmit = function(e) {
-                        e.preventDefault();
-
-                        // Save Quill content to hidden field
-                        document.getElementById('editContent').value = editQuill.root.innerHTML;
-
-                        const formData = new FormData(editForm);
-
-                        fetch(`/admin/pages/${page.id}/update`, {
-                            method: 'POST',
-                            body: formData
-                        })
-                        .then(r => r.json())
-                        .then(data => {
-                            if (data.success) {
-                                alert('Page updated successfully!');
-                                modal.style.display = 'none';
-                                location.reload(); // refresh admin list
-                            } else {
-                                alert('Save failed: ' + (data.error || 'Unknown error'));
-                            }
-                        })
-                        .catch(err => {
-                            console.error('Save error:', err);
-                            alert('Error saving page: ' + err.message);
-                        });
-                    };
-                }
             })
-            .catch(err => {
+            .catch(function(err) {
                 console.error('Edit page fetch error:', err);
                 alert('Error loading page: ' + err.message);
             });
+    }
+
+    function savePageEdit() {
+        if (!currentEditPageId) { alert('No page loaded.'); return; }
+
+        var editForm = document.getElementById('editPageForm');
+        if (!editForm) { alert('Form not found.'); return; }
+
+        // Flush Quill content to hidden textarea
+        if (editQuill) {
+            document.getElementById('editContent').value = editQuill.root.innerHTML;
+        }
+
+        var formData = new FormData(editForm);
+
+        fetch('/admin/pages/' + currentEditPageId + '/update', {
+            method: 'POST',
+            body: formData
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                alert('Page updated successfully!');
+                var modal = document.getElementById('editPageModal');
+                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
+                location.reload();
+            } else {
+                alert('Save failed: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(function(err) {
+            console.error('Save error:', err);
+            alert('Error saving page: ' + err.message);
+        });
     }
 
     // ─── Delete NPC ──────────────────────────────────────────────────
@@ -753,7 +760,6 @@
         }
     }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
 <script src="/js/admin.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
