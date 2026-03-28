@@ -49,27 +49,130 @@
   </div>
 </header>
 
+<style>
+  /* ── Dropdown nav ─────────────────────────────────────────────── */
+  nav ul li.has-dropdown { position: relative; }
+
+  nav ul li.has-dropdown > a::after {
+    content: ' ▾';
+    font-size: 0.7em;
+    opacity: 0.7;
+  }
+
+  nav ul li.has-dropdown .dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    background: #0d1117;
+    border: 1px solid rgba(0,255,255,0.25);
+    border-radius: 8px;
+    padding: 0.4rem 0;
+    z-index: 999;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    list-style: none;
+    margin: 0;
+  }
+
+  nav ul li.has-dropdown .dropdown li a {
+    display: block;
+    padding: 0.55rem 1.1rem;
+    color: #ccc;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  nav ul li.has-dropdown .dropdown li a:hover {
+    color: var(--cyan);
+    background: rgba(0,255,255,0.07);
+  }
+
+  /* Show on hover — desktop */
+  @media (min-width: 769px) {
+    nav ul li.has-dropdown:hover .dropdown { display: block; }
+  }
+
+  /* Mobile: dropdowns expand inline when parent clicked */
+  @media (max-width: 768px) {
+    nav ul li.has-dropdown .dropdown {
+      position: static;
+      display: none;
+      border: none;
+      border-left: 2px solid rgba(0,255,255,0.3);
+      border-radius: 0;
+      margin-left: 1rem;
+      padding: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    nav ul li.has-dropdown.open .dropdown { display: block; }
+    nav ul li.has-dropdown .dropdown li a { padding: 0.4rem 0.8rem; font-size: 0.82rem; }
+  }
+</style>
+
 <nav>
   <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
     ☰ Menu <span class="nav-arrow">▾</span>
   </button>
   <ul id="navMenu">
     <li><a href="/">Home</a></li>
-    <li><a href="/category/startup">Start Here</a></li>
-    <li><a href="/category/earn">Earn $PIXEL</a></li>
-    <li><a href="/category/mastery">Mastery</a></li>
-    <li><a href="/topics">Topics</a></li>
-    <li><a href="/tweets">Dojo Picks</a></li>
-    <li><a href="/npcs-map">NPCs & Map</a></li>
-    <li><a href="/events">Events</a></li>
-    <li><a href="/amas">AMAs</a></li>
+
+    <li class="has-dropdown">
+      <a href="#" onclick="return false;">Wiki</a>
+      <ul class="dropdown">
+        <li><a href="/category/startup">Start Here</a></li>
+        <li><a href="/category/earn">Earn $PIXEL</a></li>
+        <li><a href="/category/mastery">Mastery</a></li>
+        <li><a href="/topics">Topics</a></li>
+        <li><a href="/tweets">Dojo Picks</a></li>
+        <li><a href="/events">Events</a></li>
+        <li><a href="/npcs-map">NPCs &amp; Map</a></li>
+        <li><a href="/amas">AMAs</a></li>
+      </ul>
+    </li>
+
+    <li class="has-dropdown">
+      <a href="#" onclick="return false;">Merch</a>
+      <ul class="dropdown">
+        <li><a href="/merch">Merch Store</a></li>
+        <li><a href="/merch/nft-merch">NFT Merch</a></li>
+      </ul>
+    </li>
+
   </ul>
 </nav>
 
+<!-- ─── Announcement Bar ──────────────────────────────────────────────────────
+     Controlled from Admin → Site tab.
+     Only renders when announcement.enabled is true AND message is not empty.
+     Server sets res.locals.announcement on every request via middleware.
+──────────────────────────────────────────────────────────────────────────── -->
+<% if (locals.announcement && announcement.enabled && announcement.message) { %>
+<div id="announcement-bar" style="
+  background: #ff1493;
+  color: #fff;
+  text-align: center;
+  padding: 0.35rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  margin: 0;
+">
+  <%= announcement.message %>
+  <% if (announcement.link) { %>
+    &nbsp;<a href="<%= announcement.link %>" style="color:#fff;text-decoration:underline;white-space:nowrap;">Shop Now →</a>
+  <% } %>
+</div>
+<% } %>
+
 
 <script>
-  window.addEventListener('load', () => {
-    const widget = document.getElementById('price-widget-container');
+  window.addEventListener('load', function() {
+    var widget = document.getElementById('price-widget-container');
     if (widget) widget.style.opacity = '1';
   });
 
@@ -94,5 +197,17 @@
         btn.setAttribute('aria-expanded', open);
       });
     }
+
+    // Mobile: tap Wiki/Merch parent to expand dropdown inline
+    var dropdownParents = document.querySelectorAll('nav ul li.has-dropdown > a');
+    dropdownParents.forEach(function(parentLink) {
+      parentLink.addEventListener('click', function(e) {
+        // Only intercept on mobile
+        if (window.innerWidth > 768) return;
+        e.preventDefault();
+        var li = parentLink.parentElement;
+        li.classList.toggle('open');
+      });
+    });
   })();
 </script>
