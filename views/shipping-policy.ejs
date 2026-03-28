@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shipping &amp; Returns Policy — Pixels Dojo Merch</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dark-bg: #0a0e1a;
+      --card-bg: #111827;
+      --cyan:    #00ffff;
+      --yellow:  #edff84;
+      --purple:  #7c3aed;
+    }
+    body { background: var(--dark-bg); color: #e4e4e4; min-height: 100vh; }
+    .policy-wrap {
+      max-width: 780px; margin: 0 auto;
+      padding: 3rem 1.5rem 6rem;
+    }
+    .policy-back {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      color: var(--cyan); text-decoration: none; font-size: 0.85rem;
+      margin-bottom: 2rem; opacity: 0.7; transition: opacity 0.2s;
+    }
+    .policy-back:hover { opacity: 1; }
+    .policy-heading {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(0.75rem, 2vw, 1rem);
+      color: var(--yellow);
+      margin-bottom: 0.5rem;
+      line-height: 1.6;
+    }
+    .policy-updated {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.3);
+      margin-bottom: 3rem;
+    }
+    .policy-section {
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 1.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .policy-section-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.6rem;
+      color: var(--cyan);
+      letter-spacing: 0.1em;
+      margin-bottom: 1.1rem;
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .policy-section p {
+      font-size: 0.87rem;
+      color: rgba(255,255,255,0.7);
+      line-height: 1.85;
+      margin-bottom: 0.85rem;
+    }
+    .policy-section p:last-child { margin-bottom: 0; }
+    .policy-section ul {
+      padding-left: 1.25rem;
+      margin: 0.5rem 0 0.85rem;
+    }
+    .policy-section ul li {
+      font-size: 0.87rem;
+      color: rgba(255,255,255,0.7);
+      line-height: 1.85;
+      margin-bottom: 0.35rem;
+    }
+    .policy-section strong { color: #fff; }
+    .policy-section a { color: var(--cyan); text-decoration: none; }
+    .policy-section a:hover { text-decoration: underline; }
+    .highlight-box {
+      background: rgba(0,255,255,0.05);
+      border: 1px solid rgba(0,255,255,0.15);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-top: 0.75rem;
+    }
+    .highlight-box p {
+      margin-bottom: 0 !important;
+      color: rgba(0,255,255,0.85) !important;
+    }
+    .delivery-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.82rem;
+    }
+    .delivery-table th {
+      color: var(--cyan);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(0,255,255,0.2);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .delivery-table td {
+      padding: 0.55rem 0.75rem;
+      color: rgba(255,255,255,0.65);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .delivery-table tr:last-child td { border-bottom: none; }
+    .contact-strip {
+      margin-top: 2rem;
+      padding: 1.25rem 1.5rem;
+      background: rgba(124,58,237,0.08);
+      border: 1px solid rgba(124,58,237,0.2);
+      border-radius: 12px;
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.7;
+      text-align: center;
+    }
+    .contact-strip a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+    .contact-strip a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+<%- include('partials/header') %>
+
+<div class="policy-wrap">
+
+  <a href="/merch" class="policy-back">← Back to Merch Store</a>
+
+  <h1 class="policy-heading">Shipping &amp; Returns Policy</h1>
+  <p class="policy-updated">Last updated: March 2026</p>
+
+  <!-- Print on demand -->
+  <div class="policy-section">
+    <div class="policy-section-title">🎨 Print-on-Demand Production</div>
+    <p>Every item in the Pixels Dojo merch store is <strong>made to order</strong>. Your NFT design is printed specifically for you after you place your order — we don't hold stock.</p>
+    <p>Production is handled by <strong>Printful</strong>, a global print-on-demand fulfilment partner. Once your order is submitted, Printful begins production and ships directly to you.</p>
+    <div class="highlight-box">
+      <p>⏱ <strong>Production time: 2–7 business days</strong> before your order ships. This is in addition to delivery time.</p>
+    </div>
+  </div>
+
+  <!-- Shipping -->
+  <div class="policy-section">
+    <div class="policy-section-title">🚚 Shipping &amp; Delivery</div>
+    <p>We ship worldwide. Shipping rates and available methods are calculated at checkout based on your country and the items in your cart.</p>
+    <p>Estimated delivery times after dispatch:</p>
+    <table class="delivery-table">
+      <thead>
+        <tr>
+          <th>Region</th>
+          <th>Estimated Delivery</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>United States</td><td>5–10 business days</td></tr>
+        <tr><td>Europe</td><td>7–14 business days</td></tr>
+        <tr><td>United Kingdom</td><td>7–14 business days</td></tr>
+        <tr><td>Australia / NZ</td><td>10–20 business days</td></tr>
+        <tr><td>South Africa</td><td>10–21 business days</td></tr>
+        <tr><td>Rest of World</td><td>10–30 business days</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:1rem;">These are estimates — actual delivery may vary due to customs, local postal delays, or peak periods. <strong>Tracking information</strong> will be emailed to you directly by Printful once your order ships.</p>
+  </div>
+
+  <!-- Customs -->
+  <div class="policy-section">
+    <div class="policy-section-title">🌍 Customs &amp; Import Duties</div>
+    <p>International orders may be subject to customs fees, import duties, or taxes imposed by your country. These charges are <strong>not included in our prices or shipping costs</strong> and are the responsibility of the customer.</p>
+    <p>We have no control over customs processes and cannot predict whether your order will be subject to additional charges. Please check with your local customs office if you are unsure.</p>
+  </div>
+
+  <!-- Returns -->
+  <div class="policy-section">
+    <div class="policy-section-title">↩️ Returns &amp; Exchanges</div>
+    <p>Because every item is <strong>custom-printed with your NFT design</strong>, we are unable to accept returns or exchanges for:</p>
+    <ul>
+      <li>Change of mind</li>
+      <li>Incorrect size selected at checkout</li>
+      <li>Colour variations due to screen calibration differences</li>
+    </ul>
+    <p>We will gladly replace or refund your order if:</p>
+    <ul>
+      <li><strong>The item arrives damaged</strong> or with a manufacturing defect</li>
+      <li><strong>The print quality is poor</strong> or significantly different from what was designed</li>
+      <li><strong>You received the wrong item</strong></li>
+    </ul>
+    <p>To request a replacement or refund for a defective item, please contact us within <strong>14 days of receiving your order</strong> with a photo of the issue.</p>
+  </div>
+
+  <!-- Lost / missing -->
+  <div class="policy-section">
+    <div class="policy-section-title">📦 Lost or Missing Orders</div>
+    <p>If your tracking shows your order has been delivered but you haven't received it, please check with neighbours and your local post office first.</p>
+    <p>If your order is genuinely lost in transit, contact us and we will work with Printful to investigate and arrange a replacement or refund where applicable.</p>
+    <p>Orders that show as delivered but are claimed as missing may require additional verification before a replacement is issued.</p>
+  </div>
+
+  <!-- Cancellations -->
+  <div class="policy-section">
+    <div class="policy-section-title">❌ Order Cancellations</div>
+    <p>Once an order has been submitted and sent to Printful for production, <strong>it cannot be cancelled</strong>. Production begins quickly after payment is confirmed.</p>
+    <p>If you believe you made an error, contact us as soon as possible — we may be able to cancel before production begins, but this cannot be guaranteed.</p>
+  </div>
+
+  <!-- Sizing -->
+  <div class="policy-section">
+    <div class="policy-section-title">📐 Sizing</div>
+    <p>Size guides are available on each product page. All sizes are <strong>unisex</strong> — when in doubt, size up. We recommend reviewing the size guide carefully before ordering as we cannot accept returns for incorrect size selection.</p>
+  </div>
+
+  <!-- Contact -->
+  <div class="contact-strip">
+    Questions about your order? We're here to help.<br>
+    Contact us on <a href="https://discord.gg/pGx6qeV3" target="_blank">Discord</a> or email
+    <a href="mailto:support@pixelsdojo.xyz">support@pixelsdojo.xyz</a><br>
+    <span style="font-size:0.75rem;color:rgba(255,255,255,0.3);margin-top:0.4rem;display:block;">We aim to respond within 48 hours.</span>
+  </div>
+
+</div>
+
+<%- include('partials/footer') %>
+
+</body>
+</html>

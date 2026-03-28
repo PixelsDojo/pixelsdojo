@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <style>
+    /* ── ROOT ── */
+    :root {
+      --rental-bg:      #0a0e1a;
+      --rental-card:    #0f1628;
+      --rental-border:  rgba(0,255,255,0.15);
+      --cyan:           #00ffff;
+      --yellow:         #edff84;
+      --green:          #41e114;
+      --purple:         #7c3aed;
+      --red:            #ef4444;
+      --mono:           'Share Tech Mono', monospace;
+      --pixel:          'Press Start 2P', monospace;
+    }
+
+    body { background: var(--rental-bg); color: #e4e4e4; }
+
+    /* ── SCANLINE OVERLAY ── */
+    .rental-page { position: relative; min-height: 100vh; }
+    .rental-page::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,255,0.012) 2px,
+        rgba(0,255,255,0.012) 4px
+      );
+    }
+
+    /* ── HERO ── */
+    .rental-hero {
+      position: relative; overflow: hidden;
+      padding: 3rem 2rem 2.5rem;
+      background: linear-gradient(160deg, #0a0e1a 0%, #0d1535 50%, #0a0e1a 100%);
+      border-bottom: 1px solid var(--rental-border);
+    }
+    .rental-hero::before {
+      content: '';
+      position: absolute; top: -40%; left: -10%; width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(0,255,255,0.06) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .rental-hero::after {
+      content: '';
+      position: absolute; bottom: -40%; right: 0%; width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(124,58,237,0.08) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .hero-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 3rem; align-items: center;
+      position: relative; z-index: 1;
+    }
+    @media (max-width: 820px) { .hero-inner { grid-template-columns: 1fr; gap: 2rem; } }
+
+    .hero-eyebrow {
+      font-family: var(--mono); font-size: 0.72rem;
+      color: var(--cyan); letter-spacing: 0.15em;
+      text-transform: uppercase; margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .hero-eyebrow::before {
+      content: ''; width: 24px; height: 1px; background: var(--cyan);
+    }
+    .hero-title {
+      font-family: var(--pixel); font-size: clamp(0.9rem, 2.2vw, 1.4rem);
+      color: #fff; line-height: 1.8; margin-bottom: 1rem;
+    }
+    .hero-title span { color: var(--yellow); }
+    .hero-sub {
+      font-size: 0.92rem; line-height: 1.85;
+      color: rgba(255,255,255,0.65); margin-bottom: 1.75rem;
+    }
+
+    /* Hero terminal box */
+    .hero-terminal {
+      background: #060b18;
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 0 40px rgba(0,255,255,0.08), inset 0 1px 0 rgba(0,255,255,0.1);
+    }
+    .terminal-bar {
+      background: #0d1535;
+      border-bottom: 1px solid rgba(0,255,255,0.12);
+      padding: 0.5rem 0.85rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .terminal-dot.red    { background: #ef4444; }
+    .terminal-dot.yellow { background: #edff84; }
+    .terminal-dot.green  { background: #41e114; }
+    .terminal-label {
+      font-family: var(--mono); font-size: 0.6rem;
+      color: rgba(0,255,255,0.4); margin-left: auto; letter-spacing: 0.1em;
+    }
+    .terminal-body { padding: 1.25rem 1.1rem; }
+    .terminal-line {
+      font-family: var(--mono); font-size: 0.72rem;
+      color: rgba(255,255,255,0.6); margin-bottom: 0.5rem;
+      display: flex; gap: 0.75rem;
+    }
+    .terminal-line .key   { color: rgba(0,255,255,0.5); min-width: 140px; }
+    .terminal-line .val   { color: #fff; }
+    .terminal-line .val.green  { color: var(--green); }
+    .terminal-line .val.yellow { color: var(--yellow); }
+    .terminal-line .val.cyan   { color: var(--cyan); }
+    .terminal-cursor {
+      display: inline-block; width: 8px; height: 13px;
+      background: var(--cyan); margin-left: 4px;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ── WALLET CONNECT ── */
+    .btn-connect-rental {
+      background: var(--yellow); color: #0a0e1a;
+      font-family: var(--pixel); font-size: 0.65rem;
+      padding: 0.9rem 2rem; border-radius: 50px; border: none;
+      cursor: pointer; transition: all 0.2s;
+      box-shadow: 0 4px 20px rgba(237,255,132,0.3);
+      display: inline-flex; align-items: center; gap: 0.6rem;
+    }
+    .btn-connect-rental:hover {
+      background: var(--cyan); transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(0,255,255,0.3);
+    }
+    .wallet-connected-bar {
+      display: none; align-items: center; gap: 0.75rem;
+      background: rgba(0,255,255,0.06);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 50px; padding: 0.5rem 1rem;
+      font-family: var(--mono); font-size: 0.78rem; color: var(--cyan);
+    }
+    .wallet-connected-bar.show { display: flex; }
+    .wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse-dot 2s infinite; }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      background: #0d1228;
+      border-bottom: 1px solid var(--rental-border);
+      padding: 1rem 2rem;
+    }
+    .stats-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; gap: 2rem; flex-wrap: wrap; align-items: center;
+    }
+    .stat-item {
+      display: flex; flex-direction: column; gap: 0.2rem;
+    }
+    .stat-label {
+      font-family: var(--mono); font-size: 0.58rem;
+      color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .stat-value {
+      font-family: var(--mono); font-size: 1.1rem;
+      color: var(--cyan); font-weight: 700;
+    }
+    .stat-divider {
+      width: 1px; height: 32px;
+      background: rgba(0,255,255,0.12);
+    }
+    @media (max-width: 600px) { .stat-divider { display: none; } }
+
+    /* ── MAIN LAYOUT ── */
+    .rental-main {
+      max-width: 1100px; margin: 0 auto;
+      padding: 2.5rem 2rem; position: relative; z-index: 1;
+    }
+
+    /* ── SECTION HEADERS ── */
+    .section-head {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .section-title {
+      font-family: var(--pixel); font-size: 0.62rem;
+      color: var(--yellow); letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    .section-line { flex: 1; height: 1px; background: rgba(0,255,255,0.12); }
+    .section-count {
+      font-family: var(--mono); font-size: 0.68rem;
+      color: rgba(255,255,255,0.3);
+    }
+
+    /* ── FILTER BAR ── */
+    .filter-bar {
+      display: flex; align-items: center; gap: 0.75rem;
+      flex-wrap: wrap; margin-bottom: 1.5rem;
+      padding: 0.75rem 1rem;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--rental-border);
+      border-radius: 10px;
+    }
+    .filter-label {
+      font-family: var(--mono); font-size: 0.62rem;
+      color: rgba(255,255,255,0.3); text-transform: uppercase;
+      letter-spacing: 0.08em; white-space: nowrap;
+    }
+    .filter-btn {
+      background: none; border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5); border-radius: 6px;
+      padding: 0.25rem 0.65rem; font-size: 0.72rem;
+      cursor: pointer; transition: all 0.15s; font-family: var(--mono);
+    }
+    .filter-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .filter-btn.active { background: rgba(0,255,255,0.1); border-color: var(--cyan); color: var(--cyan); }
+    .filter-search {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px; color: #fff;
+      padding: 0.3rem 0.75rem; font-size: 0.78rem;
+      font-family: var(--mono); outline: none;
+      transition: border-color 0.15s;
+    }
+    .filter-search:focus { border-color: var(--cyan); }
+    .filter-search::placeholder { color: rgba(255,255,255,0.2); }
+
+    /* ── LISTINGS GRID ── */
+    .listings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    /* ── LISTING CARD ── */
+    .listing-card {
+      background: var(--rental-card);
+      border: 1px solid var(--rental-border);
+      border-radius: 14px; overflow: hidden;
+      transition: all 0.2s; position: relative;
+      cursor: pointer;
+    }
+    .listing-card:hover {
+      border-color: rgba(0,255,255,0.4);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(0,255,255,0.1);
+    }
+    .listing-card.rented {
+      border-color: rgba(237,255,132,0.2);
+      opacity: 0.75;
+    }
+    .listing-card.rented:hover { transform: none; }
+
+    /* Card header — token ID + status badge */
+    .card-header-bar {
+      background: #090e1f;
+      border-bottom: 1px solid var(--rental-border);
+      padding: 0.65rem 0.9rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-token-id {
+      font-family: var(--mono); font-size: 0.7rem; color: var(--cyan);
+    }
+    .card-status {
+      font-family: var(--mono); font-size: 0.58rem;
+      padding: 0.2rem 0.6rem; border-radius: 20px;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .card-status.available {
+      background: rgba(65,225,20,0.12);
+      border: 1px solid rgba(65,225,20,0.3);
+      color: var(--green);
+    }
+    .card-status.rented {
+      background: rgba(237,255,132,0.08);
+      border: 1px solid rgba(237,255,132,0.2);
+      color: var(--yellow);
+    }
+
+    /* Card body */
+    .card-body-rental {
+      padding: 0.9rem;
+    }
+    .card-price-row {
+      display: flex; align-items: baseline; gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+    .card-price {
+      font-family: var(--mono); font-size: 1.4rem;
+      color: #fff; font-weight: 700; line-height: 1;
+    }
+    .card-price-unit {
+      font-family: var(--mono); font-size: 0.65rem;
+      color: rgba(255,255,255,0.35);
+    }
+    .card-token-badge {
+      margin-left: auto;
+      font-family: var(--mono); font-size: 0.6rem;
+      padding: 0.2rem 0.55rem; border-radius: 20px;
+    }
+    .card-token-badge.usdc  { background: rgba(39,174,96,0.12); border: 1px solid rgba(39,174,96,0.3); color: #2ecc71; }
+    .card-token-badge.pixel { background: rgba(124,58,237,0.12); border: 1px solid rgba(124,58,237,0.3); color: #a78bfa; }
+
+    .card-meta {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 0.5rem; margin-bottom: 0.85rem;
+    }
+    .card-meta-item { display: flex; flex-direction: column; gap: 0.15rem; }
+    .card-meta-label {
+      font-family: var(--mono); font-size: 0.55rem;
+      color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .card-meta-value {
+      font-family: var(--mono); font-size: 0.72rem; color: rgba(255,255,255,0.8);
+    }
+    .card-lender {
+      font-family: var(--mono); font-size: 0.62rem;
+      color: rgba(255,255,255,0.3); padding-top: 0.65rem;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .card-lender span { color: rgba(0,255,255,0.5); }
+
+    /* Expiry countdown on rented cards */
+    .card-expiry {
+      font-family: var(--mono); font-size: 0.62rem;
+      color: var(--yellow); margin-top: 0.5rem;
+      padding: 0.3rem 0.5rem;
+      background: rgba(237,255,132,0.06);
+      border: 1px solid rgba(237,255,132,0.15);
+      border-radius: 6px; text-align: center;
+    }
+
+    .btn-rent {
+      width: 100%; margin-top: 0.75rem;
+      background: var(--cyan); color: #0a0e1a;
+      font-family: var(--pixel); font-size: 0.6rem;
+      padding: 0.75rem; border: none; border-radius: 8px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-rent:hover { background: var(--yellow); transform: translateY(-1px); }
+    .btn-rent:disabled {
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.2); cursor: not-allowed; transform: none;
+    }
+
+    /* Empty state */
+    .listings-empty {
+      grid-column: 1/-1;
+      text-align: center; padding: 4rem 2rem;
+      color: rgba(255,255,255,0.25);
+      font-family: var(--mono); font-size: 0.8rem;
+      border: 1px dashed rgba(255,255,255,0.08);
+      border-radius: 14px;
+    }
+    .listings-empty .empty-icon { font-size: 2.5rem; margin-bottom: 1rem; display: block; }
+
+    /* Loading skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* ── HOW IT WORKS ── */
+    .how-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem; margin-bottom: 3rem;
+    }
+    .how-card {
+      background: var(--rental-card);
+      border: 1px solid var(--rental-border);
+      border-radius: 14px; padding: 1.25rem;
+      position: relative; overflow: hidden;
+    }
+    .how-card::before {
+      content: attr(data-step);
+      position: absolute; top: -0.5rem; right: 0.75rem;
+      font-family: var(--pixel); font-size: 3rem;
+      color: rgba(0,255,255,0.04); line-height: 1;
+      pointer-events: none;
+    }
+    .how-num {
+      font-family: var(--pixel); font-size: 0.55rem;
+      color: var(--cyan); margin-bottom: 0.6rem;
+      background: rgba(0,255,255,0.08);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 4px; padding: 0.2rem 0.5rem;
+      display: inline-block;
+    }
+    .how-title {
+      font-family: var(--pixel); font-size: 0.6rem;
+      color: #fff; margin-bottom: 0.5rem; line-height: 1.6;
+    }
+    .how-desc { font-size: 0.82rem; color: rgba(255,255,255,0.55); line-height: 1.7; }
+
+    /* ── CTA BAND — LIST YOUR LAND ── */
+    .cta-band {
+      background: linear-gradient(135deg, rgba(0,255,255,0.06) 0%, rgba(124,58,237,0.08) 100%);
+      border: 1px solid rgba(0,255,255,0.15);
+      border-radius: 16px; padding: 2rem;
+      display: flex; align-items: center; gap: 2rem;
+      flex-wrap: wrap; margin-bottom: 3rem;
+    }
+    .cta-left { flex: 1; min-width: 220px; }
+    .cta-title {
+      font-family: var(--pixel); font-size: 0.75rem;
+      color: var(--yellow); margin-bottom: 0.5rem; line-height: 1.6;
+    }
+    .cta-sub { font-size: 0.85rem; color: rgba(255,255,255,0.55); line-height: 1.7; }
+    .btn-list-land {
+      background: transparent;
+      border: 2px solid var(--cyan); color: var(--cyan);
+      font-family: var(--pixel); font-size: 0.6rem;
+      padding: 0.85rem 1.75rem; border-radius: 50px;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-list-land:hover { background: var(--cyan); color: #0a0e1a; }
+
+    /* ── RENT MODAL ── */
+    .modal-rental .modal-content {
+      background: #0d1228;
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 16px;
+    }
+    .modal-rental .modal-header {
+      border-bottom: 1px solid rgba(0,255,255,0.12);
+      padding: 1.25rem 1.5rem;
+    }
+    .modal-rental .modal-title {
+      font-family: var(--pixel); font-size: 0.7rem; color: var(--cyan);
+    }
+    .modal-rental .modal-body { padding: 1.5rem; }
+    .modal-rental .modal-footer {
+      border-top: 1px solid rgba(0,255,255,0.12);
+      padding: 1rem 1.5rem;
+    }
+
+    /* Duration picker */
+    .duration-picker {
+      display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+    .duration-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.6); border-radius: 8px;
+      padding: 0.45rem 0.9rem; font-family: var(--mono); font-size: 0.75rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .duration-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .duration-btn.active { background: rgba(0,255,255,0.12); border-color: var(--cyan); color: var(--cyan); }
+
+    /* Cost breakdown */
+    .cost-breakdown {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(0,255,255,0.1);
+      border-radius: 10px; padding: 1rem;
+      font-family: var(--mono); font-size: 0.72rem;
+      margin-bottom: 1.25rem;
+    }
+    .cost-row {
+      display: flex; justify-content: space-between;
+      padding: 0.3rem 0; color: rgba(255,255,255,0.5);
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .cost-row:last-child {
+      border-bottom: none; color: #fff; font-size: 0.82rem;
+      padding-top: 0.5rem; margin-top: 0.2rem;
+    }
+    .cost-row .cost-val { color: var(--cyan); }
+    .cost-row:last-child .cost-val { color: var(--yellow); font-size: 0.9rem; }
+
+    .approval-note {
+      font-size: 0.75rem; color: rgba(255,255,255,0.4);
+      background: rgba(237,255,132,0.05);
+      border: 1px solid rgba(237,255,132,0.12);
+      border-radius: 8px; padding: 0.65rem 0.85rem;
+      line-height: 1.6; margin-bottom: 1rem;
+    }
+    .approval-note strong { color: var(--yellow); }
+
+    .btn-confirm-rent {
+      width: 100%;
+      background: var(--cyan); color: #0a0e1a;
+      font-family: var(--pixel); font-size: 0.62rem;
+      padding: 0.9rem; border: none; border-radius: 10px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-confirm-rent:hover { background: var(--yellow); }
+    .btn-confirm-rent:disabled {
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.2);
+      cursor: not-allowed;
+    }
+
+    /* ── LIST LAND MODAL ── */
+    .rental-input {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 8px; color: #fff;
+      padding: 0.65rem 0.9rem; font-family: var(--mono); font-size: 0.82rem;
+      width: 100%; outline: none; transition: border-color 0.15s;
+    }
+    .rental-input:focus { border-color: var(--cyan); }
+    .rental-input::placeholder { color: rgba(255,255,255,0.2); }
+    .rental-label {
+      font-family: var(--mono); font-size: 0.62rem;
+      color: rgba(0,255,255,0.6); text-transform: uppercase;
+      letter-spacing: 0.08em; margin-bottom: 0.4rem; display: block;
+    }
+    .rental-select {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 8px; color: #fff;
+      padding: 0.65rem 0.9rem; font-family: var(--mono); font-size: 0.82rem;
+      width: 100%; outline: none; cursor: pointer;
+    }
+    .rental-select option { background: #0d1228; }
+
+    /* ── DASHBOARD TABS ── */
+    .dash-tabs {
+      display: flex; gap: 0; margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--rental-border);
+    }
+    .dash-tab {
+      font-family: var(--mono); font-size: 0.72rem;
+      color: rgba(255,255,255,0.4); padding: 0.65rem 1.25rem;
+      cursor: pointer; border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .dash-tab:hover { color: rgba(255,255,255,0.7); }
+    .dash-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+    /* ── TOAST ── */
+    .rental-toast {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      background: #0d1228; border: 1px solid rgba(0,255,255,0.25);
+      border-radius: 10px; padding: 0.85rem 1.25rem;
+      font-family: var(--mono); font-size: 0.78rem; color: var(--cyan);
+      z-index: 9999; transform: translateY(100px); opacity: 0;
+      transition: all 0.3s; max-width: 320px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .rental-toast.show { transform: translateY(0); opacity: 1; }
+    .rental-toast.error { border-color: rgba(239,68,68,0.4); color: #ff6b6b; }
+
+    /* ── MISC UTILITIES ── */
+    .mono { font-family: var(--mono); }
+    .text-cyan   { color: var(--cyan); }
+    .text-yellow { color: var(--yellow); }
+    .text-green  { color: var(--green); }
+    .text-dim    { color: rgba(255,255,255,0.35); }
+    .spinner-sm {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: var(--cyan);
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Contract address bar */
+    .contract-bar {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px; padding: 0.5rem 0.85rem;
+      font-family: var(--mono); font-size: 0.62rem;
+      color: rgba(255,255,255,0.25);
+      display: flex; align-items: center; gap: 0.5rem;
+      margin-top: 1rem; flex-wrap: wrap;
+    }
+    .contract-bar .contract-addr { color: rgba(0,255,255,0.35); word-break: break-all; }
+    .contract-bar .contract-label { white-space: nowrap; }
+
+    @media (max-width: 600px) {
+      .listings-grid { grid-template-columns: 1fr; }
+      .how-grid      { grid-template-columns: 1fr; }
+      .cta-band      { flex-direction: column; gap: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<%- include('partials/header') %>
+
+<!-- ══ DEMO MODE BANNER ══ -->
+<div id="demoBanner" style="
+  background: linear-gradient(90deg, rgba(237,255,132,0.08) 0%, rgba(237,255,132,0.04) 100%);
+  border-bottom: 2px solid rgba(237,255,132,0.35);
+  padding: 0.65rem 2rem;
+  display: flex; align-items: center; justify-content: center;
+  gap: 1rem; flex-wrap: wrap; position: relative; z-index: 10;
+">
+  <span style="font-size:1.1rem;">🚧</span>
+  <span style="font-family:'Press Start 2P',monospace;font-size:0.55rem;color:#edff84;letter-spacing:0.08em;">DEMO MODE</span>
+  <span style="width:1px;height:16px;background:rgba(237,255,132,0.2);flex-shrink:0;"></span>
+  <span style="font-family:'Share Tech Mono',monospace;font-size:0.78rem;color:rgba(255,255,255,0.6);">
+    Smart contract deploying soon &mdash; browse listings &amp; submit yours early. Rentals not yet live on-chain.
+  </span>
+  <span style="width:1px;height:16px;background:rgba(237,255,132,0.2);flex-shrink:0;"></span>
+  <a href="https://discord.gg/pGx6qeV3" target="_blank" style="
+    font-family:'Share Tech Mono',monospace;font-size:0.72rem;
+    color:#edff84;text-decoration:none;white-space:nowrap;
+    border:1px solid rgba(237,255,132,0.3);border-radius:20px;
+    padding:0.2rem 0.75rem;transition:all 0.2s;
+  " onmouseover="this.style.background='rgba(237,255,132,0.1)'"
+     onmouseout="this.style.background='transparent'">
+    Join Discord for launch ↗
+  </a>
+</div>
+
+<div class="rental-page">
+
+<!-- ══ HERO ══ -->
+<section class="rental-hero">
+  <div class="hero-inner">
+    <div>
+      <div class="hero-eyebrow">Pixels Dojo &mdash; Land Rentals</div>
+      <h1 class="hero-title">Rent <span>Farm Lands</span>.<br>Earn While<br>You Sleep.</h1>
+      <p class="hero-sub">
+        LootRush is gone. We built the replacement.
+        Lend your Pixels Farm Lands and earn USDC or $PIXEL daily.
+        Rent a land, start farming instantly — NFT lands in your wallet, no middleman.
+      </p>
+
+      <!-- Wallet connect -->
+      <div id="rentalWalletArea">
+        <button class="btn-connect-rental" id="btnRentalConnect" onclick="connectRentalWallet()">
+          <img src="https://cdn.roninchain.com/rpc/favicon.ico" width="14" onerror="this.style.display='none'">
+          Connect Ronin Wallet
+        </button>
+        <div class="wallet-connected-bar" id="rentalWalletBar">
+          <span class="wallet-dot"></span>
+          <span id="rentalWalletAddr">Connected</span>
+          <button onclick="disconnectRentalWallet()" style="background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:0.7rem;padding:0;margin-left:0.5rem;">✕</button>
+        </div>
+      </div>
+
+      <!-- Contract address (shown once deployed) -->
+      <% if (rentalContractAddress) { %>
+      <div class="contract-bar">
+        <span class="contract-label">Contract:</span>
+        <span class="contract-addr"><%= rentalContractAddress %></span>
+        <a href="https://app.roninchain.com/address/<%= rentalContractAddress %>" target="_blank"
+           style="color:rgba(0,255,255,0.4);font-size:0.6rem;text-decoration:none;white-space:nowrap;">
+          View on Explorer ↗
+        </a>
+      </div>
+      <% } else { %>
+      <div class="contract-bar">
+        <span class="contract-label">Contract:</span>
+        <span style="color:rgba(237,255,132,0.4);">Deploying soon — listings open now</span>
+      </div>
+      <% } %>
+    </div>
+
+    <!-- Terminal box -->
+    <div class="hero-terminal">
+      <div class="terminal-bar">
+        <div class="terminal-dot red"></div>
+        <div class="terminal-dot yellow"></div>
+        <div class="terminal-dot green"></div>
+        <span class="terminal-label">PIXELS_DOJO_RENTAL v1.0</span>
+      </div>
+      <div class="terminal-body">
+        <div class="terminal-line">
+          <span class="key">chain</span>
+          <span class="val cyan">Ronin Mainnet (2020)</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">land_contract</span>
+          <span class="val" style="font-size:0.62rem;word-break:break-all;">0x0401...56e</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">payment_tokens</span>
+          <span class="val green">USDC &amp; $PIXEL</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">platform_fee</span>
+          <span class="val yellow">12%</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">custodial</span>
+          <span class="val green">false — NFT to your wallet</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">auto_return</span>
+          <span class="val green">true — no manual return needed</span>
+        </div>
+        <div class="terminal-line">
+          <span class="key">status</span>
+          <span class="val green">LIVE</span>
+          <span class="terminal-cursor"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ STATS BAR ══ -->
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div class="stat-item">
+      <span class="stat-label">Active Listings</span>
+      <span class="stat-value" id="statListings">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-label">Currently Rented</span>
+      <span class="stat-value" id="statRented">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-label">Total Lenders</span>
+      <span class="stat-value" id="statLenders">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-label">Total Renters</span>
+      <span class="stat-value" id="statRenters">—</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-label">$PIXEL Price</span>
+      <span class="stat-value" id="statPixelPrice">—</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN CONTENT ══ -->
+<div class="rental-main">
+
+  <!-- ── HOW IT WORKS ── -->
+  <div class="section-head">
+    <span class="section-title">⚡ How It Works</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="how-grid" style="margin-bottom:2.5rem;">
+    <div class="how-card" data-step="1">
+      <div class="how-num">FOR RENTERS — STEP 1</div>
+      <div class="how-title">Browse &amp; Pick a Land</div>
+      <div class="how-desc">Filter by price, token, and availability. Each listing shows the daily rate and max rental duration. No account needed.</div>
+    </div>
+    <div class="how-card" data-step="2">
+      <div class="how-num">FOR RENTERS — STEP 2</div>
+      <div class="how-title">Connect &amp; Approve</div>
+      <div class="how-desc">Connect your Ronin wallet. Approve the rental contract as an operator on the land — this lets it return the NFT at expiry automatically.</div>
+    </div>
+    <div class="how-card" data-step="3">
+      <div class="how-num">FOR RENTERS — STEP 3</div>
+      <div class="how-title">Pay &amp; Farm</div>
+      <div class="how-desc">Pay in USDC or $PIXEL. The land NFT lands in your wallet instantly. Add it in Pixels game settings and start farming. Access auto-ends at expiry.</div>
+    </div>
+    <div class="how-card" data-step="4">
+      <div class="how-num">FOR LENDERS</div>
+      <div class="how-title">List Your Land, Earn Daily</div>
+      <div class="how-desc">Your land stays in your wallet until rented. Set your daily price and max duration. Earn USDC or $PIXEL automatically — 88% of the rental fee goes straight to you.</div>
+    </div>
+  </div>
+
+  <!-- ── LENDER CTA ── -->
+  <div class="cta-band">
+    <div class="cta-left">
+      <div class="cta-title">🏡 Got Farm Lands sitting idle?</div>
+      <div class="cta-sub">List them here and earn passive income every day they're rented. Your land never leaves your wallet until someone rents it. You keep 88% of every rental fee.</div>
+    </div>
+    <button class="btn-list-land" onclick="openListModal()">+ List My Land</button>
+  </div>
+
+  <!-- ── LISTINGS ── -->
+  <div class="section-head">
+    <span class="section-title">🌾 Available Lands</span>
+    <div class="section-line"></div>
+    <span class="section-count" id="listingsCount">Loading…</span>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <span class="filter-label">Filter:</span>
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('available',this)">Available</button>
+    <button class="filter-btn" onclick="setFilter('usdc',this)">USDC</button>
+    <button class="filter-btn" onclick="setFilter('pixel',this)">$PIXEL</button>
+    <input class="filter-search" type="text" id="filterSearch" placeholder="Search token ID…" oninput="applyFilter()">
+    <select class="filter-btn rental-select" id="filterSort" onchange="applyFilter()" style="padding:0.25rem 0.5rem;">
+      <option value="newest">Newest first</option>
+      <option value="price_asc">Price: low → high</option>
+      <option value="price_desc">Price: high → low</option>
+    </select>
+  </div>
+
+  <!-- Listings grid -->
+  <div class="listings-grid" id="listingsGrid">
+    <!-- Skeleton cards while loading -->
+    <div class="listing-card" style="pointer-events:none;">
+      <div class="card-header-bar"><div class="skeleton" style="width:80px;height:14px;"></div><div class="skeleton" style="width:60px;height:14px;"></div></div>
+      <div class="card-body-rental"><div class="skeleton" style="width:120px;height:28px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:50px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div>
+    </div>
+    <div class="listing-card" style="pointer-events:none;">
+      <div class="card-header-bar"><div class="skeleton" style="width:80px;height:14px;"></div><div class="skeleton" style="width:60px;height:14px;"></div></div>
+      <div class="card-body-rental"><div class="skeleton" style="width:120px;height:28px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:50px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div>
+    </div>
+    <div class="listing-card" style="pointer-events:none;">
+      <div class="card-header-bar"><div class="skeleton" style="width:80px;height:14px;"></div><div class="skeleton" style="width:60px;height:14px;"></div></div>
+      <div class="card-body-rental"><div class="skeleton" style="width:120px;height:28px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:50px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div>
+    </div>
+  </div>
+
+  <!-- ── WALLET DASHBOARD (shown after connect) ── -->
+  <div id="rentalDashboard" style="display:none;margin-top:3rem;">
+    <div class="section-head">
+      <span class="section-title">📊 My Dashboard</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="dash-tabs">
+      <div class="dash-tab active" onclick="switchDashTab('lender',this)">My Listings</div>
+      <div class="dash-tab" onclick="switchDashTab('renter',this)">My Rentals</div>
+    </div>
+    <div id="dashLender">
+      <div id="lenderListings" style="font-family:var(--mono);font-size:0.78rem;color:rgba(255,255,255,0.35);padding:1.5rem 0;">
+        Loading your listings…
+      </div>
+    </div>
+    <div id="dashRenter" style="display:none;">
+      <div id="renterRentals" style="font-family:var(--mono);font-size:0.78rem;color:rgba(255,255,255,0.35);padding:1.5rem 0;">
+        Loading your rentals…
+      </div>
+    </div>
+  </div>
+
+</div><!-- end rental-main -->
+</div><!-- end rental-page -->
+
+<!-- ══ RENT MODAL ══ -->
+<div class="modal fade modal-rental" id="rentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">🌾 Rent Farm Land <span id="modalTokenId" style="color:var(--yellow);"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Listing summary -->
+        <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(0,255,255,0.1);border-radius:10px;padding:0.85rem;margin-bottom:1.25rem;">
+          <div style="font-family:var(--mono);font-size:0.65rem;color:rgba(255,255,255,0.35);margin-bottom:0.5rem;text-transform:uppercase;letter-spacing:0.08em;">Land Details</div>
+          <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
+            <div><div class="card-meta-label">Daily Rate</div><div class="card-meta-value text-cyan" id="modalDailyRate">—</div></div>
+            <div><div class="card-meta-label">Payment</div><div class="card-meta-value" id="modalPayToken">—</div></div>
+            <div><div class="card-meta-label">Max Duration</div><div class="card-meta-value" id="modalMaxDuration">—</div></div>
+            <div><div class="card-meta-label">Lender</div><div class="card-meta-value text-dim" id="modalLender" style="font-size:0.62rem;">—</div></div>
+          </div>
+        </div>
+
+        <!-- Duration picker -->
+        <div class="rental-label">Choose duration</div>
+        <div class="duration-picker" id="durationPicker">
+          <!-- populated by JS -->
+        </div>
+
+        <!-- Cost breakdown -->
+        <div class="cost-breakdown">
+          <div class="cost-row"><span>Daily rate</span><span class="cost-val" id="cbDailyRate">—</span></div>
+          <div class="cost-row"><span>Duration</span><span class="cost-val" id="cbDuration">—</span></div>
+          <div class="cost-row"><span>Platform fee (12%)</span><span class="cost-val" id="cbFee">included</span></div>
+          <div class="cost-row"><span>Total you pay</span><span class="cost-val" id="cbTotal">—</span></div>
+        </div>
+
+        <!-- Approval note -->
+        <div class="approval-note">
+          <strong>⚡ One extra step:</strong> You'll need to approve the rental contract as an
+          operator on the Farm Land NFT. This lets the contract auto-return the land to the lender
+          at expiry — no manual return needed from you. We handle this in the same flow.
+        </div>
+
+        <div id="rentMsg" style="display:none;padding:0.6rem 0.85rem;border-radius:8px;font-size:0.8rem;margin-bottom:0.75rem;font-family:var(--mono);"></div>
+
+        <button class="btn-confirm-rent" id="btnConfirmRent" onclick="executeRent()">
+          <span id="btnRentLabel">Connect wallet to rent</span>
+          <div class="spinner-sm" id="rentSpinner" style="display:none;margin:0 auto;"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LIST LAND MODAL ══ -->
+<div class="modal fade modal-rental" id="listModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">🏡 List Your Farm Land</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+
+        <div style="background:rgba(237,255,132,0.05);border:1px solid rgba(237,255,132,0.15);border-radius:10px;padding:0.85rem;margin-bottom:1.25rem;font-size:0.78rem;color:rgba(255,255,255,0.6);line-height:1.7;">
+          Your land stays in your wallet until someone rents it. You earn <strong style="color:var(--yellow);">88%</strong> of every rental — the other 12% is the Pixels Dojo platform fee.
+          You can cancel anytime your land isn't actively rented.
+        </div>
+
+        <div style="margin-bottom:1rem;">
+          <label class="rental-label">Farm Land Token ID</label>
+          <input class="rental-input" type="text" id="listTokenId" placeholder="e.g. 1234">
+        </div>
+        <div style="margin-bottom:1rem;">
+          <label class="rental-label">Daily Price</label>
+          <div style="display:flex;gap:0.5rem;">
+            <input class="rental-input" type="number" id="listDailyPrice" placeholder="e.g. 2.50" step="0.01" min="0.10" style="flex:1;">
+            <select class="rental-select" id="listPaymentToken" style="width:120px;">
+              <option value="USDC">USDC</option>
+              <option value="PIXEL">$PIXEL</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom:1.25rem;">
+          <label class="rental-label">Max Rental Duration (days)</label>
+          <input class="rental-input" type="number" id="listMaxDuration" placeholder="e.g. 30" min="1" max="90" value="30">
+          <div style="font-family:var(--mono);font-size:0.58rem;color:rgba(255,255,255,0.25);margin-top:0.3rem;">Max 90 days. Renter can choose any duration up to this limit.</div>
+        </div>
+
+        <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(0,255,255,0.1);border-radius:10px;padding:0.85rem;margin-bottom:1.25rem;font-family:var(--mono);font-size:0.7rem;color:rgba(255,255,255,0.4);line-height:1.8;">
+          <div style="color:rgba(0,255,255,0.6);margin-bottom:0.4rem;text-transform:uppercase;font-size:0.58rem;letter-spacing:0.1em;">Before listing — you need to:</div>
+          <div>1. Approve the rental contract as operator on your land NFT</div>
+          <div>2. Confirm the list() transaction on-chain</div>
+          <div>3. This page will record the listing automatically</div>
+        </div>
+
+        <div id="listMsg" style="display:none;padding:0.6rem 0.85rem;border-radius:8px;font-size:0.8rem;margin-bottom:0.75rem;font-family:var(--mono);"></div>
+
+        <button class="btn-confirm-rent" id="btnConfirmList" onclick="executeListing()">
+          <span id="btnListLabel">Connect wallet first</span>
+          <div class="spinner-sm" id="listSpinner"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<div class="rental-toast" id="rentalToast"></div>
+
+<%- include('partials/footer') %>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+// ════════════════════════════════════════════════
+// CONFIG — injected from server
+// ════════════════════════════════════════════════
+var RENTAL_CONTRACT_ADDRESS = '<%= rentalContractAddress %>';
+var LAND_CONTRACT_ADDRESS   = '<%= landContractAddress %>';
+var USDC_ADDRESS            = '<%= usdcAddress %>';
+var PIXEL_ADDRESS           = '<%= pixelAddress %>';
+var PLATFORM_FEE_PERCENT    = <%= platformFeePercent %>;
+
+// ════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════
+var rentalState = {
+  wallet:      null,
+  listings:    [],
+  filter:      'all',
+  activeListing: null   // currently open in rent modal
+};
+
+// ════════════════════════════════════════════════
+// WALLET
+// ════════════════════════════════════════════════
+async function connectRentalWallet() {
+  try {
+    if (!window.ronin || !window.ronin.provider) {
+      window.open('https://wallet.roninchain.com', '_blank');
+      return;
+    }
+    var accounts = await window.ronin.provider.request({ method: 'eth_requestAccounts' });
+    var address  = accounts && accounts[0];
+    if (address) onRentalWalletConnected(address);
+  } catch(e) {
+    console.error('Wallet connect error:', e);
+    showToast('Wallet connection failed: ' + e.message, true);
+  }
+}
+
+function onRentalWalletConnected(address) {
+  rentalState.wallet = address;
+  var short = address.slice(0, 6) + '...' + address.slice(-4);
+  document.getElementById('rentalWalletAddr').textContent = short;
+  document.getElementById('rentalWalletBar').classList.add('show');
+  document.getElementById('btnRentalConnect').style.display = 'none';
+  document.getElementById('rentalDashboard').style.display = 'block';
+  updateRentButtonLabels();
+  loadDashboard();
+}
+
+function disconnectRentalWallet() {
+  rentalState.wallet = null;
+  document.getElementById('rentalWalletBar').classList.remove('show');
+  document.getElementById('btnRentalConnect').style.display = '';
+  document.getElementById('rentalDashboard').style.display = 'none';
+  updateRentButtonLabels();
+}
+
+function updateRentButtonLabels() {
+  var connected = !!rentalState.wallet;
+  var btnList = document.getElementById('btnListLabel');
+  if (btnList) btnList.textContent = connected ? 'List Land On-Chain →' : 'Connect wallet first';
+  var btnRent = document.getElementById('btnRentLabel');
+  if (btnRent) btnRent.textContent = connected ? 'Confirm & Pay →' : 'Connect wallet to rent';
+}
+
+// ════════════════════════════════════════════════
+// LOAD STATS
+// ════════════════════════════════════════════════
+async function loadStats() {
+  try {
+    var resp = await fetch('/rental/api/stats');
+    var data = await resp.json();
+    if (data.success) {
+      document.getElementById('statListings').textContent = data.total_listings || '0';
+      document.getElementById('statRented').textContent   = data.active_rentals || '0';
+      document.getElementById('statLenders').textContent  = data.total_lenders  || '0';
+      document.getElementById('statRenters').textContent  = data.total_renters  || '0';
+    }
+  } catch(e) { console.warn('Stats load failed:', e.message); }
+
+  // PIXEL price
+  try {
+    var rateResp = await fetch('/rental/api/crypto-rates');
+    var rateData = await rateResp.json();
+    if (rateData.success && rateData.rates && rateData.rates.PIXEL) {
+      document.getElementById('statPixelPrice').textContent = '$' + rateData.rates.PIXEL.toFixed(4);
+    }
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════════════
+// LOAD LISTINGS
+// ════════════════════════════════════════════════
+async function loadListings() {
+  try {
+    var resp = await fetch('/rental/api/listings');
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Failed to load listings');
+    rentalState.listings = data.listings || [];
+    applyFilter();
+  } catch(e) {
+    console.warn('Listings load failed:', e.message);
+    document.getElementById('listingsGrid').innerHTML =
+      '<div class="listings-empty"><span class="empty-icon">⚠️</span>Could not load listings. Please refresh.</div>';
+    document.getElementById('listingsCount').textContent = 'Error';
+  }
+}
+
+// ════════════════════════════════════════════════
+// FILTER + RENDER
+// ════════════════════════════════════════════════
+var activeFilter = 'all';
+
+function setFilter(filter, btn) {
+  activeFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  applyFilter();
+}
+
+function applyFilter() {
+  var search = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
+  var sort   = document.getElementById('filterSort').value;
+
+  var filtered = rentalState.listings.filter(function(l) {
+    if (activeFilter === 'available' && l.is_rented) return false;
+    if (activeFilter === 'usdc'  && l.payment_token !== 'USDC')  return false;
+    if (activeFilter === 'pixel' && l.payment_token !== 'PIXEL') return false;
+    if (search && l.token_id.toLowerCase().indexOf(search) === -1) return false;
+    return true;
+  });
+
+  // Sort
+  filtered.sort(function(a, b) {
+    if (sort === 'price_asc')  return parseFloat(a.daily_price) - parseFloat(b.daily_price);
+    if (sort === 'price_desc') return parseFloat(b.daily_price) - parseFloat(a.daily_price);
+    return new Date(b.created_at) - new Date(a.created_at); // newest first
+  });
+
+  renderListings(filtered);
+}
+
+function renderListings(listings) {
+  var grid = document.getElementById('listingsGrid');
+  var count = document.getElementById('listingsCount');
+  count.textContent = listings.length + ' listing' + (listings.length !== 1 ? 's' : '');
+
+  if (!listings.length) {
+    grid.innerHTML = '<div class="listings-empty"><span class="empty-icon">🌾</span>' +
+      (rentalState.listings.length ? 'No listings match your filter.' : 'No listings yet — be the first to list your land!') +
+      '</div>';
+    return;
+  }
+
+  var html = '';
+  listings.forEach(function(l) {
+    var isRented = l.is_rented;
+    var statusClass = isRented ? 'rented' : 'available';
+    var statusLabel = isRented ? 'Rented' : 'Available';
+    var tokenBadge  = l.payment_token === 'USDC' ? 'usdc' : 'pixel';
+    var lenderShort = l.lender_address
+      ? (l.lender_address.slice(0, 6) + '...' + l.lender_address.slice(-4))
+      : 'Unknown';
+
+    var expiryHtml = '';
+    if (isRented && l.end_timestamp) {
+      var now = Math.floor(Date.now() / 1000);
+      var secs = l.end_timestamp - now;
+      expiryHtml = '<div class="card-expiry">⏳ Expires in: ' + formatCountdown(secs) + '</div>';
+    }
+
+    var rentBtn = isRented
+      ? '<button class="btn-rent" disabled>Currently Rented</button>'
+      : '<button class="btn-rent" onclick="openRentModal(' + JSON.stringify(l) + ')">Rent This Land →</button>';
+
+    html += '<div class="listing-card' + (isRented ? ' rented' : '') + '">' +
+      '<div class="card-header-bar">' +
+        '<span class="card-token-id">Land #' + l.token_id + '</span>' +
+        '<span class="card-status ' + statusClass + '">' + statusLabel + '</span>' +
+      '</div>' +
+      '<div class="card-body-rental">' +
+        '<div class="card-price-row">' +
+          '<span class="card-price">' + parseFloat(l.daily_price).toFixed(2) + '</span>' +
+          '<span class="card-price-unit">/ day</span>' +
+          '<span class="card-token-badge ' + tokenBadge + '">' + l.payment_token + '</span>' +
+        '</div>' +
+        '<div class="card-meta">' +
+          '<div class="card-meta-item"><div class="card-meta-label">Max Duration</div><div class="card-meta-value">' + l.max_duration_days + ' days</div></div>' +
+          '<div class="card-meta-item"><div class="card-meta-label">7-Day Est.</div><div class="card-meta-value text-green">' + (parseFloat(l.daily_price) * 7).toFixed(2) + ' ' + l.payment_token + '</div></div>' +
+        '</div>' +
+        expiryHtml +
+        '<div class="card-lender">Lender: <span>' + lenderShort + '</span></div>' +
+        rentBtn +
+      '</div>' +
+    '</div>';
+  });
+
+  grid.innerHTML = html;
+}
+
+// Format seconds into Xd Xh Xm
+function formatCountdown(secs) {
+  if (secs <= 0) return 'Expiring…';
+  var d = Math.floor(secs / 86400);
+  var h = Math.floor((secs % 86400) / 3600);
+  var m = Math.floor((secs % 3600) / 60);
+  var parts = [];
+  if (d > 0) parts.push(d + 'd');
+  if (h > 0) parts.push(h + 'h');
+  if (m > 0) parts.push(m + 'm');
+  return parts.join(' ') || '< 1m';
+}
+
+// ════════════════════════════════════════════════
+// RENT MODAL
+// ════════════════════════════════════════════════
+function openRentModal(listing) {
+  rentalState.activeListing = listing;
+
+  document.getElementById('modalTokenId').textContent = '#' + listing.token_id;
+  document.getElementById('modalDailyRate').textContent = parseFloat(listing.daily_price).toFixed(2) + ' ' + listing.payment_token;
+  document.getElementById('modalPayToken').textContent  = listing.payment_token;
+  document.getElementById('modalMaxDuration').textContent = listing.max_duration_days + ' days';
+  document.getElementById('modalLender').textContent = listing.lender_address
+    ? (listing.lender_address.slice(0, 10) + '…' + listing.lender_address.slice(-6))
+    : 'Unknown';
+
+  // Build duration picker buttons
+  var durations = [1, 3, 7, 14, 30];
+  var picker = document.getElementById('durationPicker');
+  picker.innerHTML = '';
+  durations.forEach(function(d, idx) {
+    if (d > listing.max_duration_days) return;
+    var btn = document.createElement('button');
+    btn.className = 'duration-btn' + (idx === 0 ? ' active' : '');
+    btn.textContent = d + (d === 1 ? ' day' : ' days');
+    btn.onclick = function() {
+      picker.querySelectorAll('.duration-btn').forEach(function(b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      updateCostBreakdown(d, listing);
+    };
+    picker.appendChild(btn);
+    if (idx === 0) updateCostBreakdown(d, listing);
+  });
+
+  // Reset rent message
+  var msg = document.getElementById('rentMsg');
+  msg.style.display = 'none';
+
+  updateRentButtonLabels();
+  var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('rentModal'));
+  modal.show();
+}
+
+function updateCostBreakdown(days, listing) {
+  var daily     = parseFloat(listing.daily_price);
+  var total     = daily * days;
+  var token     = listing.payment_token;
+  document.getElementById('cbDailyRate').textContent = daily.toFixed(2) + ' ' + token;
+  document.getElementById('cbDuration').textContent  = days + ' day' + (days !== 1 ? 's' : '');
+  document.getElementById('cbFee').textContent       = 'included in price';
+  document.getElementById('cbTotal').textContent     = total.toFixed(2) + ' ' + token;
+}
+
+// ════════════════════════════════════════════════
+// EXECUTE RENT — calls smart contract then records in DB
+// ════════════════════════════════════════════════
+async function executeRent() {
+  if (!rentalState.wallet) {
+    showToast('Connect your wallet first', true); return;
+  }
+  if (!rentalState.activeListing) return;
+  if (!RENTAL_CONTRACT_ADDRESS) {
+    showRentMsg('Contract not yet deployed — check back soon!', true); return;
+  }
+
+  var listing  = rentalState.activeListing;
+  var daysBtn  = document.querySelector('#durationPicker .duration-btn.active');
+  var days     = daysBtn ? parseInt(daysBtn.textContent) : 1;
+  var daily    = parseFloat(listing.daily_price_raw);
+  var total    = daily * days;
+  var token    = listing.payment_token;
+  var tokenAddress = token === 'USDC' ? USDC_ADDRESS : PIXEL_ADDRESS;
+
+  var btn = document.getElementById('btnConfirmRent');
+  var spinner = document.getElementById('rentSpinner');
+  btn.disabled = true;
+  document.getElementById('btnRentLabel').style.display = 'none';
+  spinner.style.display = 'block';
+
+  try {
+    var provider = window.ronin && window.ronin.provider;
+    if (!provider) throw new Error('Ronin wallet not found');
+
+    showRentMsg('Step 1/3: Approving token spend…', false);
+
+    // Step 1: Approve ERC-20 token spend (USDC or PIXEL)
+    // ERC-20 approve(spender, amount) selector = 0x095ea7b3
+    var approveData = '0x095ea7b3' +
+      RENTAL_CONTRACT_ADDRESS.slice(2).toLowerCase().padStart(64, '0') +
+      Math.round(total).toString(16).padStart(64, '0');
+
+    var approveTx = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: tokenAddress, data: approveData }]
+    });
+    showRentMsg('Step 2/3: Approving NFT return…', false);
+
+    // Step 2: Approve rental contract as operator on land NFT
+    // ERC-721 setApprovalForAll(operator, approved) selector = 0xa22cb465
+    var approveNFTData = '0xa22cb465' +
+      RENTAL_CONTRACT_ADDRESS.slice(2).toLowerCase().padStart(64, '0') +
+      '0000000000000000000000000000000000000000000000000000000000000001';
+
+    await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: LAND_CONTRACT_ADDRESS, data: approveNFTData }]
+    });
+    showRentMsg('Step 3/3: Confirming rental on-chain…', false);
+
+    // Step 3: Call rent(tokenId, daysToRent) on the rental contract
+    // rent(uint256,uint256) selector = keccak256("rent(uint256,uint256)") first 4 bytes
+    var rentSelector = '0x1353b5b4';
+    var rentData = rentSelector +
+      BigInt(listing.token_id).toString(16).padStart(64, '0') +
+      BigInt(days).toString(16).padStart(64, '0');
+
+    var rentTx = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: RENTAL_CONTRACT_ADDRESS, data: rentData }]
+    });
+
+    showRentMsg('On-chain confirmed! Recording rental…', false);
+
+    // Step 4: Record in our DB
+    var confirmResp = await fetch('/rental/api/rent/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token_id:       listing.token_id,
+        renter_address: rentalState.wallet,
+        days_rented:    days,
+        total_fee:      String(Math.round(total)),
+        tx_hash:        rentTx
+      })
+    });
+    var confirmData = await confirmResp.json();
+    if (!confirmData.success) throw new Error(confirmData.error || 'DB record failed');
+
+    // Success!
+    var modal = bootstrap.Modal.getInstance(document.getElementById('rentModal'));
+    if (modal) modal.hide();
+    showToast('🎉 Land #' + listing.token_id + ' is in your wallet! Start farming!', false);
+
+    // Reload listings + dashboard
+    loadListings();
+    if (rentalState.wallet) loadDashboard();
+
+  } catch(e) {
+    console.error('Rent error:', e);
+    var msg = e.message || 'Transaction failed';
+    if (msg.indexOf('user rejected') !== -1 || msg.indexOf('User denied') !== -1) {
+      showRentMsg('Transaction cancelled.', true);
+    } else {
+      showRentMsg('Error: ' + msg.slice(0, 120), true);
+    }
+  }
+
+  btn.disabled = false;
+  document.getElementById('btnRentLabel').style.display = '';
+  spinner.style.display = 'none';
+  updateRentButtonLabels();
+}
+
+// ════════════════════════════════════════════════
+// LIST LAND MODAL
+// ════════════════════════════════════════════════
+function openListModal() {
+  if (!rentalState.wallet) {
+    showToast('Connect your wallet first', true);
+    connectRentalWallet();
+    return;
+  }
+  var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('listModal'));
+  modal.show();
+}
+
+async function executeListing() {
+  if (!rentalState.wallet) {
+    showToast('Connect your wallet first', true); return;
+  }
+  if (!RENTAL_CONTRACT_ADDRESS) {
+    showListMsg('Contract not yet deployed — listings open soon!', true); return;
+  }
+
+  var tokenId     = (document.getElementById('listTokenId').value || '').trim();
+  var dailyPrice  = parseFloat(document.getElementById('listDailyPrice').value);
+  var payToken    = document.getElementById('listPaymentToken').value;
+  var maxDuration = parseInt(document.getElementById('listMaxDuration').value) || 30;
+
+  if (!tokenId)        { showListMsg('Token ID is required', true); return; }
+  if (!dailyPrice || dailyPrice < 0.10) { showListMsg('Daily price must be at least 0.10', true); return; }
+  if (maxDuration < 1 || maxDuration > 90) { showListMsg('Duration must be 1–90 days', true); return; }
+
+  // Convert to raw on-chain amount
+  var rawPrice = payToken === 'USDC'
+    ? String(Math.round(dailyPrice * 1e6))
+    : String(Math.round(dailyPrice * 1e18));
+
+  var btn = document.getElementById('btnConfirmList');
+  var spinner = document.getElementById('listSpinner');
+  btn.disabled = true;
+  document.getElementById('btnListLabel').style.display = 'none';
+  spinner.style.display = 'block';
+
+  try {
+    var provider = window.ronin && window.ronin.provider;
+    if (!provider) throw new Error('Ronin wallet not found');
+
+    showListMsg('Step 1/2: Approving NFT operator…', false);
+
+    // Step 1: setApprovalForAll on land NFT contract
+    var approveNFTData = '0xa22cb465' +
+      RENTAL_CONTRACT_ADDRESS.slice(2).toLowerCase().padStart(64, '0') +
+      '0000000000000000000000000000000000000000000000000000000000000001';
+
+    await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: LAND_CONTRACT_ADDRESS, data: approveNFTData }]
+    });
+
+    showListMsg('Step 2/2: Submitting listing on-chain…', false);
+
+    // Step 2: Call list(tokenId, dailyPrice, maxDurationDays, paymentToken)
+    // Payment token enum: 0 = USDC, 1 = PIXEL
+    // list(uint256,uint256,uint256,uint8) selector
+    var listSelector = '0x5b4f5a6e';
+    var payTokenEnum = payToken === 'USDC' ? '0' : '1';
+    var listData = listSelector +
+      BigInt(tokenId).toString(16).padStart(64, '0') +
+      BigInt(rawPrice).toString(16).padStart(64, '0') +
+      BigInt(maxDuration).toString(16).padStart(64, '0') +
+      BigInt(payTokenEnum).toString(16).padStart(64, '0');
+
+    var listTx = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: RENTAL_CONTRACT_ADDRESS, data: listData }]
+    });
+
+    showListMsg('On-chain confirmed! Saving listing…', false);
+
+    // Step 3: Record in DB
+    var submitResp = await fetch('/rental/api/listing/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token_id:         tokenId,
+        lender_address:   rentalState.wallet,
+        daily_price:      rawPrice,
+        payment_token:    payToken,
+        max_duration_days: maxDuration,
+        tx_hash:          listTx
+      })
+    });
+    var submitData = await submitResp.json();
+    if (!submitData.success) throw new Error(submitData.error || 'DB record failed');
+
+    var modal = bootstrap.Modal.getInstance(document.getElementById('listModal'));
+    if (modal) modal.hide();
+    showToast('🏡 Land #' + tokenId + ' listed! Renters can now find it.', false);
+    loadListings();
+    loadDashboard();
+
+    // Clear form
+    document.getElementById('listTokenId').value  = '';
+    document.getElementById('listDailyPrice').value = '';
+    document.getElementById('listMaxDuration').value = '30';
+
+  } catch(e) {
+    console.error('List error:', e);
+    var msg = e.message || 'Transaction failed';
+    if (msg.indexOf('user rejected') !== -1 || msg.indexOf('User denied') !== -1) {
+      showListMsg('Transaction cancelled.', true);
+    } else {
+      showListMsg('Error: ' + msg.slice(0, 120), true);
+    }
+  }
+
+  btn.disabled = false;
+  document.getElementById('btnListLabel').style.display = '';
+  spinner.style.display = 'none';
+}
+
+// ════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════
+function switchDashTab(tab, el) {
+  document.querySelectorAll('.dash-tab').forEach(function(t) { t.classList.remove('active'); });
+  if (el) el.classList.add('active');
+  document.getElementById('dashLender').style.display = tab === 'lender' ? '' : 'none';
+  document.getElementById('dashRenter').style.display = tab === 'renter' ? '' : 'none';
+}
+
+async function loadDashboard() {
+  if (!rentalState.wallet) return;
+  loadLenderDash();
+  loadRenterDash();
+}
+
+async function loadLenderDash() {
+  var el = document.getElementById('lenderListings');
+  el.innerHTML = '<span style="color:rgba(255,255,255,0.3);">Loading your listings…</span>';
+  try {
+    var resp = await fetch('/rental/api/lender/' + rentalState.wallet.toLowerCase());
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error);
+    var listings = data.listings || [];
+    if (!listings.length) {
+      el.innerHTML = '<span style="color:rgba(255,255,255,0.3);">No listings yet. Click "List My Land" to get started.</span>';
+      return;
+    }
+    var html = '<div style="font-family:var(--mono);font-size:0.62rem;color:rgba(0,255,255,0.4);margin-bottom:0.75rem;">Total earned (USDC): <span style="color:var(--yellow);">$' + (data.total_usdc_earned || '0.00') + '</span></div>';
+    html += '<div style="display:flex;flex-direction:column;gap:0.5rem;">';
+    listings.forEach(function(l) {
+      var statusColor = l.status === 'active' ? 'var(--green)' : l.status === 'rented' ? 'var(--yellow)' : 'rgba(255,255,255,0.25)';
+      html += '<div style="display:flex;align-items:center;gap:1rem;padding:0.6rem 0.85rem;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:8px;flex-wrap:wrap;">' +
+        '<span style="color:var(--cyan);">Land #' + l.token_id + '</span>' +
+        '<span>' + parseFloat(l.daily_price).toFixed(2) + ' ' + l.payment_token + '/day</span>' +
+        '<span style="color:' + statusColor + ';">' + l.status + '</span>' +
+        (l.status === 'rented' && l.end_timestamp ? '<span style="color:var(--yellow);">Expires ' + new Date(l.end_timestamp * 1000).toLocaleDateString() + '</span>' : '') +
+        (l.status === 'active' ? '<button onclick="cancelListing(\'' + l.token_id + '\')" style="margin-left:auto;background:none;border:1px solid rgba(239,68,68,0.3);color:rgba(239,68,68,0.6);border-radius:6px;padding:0.2rem 0.6rem;font-size:0.6rem;cursor:pointer;font-family:var(--mono);">Cancel</button>' : '') +
+      '</div>';
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  } catch(e) {
+    el.innerHTML = '<span style="color:rgba(255,0,0,0.5);">Could not load listings.</span>';
+  }
+}
+
+async function loadRenterDash() {
+  var el = document.getElementById('renterRentals');
+  el.innerHTML = '<span style="color:rgba(255,255,255,0.3);">Loading your rentals…</span>';
+  try {
+    var resp = await fetch('/rental/api/renter/' + rentalState.wallet.toLowerCase());
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error);
+    var rentals = data.rentals || [];
+    if (!rentals.length) {
+      el.innerHTML = '<span style="color:rgba(255,255,255,0.3);">No active rentals. Browse listings above to rent a land.</span>';
+      return;
+    }
+    var html = '<div style="display:flex;flex-direction:column;gap:0.5rem;">';
+    rentals.forEach(function(r) {
+      var now = Math.floor(Date.now() / 1000);
+      var secs = r.end_timestamp - now;
+      var expired = secs <= 0;
+      html += '<div style="display:flex;align-items:center;gap:1rem;padding:0.6rem 0.85rem;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:8px;flex-wrap:wrap;">' +
+        '<span style="color:var(--cyan);">Land #' + r.token_id + '</span>' +
+        '<span>' + parseFloat(r.total_fee).toFixed(2) + ' ' + r.payment_token + ' total</span>' +
+        (expired
+          ? '<span style="color:rgba(255,255,255,0.3);">Expired</span>'
+          : '<span style="color:var(--green);">Active — ' + formatCountdown(secs) + ' left</span>'
+        ) +
+        (!expired ? '<button onclick="earlyReturn(\'' + r.token_id + '\')" style="margin-left:auto;background:none;border:1px solid rgba(0,255,255,0.2);color:rgba(0,255,255,0.5);border-radius:6px;padding:0.2rem 0.6rem;font-size:0.6rem;cursor:pointer;font-family:var(--mono);">Return Early</button>' : '') +
+      '</div>';
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  } catch(e) {
+    el.innerHTML = '<span style="color:rgba(255,0,0,0.5);">Could not load rentals.</span>';
+  }
+}
+
+// ════════════════════════════════════════════════
+// CANCEL LISTING
+// ════════════════════════════════════════════════
+async function cancelListing(tokenId) {
+  if (!rentalState.wallet || !RENTAL_CONTRACT_ADDRESS) {
+    showToast('Connect wallet first', true); return;
+  }
+  if (!confirm('Cancel listing for Land #' + tokenId + '? This will remove it from the marketplace.')) return;
+  try {
+    var provider = window.ronin && window.ronin.provider;
+    if (!provider) throw new Error('Ronin wallet not found');
+
+    // cancelListing(uint256) selector
+    var cancelSelector = '0x7b37aebb';
+    var cancelData = cancelSelector + BigInt(tokenId).toString(16).padStart(64, '0');
+    var tx = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: RENTAL_CONTRACT_ADDRESS, data: cancelData }]
+    });
+
+    await fetch('/rental/api/listing/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token_id: tokenId, lender_address: rentalState.wallet, tx_hash: tx })
+    });
+
+    showToast('Listing for Land #' + tokenId + ' cancelled.', false);
+    loadListings();
+    loadDashboard();
+  } catch(e) {
+    showToast('Cancel failed: ' + (e.message || ''), true);
+  }
+}
+
+// ════════════════════════════════════════════════
+// EARLY RETURN
+// ════════════════════════════════════════════════
+async function earlyReturn(tokenId) {
+  if (!rentalState.wallet || !RENTAL_CONTRACT_ADDRESS) {
+    showToast('Connect wallet first', true); return;
+  }
+  if (!confirm('Return Land #' + tokenId + ' early? No refund on the rental fee.')) return;
+  try {
+    var provider = window.ronin && window.ronin.provider;
+    if (!provider) throw new Error('Ronin wallet not found');
+
+    // returnEarly(uint256) selector
+    var returnSelector = '0x4f2be91f';
+    var returnData = returnSelector + BigInt(tokenId).toString(16).padStart(64, '0');
+    var tx = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from: rentalState.wallet, to: RENTAL_CONTRACT_ADDRESS, data: returnData }]
+    });
+
+    await fetch('/rental/api/rent/expired', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token_id: tokenId, caller_address: rentalState.wallet, tx_hash: tx, early_return: true })
+    });
+
+    showToast('Land #' + tokenId + ' returned. Thanks!', false);
+    loadListings();
+    loadDashboard();
+  } catch(e) {
+    showToast('Return failed: ' + (e.message || ''), true);
+  }
+}
+
+// ════════════════════════════════════════════════
+// UI HELPERS
+// ════════════════════════════════════════════════
+function showRentMsg(text, isError) {
+  var el = document.getElementById('rentMsg');
+  el.textContent = text;
+  el.style.display = 'block';
+  el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(0,255,255,0.07)';
+  el.style.color = isError ? '#ff6b6b' : 'var(--cyan)';
+  el.style.border = isError ? '1px solid rgba(239,68,68,0.25)' : '1px solid rgba(0,255,255,0.15)';
+}
+
+function showListMsg(text, isError) {
+  var el = document.getElementById('listMsg');
+  el.textContent = text;
+  el.style.display = 'block';
+  el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(0,255,255,0.07)';
+  el.style.color = isError ? '#ff6b6b' : 'var(--cyan)';
+  el.style.border = isError ? '1px solid rgba(239,68,68,0.25)' : '1px solid rgba(0,255,255,0.15)';
+}
+
+var _toastTimer = null;
+function showToast(text, isError) {
+  var el = document.getElementById('rentalToast');
+  el.textContent = text;
+  el.className = 'rental-toast' + (isError ? ' error' : '');
+  el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function() { el.classList.remove('show'); }, 4000);
+}
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+loadStats();
+loadListings();
+// If no contract deployed yet — update button labels to reflect demo mode
+if (!RENTAL_CONTRACT_ADDRESS) {
+  var btnRentLbl = document.getElementById('btnRentLabel');
+  var btnListLbl = document.getElementById('btnListLabel');
+  if (btnRentLbl) btnRentLbl.textContent = 'Demo mode — coming soon';
+  if (btnListLbl) btnListLbl.textContent = 'Demo mode — coming soon';
+}
+// Refresh stats every 2 minutes
+setInterval(loadStats, 2 * 60 * 1000);
+// Refresh listings every 5 minutes
+setInterval(loadListings, 5 * 60 * 1000);
+</script>
+
+</body>
+</html>

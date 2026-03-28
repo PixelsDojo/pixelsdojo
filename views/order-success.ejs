@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Confirmed — Pixels Dojo Merch</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dark-bg: #0a0e1a;
+      --card-bg: #111827;
+      --cyan:    #00ffff;
+      --yellow:  #edff84;
+      --purple:  #7c3aed;
+    }
+    body { background: var(--dark-bg); color: #e4e4e4; min-height: 100vh; }
+    .success-wrap {
+      max-width: 680px; margin: 0 auto;
+      padding: 4rem 1.5rem 6rem;
+      text-align: center;
+    }
+    .success-icon {
+      font-size: 4rem; margin-bottom: 1.5rem;
+      animation: bounce 0.6s ease;
+    }
+    @keyframes bounce {
+      0%   { transform: scale(0.5); opacity: 0; }
+      70%  { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .success-heading {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+      color: var(--yellow);
+      margin-bottom: 0.75rem;
+      line-height: 1.6;
+    }
+    .success-sub {
+      font-size: 0.92rem;
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 2.5rem;
+      line-height: 1.7;
+    }
+    .order-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(65,225,20,0.2);
+      border-radius: 16px;
+      padding: 1.75rem;
+      margin-bottom: 2rem;
+      text-align: left;
+    }
+    .order-card-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.6rem;
+      color: var(--cyan);
+      letter-spacing: 0.1em;
+      margin-bottom: 1.25rem;
+    }
+    .order-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.85rem;
+    }
+    .order-row:last-child { border-bottom: none; }
+    .order-row-label { color: rgba(255,255,255,0.4); white-space: nowrap; }
+    .order-row-value { color: #fff; text-align: right; line-height: 1.5; }
+    .order-ref-value {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.6rem;
+      color: var(--yellow);
+    }
+    .steps-list {
+      list-style: none;
+      padding: 0; margin: 0;
+      text-align: left;
+    }
+    .steps-list li {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.7);
+      line-height: 1.6;
+    }
+    .steps-list li:last-child { border-bottom: none; }
+    .step-num {
+      flex-shrink: 0;
+      width: 26px; height: 26px;
+      background: rgba(0,255,255,0.12);
+      border: 1px solid rgba(0,255,255,0.3);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 700;
+      color: var(--cyan);
+      margin-top: 1px;
+    }
+    .action-btns {
+      display: flex; gap: 1rem; flex-wrap: wrap;
+      justify-content: center; margin-top: 2.5rem;
+    }
+    .btn-primary {
+      background: var(--yellow); color: #000;
+      padding: 0.85rem 1.75rem; border-radius: 50px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.62rem; font-weight: 700;
+      text-decoration: none; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+    }
+    .btn-primary:hover { background: #ffe066; transform: translateY(-2px); color: #000; }
+    .btn-secondary {
+      background: transparent; color: var(--cyan);
+      border: 1.5px solid var(--cyan);
+      padding: 0.85rem 1.75rem; border-radius: 50px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.62rem; font-weight: 700;
+      text-decoration: none; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+    }
+    .btn-secondary:hover { background: rgba(0,255,255,0.08); transform: translateY(-2px); }
+    .share-strip {
+      margin-top: 2rem;
+      padding: 1.25rem;
+      background: rgba(124,58,237,0.08);
+      border: 1px solid rgba(124,58,237,0.2);
+      border-radius: 12px;
+    }
+    .share-strip p {
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 0.75rem;
+      line-height: 1.6;
+    }
+    .share-strip a {
+      color: var(--cyan); text-decoration: none; font-weight: 600;
+    }
+    .share-strip a:hover { text-decoration: underline; }
+    .policy-note {
+      margin-top: 1.5rem;
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.3);
+      line-height: 1.7;
+    }
+    .policy-note a { color: rgba(0,255,255,0.6); text-decoration: none; }
+    .policy-note a:hover { color: var(--cyan); }
+  </style>
+</head>
+<body>
+
+<%- include('partials/header') %>
+
+<div class="success-wrap">
+
+  <div class="success-icon">🎉</div>
+
+  <h1 class="success-heading">Order Confirmed!</h1>
+  <p class="success-sub">
+    Your NFT merch is in the queue and being produced right now.<br>
+    Printful will email you a tracking number when it ships.
+  </p>
+
+  <!-- Order details — populated from localStorage -->
+  <div class="order-card" id="orderCard" style="display:none;">
+    <div class="order-card-title">📦 Your Order</div>
+    <div id="orderDetails"></div>
+  </div>
+
+  <!-- What happens next -->
+  <div class="order-card">
+    <div class="order-card-title">⚡ What Happens Next</div>
+    <ul class="steps-list">
+      <li>
+        <span class="step-num">1</span>
+        <span>Your design is sent to <strong style="color:#fff;">Printful</strong> for production — usually starts within 2–7 business days.</span>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <span><strong style="color:#fff;">Printful emails you directly</strong> with your tracking number once your order ships. Check your spam folder if you don't see it.</span>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <span>Delivery times vary by location — typically <strong style="color:#fff;">7–21 business days</strong> depending on your country and the shipping method selected.</span>
+      </li>
+      <li>
+        <span class="step-num">4</span>
+        <span>Questions? Reach us on <a href="https://discord.gg/pGx6qeV3" style="color:var(--cyan);font-weight:600;">Discord</a> or email <a href="mailto:support@pixelsdojo.xyz" style="color:var(--cyan);font-weight:600;">support@pixelsdojo.xyz</a></span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Share strip -->
+  <div class="share-strip">
+    <p>🎨 Show off your NFT merch to the community! Tag us on
+      <a href="https://twitter.com/pixelsdojo" target="_blank">Twitter/X</a> or
+      share in the <a href="https://discord.gg/pGx6qeV3" target="_blank">Discord</a> —
+      we love seeing your designs.
+    </p>
+  </div>
+
+  <div class="action-btns">
+    <a href="/merch/nft-merch" class="btn-primary">🎨 Design Another →</a>
+    <a href="/" class="btn-secondary">← Back to Dojo</a>
+  </div>
+
+  <p class="policy-note">
+    By placing this order you agree to our
+    <a href="/merch/shipping-policy">Shipping &amp; Returns Policy</a>.
+    All products are print-on-demand — please allow production time before contacting support.
+  </p>
+
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+  // Show order details from localStorage if available
+  (function() {
+    try {
+      var lastOrder = localStorage.getItem('pdLastOrder');
+      if (lastOrder) {
+        var order = JSON.parse(lastOrder);
+        var card  = document.getElementById('orderCard');
+        var det   = document.getElementById('orderDetails');
+        if (card && det && order) {
+          var rows = '';
+          if (order.ref)      rows += '<div class="order-row"><span class="order-row-label">Order ref</span><span class="order-row-value order-ref-value">' + order.ref + '</span></div>';
+          if (order.name)     rows += '<div class="order-row"><span class="order-row-label">Name</span><span class="order-row-value">' + order.name + '</span></div>';
+          if (order.email)    rows += '<div class="order-row"><span class="order-row-label">Email</span><span class="order-row-value">' + order.email + '</span></div>';
+          if (order.items)    rows += '<div class="order-row"><span class="order-row-label">Items</span><span class="order-row-value">' + order.items + '</span></div>';
+          if (order.total)    rows += '<div class="order-row"><span class="order-row-label">Total paid</span><span class="order-row-value" style="color:var(--yellow);font-weight:700;">' + order.total + '</span></div>';
+          if (order.payment)  rows += '<div class="order-row"><span class="order-row-label">Payment</span><span class="order-row-value">' + order.payment + '</span></div>';
+          if (rows) { det.innerHTML = rows; card.style.display = 'block'; }
+        }
+      }
+    } catch(e) {}
+    // Clear cart — order is done
+    try { localStorage.removeItem('pdCart'); } catch(e) {}
+  })();
+</script>
+
+</body>
+</html>
