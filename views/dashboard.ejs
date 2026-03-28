@@ -16,8 +16,7 @@
       width: 100%;
       height: 100%;
       background: rgba(0,0,0,0.9);
-      overflow-y: auto !important; /* modal itself scrolls — required for sticky toolbar to work */
-      overflow-x: hidden !important;
+      overflow-y: auto; /* modal itself scrolls — required for sticky toolbar to work */
     }
     .modal-content {
       background: rgba(20,20,40,0.98);
@@ -27,12 +26,7 @@
       border-radius: 12px;
       width: 90%;
       max-width: 900px;
-      overflow: visible !important; /* must NOT scroll — only .modal scrolls */
-    }
-    /* Quill sets ql-container to overflow-y:auto which also kills sticky.
-       Force it to visible so the toolbar sticks to the modal scroll container. */
-    #quill-editor .ql-container {
-      overflow: visible !important;
+      /* NO max-height, NO overflow-y — content grows naturally, modal scrolls */
     }
     .close {
       color: var(--yellow);
@@ -325,6 +319,29 @@
           clipboard: { matchVisual: false }
         }
       });
+
+      // Force sticky toolbar via JS — CSS !important is not enough because
+      // Quill's own bundled stylesheet loads last and sets ql-container to
+      // overflow-y:auto, creating a scroll context that breaks position:sticky.
+      // Inline styles set via JS always win over any stylesheet.
+      var qlContainer = document.querySelector('#quill-editor .ql-container');
+      var qlToolbar   = document.querySelector('#quill-editor .ql-toolbar');
+      var qlEditor    = document.querySelector('#quill-editor .ql-editor');
+      if (qlContainer) qlContainer.style.cssText += ';overflow:visible';
+      if (qlToolbar) {
+        qlToolbar.style.position   = 'sticky';
+        qlToolbar.style.top        = '0';
+        qlToolbar.style.zIndex     = '10';
+        qlToolbar.style.background = '#f0f0f0';
+        qlToolbar.style.borderBottom = '2px solid #ccc';
+      }
+      if (qlEditor) {
+        qlEditor.style.background  = '#ffffff';
+        qlEditor.style.color       = '#000000';
+        qlEditor.style.minHeight   = '400px';
+        qlEditor.style.fontSize    = '1rem';
+        qlEditor.style.lineHeight  = '1.7';
+      }
     });
 
     function showCreateModal() {
