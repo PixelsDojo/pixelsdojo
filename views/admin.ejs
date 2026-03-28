@@ -1,767 +1,2269 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Pixels Dojo Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/admin.css">
-    <style>
-      #quill-editor .ql-editor {
-        color: black !important;        /* force readable text */
-        background: #f8f9fa !important; /* light gray instead of pure white */
-        min-height: 450px;
-      }
-      #quill-editor .ql-toolbar {
-        background: #eee;
-        border-bottom: 1px solid #ccc;
-      }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Pixels Dojo Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <style>
+    .admin-wrap { max-width: 1400px; margin: 0 auto; padding: 1.5rem 1.5rem 5rem; }
 
-    <style>
-      .modal-content {
-        max-height: 85vh !important;
-        overflow-y: auto !important;
-        position: relative;
-        padding: 2rem 2rem 6rem; /* extra bottom padding so close button stays visible */
-      }
+    /* Top bar */
+    .admin-topbar {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem;
+      margin-bottom: 1.5rem; padding: 0.9rem 1.2rem;
+      background: rgba(0,255,255,0.06); border: 1px solid rgba(0,255,255,0.18); border-radius: 12px;
+    }
+    .btn-tool {
+      padding: 0.5rem 1.1rem; border-radius: 8px; font-size: 0.82rem; font-weight: 700;
+      cursor: pointer; text-decoration: none; border: 1px solid rgba(0,255,255,0.25) !important;
+      background: rgba(0,255,255,0.1); color: var(--cyan); transition: all 0.15s;
+    }
+    .btn-tool:hover { background: rgba(0,255,255,0.2); }
 
-      .modal {
-        display: none;
-        position: fixed;
-        z-index: 1000;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.8);
-        overflow: auto; /* allow modal itself to scroll if needed */
-      }
+    /* Tab bar */
+    .tab-bar {
+      display: flex; gap: 3px; flex-wrap: wrap;
+      border-bottom: 2px solid rgba(0,255,255,0.25); margin-bottom: 1.75rem;
+    }
+    .tab-btn {
+      padding: 0.75rem 1.4rem; border: none; border-radius: 8px 8px 0 0;
+      font-weight: 700; font-size: 0.88rem; cursor: pointer; white-space: nowrap;
+      background: rgba(0,255,255,0.07); color: rgba(0,255,255,0.6); transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--cyan); color: #000; }
+    .tab-btn:hover:not(.active) { background: rgba(0,255,255,0.15); color: var(--cyan); }
 
-      .close {
-        position: sticky;
-        top: 1rem;
-        float: right;
-        font-size: 2.5rem;
-        font-weight: bold;
-        color: var(--yellow);
-        cursor: pointer;
-        z-index: 10;
-        background: rgba(0,0,0,0.5);
-        border-radius: 50%;
-        width: 40px;
-        height: 40px;
-        line-height: 40px;
-        text-align: center;
-      }
+    /* Panels */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
-      .close:hover {
-        color: white;
-        background: var(--cyan);
-      }
+    /* Section header */
+    .section-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.2rem;
+    }
+    .section-hd h2 { margin: 0; font-size: 1rem; color: var(--cyan); }
 
-      /* Event-specific fields styling */
-      #eventFields {
-        background: rgba(0, 255, 255, 0.05);
-        padding: 1.5rem;
-        border-radius: 8px;
-        border: 1px solid rgba(0, 255, 255, 0.2);
-        margin-top: 1rem;
-      }
+    /* Tables */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .data-table th { color: var(--cyan); padding: 0.6rem 0.8rem; text-align: left; border-bottom: 1px solid rgba(0,255,255,0.2); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .data-table td { padding: 0.65rem 0.8rem; color: #ddd; border-bottom: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+    .data-table tr:hover td { background: rgba(0,255,255,0.03); }
+    .status-pill { padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
+    .pill-pub  { background: rgba(65,225,20,0.2); color: #41e114; }
+    .pill-draft{ background: rgba(255,200,0,0.2); color: #ffc800; }
 
-      #eventFields label {
-        color: var(--cyan);
-        font-weight: 500;
-      }
-    </style>
+    /* Buttons */
+    .btn-primary { background: var(--cyan); color: #000; border: none; border-radius: 8px; padding: 0.6rem 1.3rem; font-weight: 800; cursor: pointer; font-size: 0.88rem; transition: all 0.15s; }
+    .btn-primary:hover { background: #00e0e0; transform: translateY(-1px); }
+    .btn-action { padding: 0.28rem 0.65rem; border-radius: 5px; font-size: 0.72rem; font-weight: 700; cursor: pointer; border: none; transition: all 0.12s; }
+    .btn-view   { background: rgba(0,255,255,0.12); color: var(--cyan); }
+    .btn-edit   { background: rgba(237,255,132,0.12); color: var(--yellow); }
+    .btn-delete { background: rgba(255,85,85,0.12); color: #ff5555; }
+    .btn-view:hover   { background: rgba(0,255,255,0.25); }
+    .btn-edit:hover   { background: rgba(237,255,132,0.25); }
+    .btn-delete:hover { background: #ff5555; color: #fff; }
+    .btn-winner { background: rgba(237,255,132,0.15); color: var(--yellow); border: 1px solid rgba(237,255,132,0.3); }
+    .btn-winner:hover { background: var(--yellow); color: #000; }
+
+    /* Search */
+    .search-input {
+      padding: 0.7rem 1rem; background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(0,255,255,0.25); border-radius: 8px;
+      color: #fff; font-size: 0.88rem; width: 100%; max-width: 420px;
+    }
+    .search-input:focus { outline: none; border-color: var(--cyan); }
+
+    /* Modals */
+    .modal {
+      display: none; position: fixed; z-index: 2000;
+      left: 0; top: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.82); overflow: auto;
+    }
+    .modal-box {
+      background: #111827; border: 1px solid rgba(0,255,255,0.25); border-radius: 16px;
+      padding: 2rem; max-width: 720px; margin: 4rem auto; position: relative;
+    }
+    .modal-box h2 { color: var(--cyan); margin-top: 0; }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1.2rem; font-size: 1.8rem;
+      color: var(--yellow); cursor: pointer; background: rgba(0,0,0,0.4);
+      border-radius: 50%; width: 36px; height: 36px; line-height: 36px;
+      text-align: center; border: none;
+    }
+    .modal-close:hover { background: var(--cyan); color: #000; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.5); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .form-group input[type="text"],
+    .form-group input[type="number"],
+    .form-group input[type="datetime-local"],
+    .form-group textarea,
+    .form-group select {
+      width: 100%; padding: 0.7rem 0.9rem;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; color: #fff; font-size: 0.88rem; font-family: inherit; box-sizing: border-box;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: var(--cyan); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    /* NPC grid */
+    .npc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 1rem; }
+    .npc-card { background: rgba(0,255,255,0.05); border: 1px solid rgba(0,255,255,0.18); border-radius: 10px; padding: 1rem; text-align: center; }
+    .npc-card img { width: 72px; height: 90px; object-fit: cover; border-radius: 4px; margin-bottom: 0.5rem; }
+    .npc-card h4 { margin: 0 0 0.2rem; font-size: 0.82rem; color: var(--cyan); }
+    .npc-card p  { margin: 0 0 0.6rem; font-size: 0.72rem; color: #999; }
+    .npc-card .card-actions { display: flex; gap: 0.4rem; justify-content: center; }
+
+    /* Picks */
+    .add-panel { background: #111827; border: 1px solid rgba(0,255,255,0.18); border-radius: 14px; padding: 1.5rem; margin-bottom: 2rem; }
+    .tweet-row { display: flex; align-items: center; gap: 0.8rem; background: #111827; border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 0.8rem 1rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+    .tweet-row.is-winner { border-color: rgba(237,255,132,0.3); background: rgba(237,255,132,0.03); }
+    .tweet-url { flex: 1; font-size: 0.78rem; color: var(--cyan); word-break: break-all; text-decoration: none; min-width: 120px; }
+    .tweet-url:hover { text-decoration: underline; }
+    .winner-badge { background: var(--yellow); color: #000; font-size: 0.6rem; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 4px; white-space: nowrap; }
+    .week-label { font-family: 'Press Start 2P', monospace; font-size: 0.52rem; color: var(--yellow); padding: 0.45rem 0.9rem; background: rgba(237,255,132,0.06); border-left: 3px solid var(--yellow); margin-bottom: 0.6rem; border-radius: 0 6px 6px 0; }
+
+    /* Analytics */
+    .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+    .stat-card { background: linear-gradient(135deg,rgba(0,255,255,0.08),rgba(237,255,132,0.06)); border: 1px solid rgba(0,255,255,0.2); border-radius: 10px; padding: 1rem; text-align: center; }
+    .stat-val { font-size: 1.6rem; font-weight: 800; color: var(--cyan); }
+    .stat-lbl { font-size: 0.72rem; color: #999; margin-top: 0.2rem; }
+    .analytics-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; }
+    .panel-box { background: rgba(20,20,40,0.6); border: 1px solid rgba(0,255,255,0.2); border-radius: 12px; padding: 1.25rem; }
+    .panel-box h3 { margin: 0 0 1rem; color: var(--cyan); font-size: 0.95rem; }
+    .activity-item { padding: 0.5rem 0.75rem; background: rgba(0,0,0,0.3); border-left: 3px solid var(--cyan); border-radius: 4px; margin-bottom: 0.35rem; font-size: 0.8rem; }
+    .activity-time { color: #888; font-size: 0.7rem; }
+
+    /* Products */
+    .products-section-title { font-family: 'Press Start 2P', monospace; font-size: 0.6rem; color: var(--cyan); padding: 0.6rem 1rem; background: rgba(0,255,255,0.06); border-left: 3px solid var(--cyan); margin: 1.5rem 0 1rem; border-radius: 0 6px 6px 0; }
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .product-card { background: #111827; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; transition: border-color 0.2s; }
+    .product-card.visible { border-color: rgba(0,255,255,0.35); }
+    .product-card.hidden-prod { opacity: 0.5; }
+    .product-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #1a1a2a; }
+    .product-card .pc-body { padding: 0.85rem; }
+    .product-card .pc-name { font-size: 0.78rem; color: #e4e4e4; margin: 0 0 0.3rem; font-weight: 600; line-height: 1.3; }
+    .product-card .pc-price { font-size: 0.72rem; color: var(--cyan); margin-bottom: 0.4rem; }
+    .catalog-id-row { display:flex;align-items:center;gap:0.35rem;margin-bottom:0.6rem; }
+    .card-details-toggle {
+      width:100%;margin-top:0.4rem;padding:0.22rem 0;
+      background:none;border:none;border-top:1px solid rgba(255,255,255,0.07);
+      color:rgba(255,255,255,0.25);font-size:0.62rem;cursor:pointer;
+      text-align:left;letter-spacing:0.04em;
+    }
+    .card-details-toggle:hover { color:rgba(255,255,255,0.5); }
+    .card-details-panel { display:none; }
+    .card-details-panel.open { display:block; }
+    .catalog-id-row label { font-size:0.62rem;color:rgba(255,255,255,0.35);white-space:nowrap; }
+    .catalog-id-input {
+      flex:1;min-width:0;background:#1a1a2a;color:#00ffff;
+      border:1px solid rgba(0,255,255,0.2);border-radius:5px;
+      padding:0.2rem 0.4rem;font-size:0.7rem;font-family:monospace;
+    }
+    .catalog-id-input:focus { outline:none;border-color:rgba(0,255,255,0.5); }
+    .catalog-id-input.unresolved { color:#f87171;border-color:rgba(248,113,113,0.3); }
+    .catalog-id-input.resolved   { color:#86efac;border-color:rgba(134,239,172,0.3); }
+    .product-card .pc-type { font-size: 0.62rem; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+    .toggle-vis { width: 100%; padding: 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: none; transition: all 0.15s; }
+    .toggle-vis.show { background: rgba(65,225,20,0.15); color: #41e114; border: 1px solid rgba(65,225,20,0.3); }
+    .toggle-vis.hide { background: rgba(255,85,85,0.12); color: #ff5555; border: 1px solid rgba(255,85,85,0.25); }
+    .toggle-vis.show:hover { background: #41e114; color: #000; }
+    .toggle-vis.hide:hover { background: #ff5555; color: #fff; }
+    .products-loading { text-align: center; padding: 3rem; color: rgba(255,255,255,0.4); }
+    .prod-empty-note { font-size: 0.78rem; color: rgba(255,255,255,0.35); font-style: italic; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 2rem; right: 2rem; background: #111827; border: 1px solid var(--cyan); color: #fff; padding: 0.9rem 1.4rem; border-radius: 10px; font-size: 0.85rem; opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.3s; z-index: 9999; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Quill — locked white bg, black text, sticky toolbar on both editors */
+    #quill-editor .ql-editor,
+    #editQuillEditor .ql-editor {
+      color: #000000 !important;
+      background: #ffffff !important;
+      min-height: 380px;
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    #quill-editor,
+    #editQuillEditor {
+      background: white;
+    }
+    /* Sticky toolbar — stays pinned to top of modal while scrolling long posts */
+    #quill-editor .ql-toolbar,
+    #editQuillEditor .ql-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #f0f0f0 !important;
+      border-bottom: 2px solid #ccc !important;
+    }
+
+    /* Event fields */
+    #eventFields, #editEventFields { background: rgba(0,255,255,0.04); padding: 1.2rem; border-radius: 8px; border: 1px solid rgba(0,255,255,0.18); margin-top: 0.75rem; }
+
+    .loading-msg { text-align: center; padding: 3rem; color: rgba(255,255,255,0.4); font-size: 0.9rem; }
+
+    @media(max-width:900px) {
+      .stats-grid { grid-template-columns: repeat(2,1fr); }
+      .analytics-grid { grid-template-columns: 1fr; }
+    }
+    @media(max-width:600px) {
+      .form-row { grid-template-columns: 1fr; }
+      .tab-btn { padding: 0.6rem 0.9rem; font-size: 0.78rem; }
+    }
+  </style>
 </head>
 <body>
-    <%- include('partials/header') %>
+<%- include('partials/header') %>
 
-  
 
-    <div class="admin-container">
-        <h1>🛠️ Admin Dashboard</h1>
+<div class="admin-wrap">
+  <h1 style="font-family:'Press Start 2P',monospace;font-size:0.9rem;color:var(--yellow);margin-bottom:1.2rem;">🛠️ Admin Dashboard</h1>
 
-        <!-- Admin Tools Navigation -->
-        <% if (user && user.is_admin) { %>
-          <div class="admin-tools-nav" style="margin: 1rem 0; padding: 0.8rem; background: rgba(0,255,255,0.08); border-radius: 8px; border: 1px solid rgba(0,255,255,0.2); display:flex; align-items:center; flex-wrap:wrap; gap:0.8rem;">
-            <a href="/admin/analytics" class="btn btn-secondary" style="padding: 0.6rem 1.2rem;">
-              📊 View Site Analytics
-            </a>
-            <a href="/admin/users" class="btn btn-secondary" style="padding: 0.6rem 1.2rem;">
-              👥 Manage Users & Invite Contributors
-            </a>
-            <a href="/admin/tweets" class="btn btn-secondary" style="padding:0.6rem 1.2rem; background:rgba(237,255,132,0.1); color:var(--yellow); border:1px solid rgba(237,255,132,0.3);">
-              🐦 Manage Featured Tweets
-            </a>
+  <!-- Top bar -->
+  <% if (user && user.is_admin) { %>
+  <div class="admin-topbar">
+    <button id="maintenanceBtn" onclick="toggleMaintenance()"
+      style="padding:0.5rem 1.1rem;border-radius:8px;font-weight:bold;cursor:pointer;font-size:0.82rem;transition:all 0.2s;
+             background:<%= maintenanceOn ? 'rgba(255,80,80,0.25)' : 'rgba(65,225,20,0.15)' %>;
+             color:<%= maintenanceOn ? '#ff5050' : '#41e114' %>;
+             border:1px solid <%= maintenanceOn ? 'rgba(255,80,80,0.5)' : 'rgba(65,225,20,0.4)' %>;">
+      <span id="maintenanceIcon"><%= maintenanceOn ? '🔴' : '🟢' %></span>
+      <span id="maintenanceLabel"> Site: <%= maintenanceOn ? 'MAINTENANCE MODE ON' : 'Live & Public' %></span>
+    </button>
+    <a href="/merch" class="btn-tool" target="_blank">🛒 View Merch Store</a>
+    <a href="/merch/nft-merch" class="btn-tool" target="_blank">🎨 View NFT Page</a>
+  </div>
+  <% } %>
 
-            <!-- Maintenance Mode Toggle -->
-            <button id="maintenanceBtn" onclick="toggleMaintenance()"
-              style="padding:0.6rem 1.4rem; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:0.95rem; transition:all 0.2s;
-                     background:<%= maintenanceOn ? 'rgba(255,80,80,0.25)' : 'rgba(65,225,20,0.15)' %>;
-                     color:<%= maintenanceOn ? '#ff5050' : '#41e114' %>;
-                     border:1px solid <%= maintenanceOn ? 'rgba(255,80,80,0.5)' : 'rgba(65,225,20,0.4)' %>;">
-              <span id="maintenanceIcon"><%= maintenanceOn ? '🔴' : '🟢' %></span>
-              <span id="maintenanceLabel"> Site: <%= maintenanceOn ? 'MAINTENANCE MODE ON' : 'Live & Public' %></span>
-            </button>
-          </div>
-        <% } %>
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-btn-pages"     onclick="switchTab('pages')">📄 Pages</button>
+    <button class="tab-btn"        id="tab-btn-npcs"      onclick="switchTab('npcs')">🎭 NPCs</button>
+    <button class="tab-btn"        id="tab-btn-picks"     onclick="switchTab('picks')">⚡ Dojo Picks</button>
+    <button class="tab-btn"        id="tab-btn-products"  onclick="switchTab('products')">🛍️ Products</button>
+    <button class="tab-btn"        id="tab-btn-discounts" onclick="switchTab('discounts')">🏷️ Discounts</button>
+    <button class="tab-btn"        id="tab-btn-orders"    onclick="switchTab('orders')">📦 Orders</button>
+    <button class="tab-btn"        id="tab-btn-analytics" onclick="switchTab('analytics')">📊 Analytics</button>
+    <button class="tab-btn"        id="tab-btn-users"     onclick="switchTab('users')">👥 Users</button>
+    <button class="tab-btn"        id="tab-btn-site"      onclick="switchTab('site')">📢 Site</button>
+  </div>
 
-        <!-- TABBED ADMIN SECTIONS -->
-        <div style="margin-top: 2rem;">
-
-          <!-- Tab Buttons -->
-          <div style="display:flex; gap:4px; border-bottom:2px solid rgba(0,255,255,0.3); margin-bottom:1.5rem;">
-            <button id="tab-btn-pages" onclick="switchTab('pages')"
-              style="padding:0.8rem 2rem; background:var(--cyan); color:#000; border:none; border-radius:8px 8px 0 0; font-weight:bold; cursor:pointer; font-size:1rem;">
-              📄 Pages
-            </button>
-            <button id="tab-btn-npcs" onclick="switchTab('npcs')"
-              style="padding:0.8rem 2rem; background:rgba(0,255,255,0.1); color:var(--cyan); border:none; border-radius:8px 8px 0 0; font-weight:bold; cursor:pointer; font-size:1rem;">
-              🎭 NPCs
-            </button>
-          </div>
-
-          <!-- PAGES TAB -->
-          <div id="tabcontent-pages">
-            <div class="admin-actions" style="margin-bottom:1rem;">
-              <button onclick="showAddPageModal()" class="btn-primary">➕ Add New Page</button>
-            </div>
-            <div style="margin-bottom:1rem;">
-              <input type="text" id="pageSearch" placeholder="🔍 Search by title or category..."
-                oninput="filterPages()"
-                style="width:100%; max-width:500px; padding:0.8rem 1rem; background:rgba(0,0,0,0.3); border:1px solid rgba(0,255,255,0.3); border-radius:8px; color:white; font-size:1rem;">
-            </div>
-            <div class="page-table">
-              <table>
-                <thead>
-                  <tr><th>Title</th><th>Category</th><th>Status</th><th>Created</th><th>Actions</th></tr>
-                </thead>
-                <tbody id="pagesTableBody">
-                  <% if (pages && pages.length > 0) { %>
-                    <% pages.forEach(page => { %>
-                      <tr data-title="<%= (page.title||'').toLowerCase() %>" data-category="<%= (page.category||'').toLowerCase() %>">
-                        <td><%= page.title %></td>
-                        <td><%= page.category || '—' %></td>
-                        <td>
-                          <span style="padding:0.2rem 0.6rem; border-radius:4px; font-size:0.8rem; font-weight:bold; background:<%= page.status==='draft' ? 'rgba(255,200,0,0.2)' : 'rgba(65,225,20,0.2)' %>; color:<%= page.status==='draft' ? '#ffc800' : '#41e114' %>;">
-                            <%= page.status==='draft' ? '📝 Draft' : '✅ Published' %>
-                          </span>
-                        </td>
-                        <td><%= new Date(page.created_at).toLocaleDateString() %></td>
-                        <td class="actions">
-                          <button onclick="window.open('/pages/<%= page.slug %>','_blank')" class="btn-action btn-view">👁️ View</button>
-                          <button onclick="editPage(<%= page.id %>, <%= JSON.stringify(page.title) %>)" class="btn-action btn-edit">✏️ Edit</button>
-                          <button onclick="deletePage(<%= page.id %>, <%= JSON.stringify(page.title) %>)" class="btn-action btn-delete">🗑️ Delete</button>
-                        </td>
-                      </tr>
-                    <% }); %>
-                  <% } else { %>
-                    <tr><td colspan="5">No pages yet — add one above!</td></tr>
-                  <% } %>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- NPCS TAB -->
-          <div id="tabcontent-npcs" style="display:none;">
-            <div class="admin-actions" style="margin-bottom:1rem;">
-              <button onclick="showAddModal('addNpcModal')" class="btn-primary">Add New NPC</button>
-            </div>
-            <!-- Search Bar -->
-            <div style="margin: 1rem 0 1.5rem;">
-                <input type="text" id="npcSearch" placeholder="🔍 Search NPCs by name or location..."
-                    style="width: 100%; max-width: 500px; padding: 0.8rem 1rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(0,255,255,0.3); border-radius: 8px; color: white; font-size: 1rem;"
-                    onkeyup="filterNPCs()">
-            </div>
-            <!-- NPC Grid -->
-            <div id="npcAdminGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap:1rem;">
-              <% if (npcs && npcs.length > 0) { %>
-                <% npcs.forEach(npc => { %>
-                  <div class="npc-card" data-name="<%= npc.name.toLowerCase() %>" data-location="<%= (npc.location || '').toLowerCase() %>"
-                    style="background:rgba(0,255,255,0.05); border:1px solid rgba(0,255,255,0.2); border-radius:8px; padding:1rem; text-align:center;">
-                    <img src="<%= npc.image_path || '/images/npcs/default-npc.png' %>" alt="<%= npc.name %>"
-                      onerror="this.src='/images/npcs/default-npc.png'"
-                      style="width:80px; height:100px; object-fit:cover; border-radius:4px; margin-bottom:0.5rem;">
-                    <h4 style="margin:0 0 0.2rem; font-size:0.9rem; color:var(--cyan);"><%= npc.name %></h4>
-                    <p style="margin:0 0 0.5rem; font-size:0.75rem; color:#aaa;">📍 <%= npc.location || '—' %></p>
-                    <div style="display:flex; gap:0.4rem; justify-content:center; flex-wrap:wrap;">
-                      <button onclick="editNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>, <%= JSON.stringify(npc.location || '') %>, <%= JSON.stringify(npc.description || '') %>, <%= npc.display_order || 999 %>, '<%= (npc.image_path || '/images/npcs/default-npc.png').replace(/'/g, '%27') %>')" class="btn-action btn-edit">Edit</button>
-                      <button onclick="deleteNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>)" class="btn-action btn-delete">Delete</button>
-                    </div>
-                  </div>
-                <% }); %>
-              <% } else { %>
-                <p style="color:#aaa; grid-column:1/-1;">No NPCs yet — add one above!</p>
-              <% } %>
-            </div>
-          </div>
-
-        </div> <!-- end tabs container -->
+  <!-- ═══ TAB: PAGES ═══ -->
+  <div class="tab-panel active" id="tab-pages">
+    <div class="section-hd">
+      <h2>📄 Wiki Pages</h2>
+      <button onclick="showAddPageModal()" class="btn-primary">➕ Add New Page</button>
     </div>
-
-    <!-- Edit NPC Modal -->
-    <div id="editModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal('editModal')">×</span>
-            <h2>Edit NPC</h2>
-            <form id="editForm" method="POST" enctype="multipart/form-data">
-                <input type="hidden" id="edit_id" name="id">
-                <input type="hidden" id="edit_current_image_path" name="current_image_path">
-                <div class="form-group">
-                    <label>Name *</label>
-                    <input type="text" id="edit_name" name="name" required>
-                </div>
-                <div class="form-group">
-                    <label>Location *</label>
-                    <input type="text" id="edit_location" name="location" required>
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <textarea id="edit_description" name="description" rows="3"></textarea>
-                </div>
-                <div class="form-group">
-                    <label>Image (leave empty to keep current)</label>
-                    <input type="file" name="image" accept="image/*">
-                    <small>Any size/shape OK (portrait 160×200 works great).</small>
-                </div>
-                <div class="form-group">
-                    <label>Display Order</label>
-                    <input type="number" id="edit_display_order" name="display_order">
-                </div>
-                <button type="submit" class="btn-primary">Update NPC</button>
-            </form>
-        </div>
+    <input type="text" class="search-input" id="pageSearch" placeholder="🔍 Search by title or category…" oninput="filterPages()" style="margin-bottom:1rem;">
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody id="pagesTableBody">
+          <% if (pages && pages.length > 0) { %>
+            <% pages.forEach(function(page) { %>
+              <tr data-title="<%= (page.title||'').toLowerCase() %>" data-category="<%= (page.category||'').toLowerCase() %>">
+                <td><%= page.title %></td>
+                <td><%= page.category || '—' %></td>
+                <td><span class="status-pill <%= page.status==='draft' ? 'pill-draft' : 'pill-pub' %>"><%= page.status==='draft' ? '📝 Draft' : '✅ Published' %></span></td>
+                <td><%= new Date(page.created_at).toLocaleDateString() %></td>
+                <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                  <button onclick="window.open('/pages/<%= page.slug %>','_blank')" class="btn-action btn-view">👁️</button>
+                  <button onclick="editPage(<%= page.id %>)" class="btn-action btn-edit">✏️ Edit</button>
+                  <button onclick="deletePage(<%= page.id %>, <%- JSON.stringify(page.title||'') %>)" class="btn-action btn-delete">🗑️</button>
+                </td>
+              </tr>
+            <% }); %>
+          <% } else { %>
+            <tr><td colspan="5" style="padding:2rem;color:rgba(255,255,255,0.3);">No pages yet — add one above!</td></tr>
+          <% } %>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-<!-- Edit Page Modal – Bootstrap style -->
-<div class="modal fade" id="editPageModal" tabindex="-1" aria-labelledby="editPageModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="modal-dialog modal-xl"> <!-- extra large for Quill -->
-    <div class="modal-content">
-        <span class="close" onclick="closeModal('editPageModal')">×</span>
-      <div class="modal-header">
-      <h5 class="modal-title" id="editPageModalLabel">Edit Wiki Page</h5>
-       
+  <!-- ═══ TAB: NPCS ═══ -->
+  <div class="tab-panel" id="tab-npcs">
+    <div class="section-hd">
+      <h2>🎭 NPCs</h2>
+      <button onclick="showModal('addNpcModal')" class="btn-primary">➕ Add NPC</button>
+    </div>
+    <input type="text" class="search-input" id="npcSearch" placeholder="🔍 Search by name or location…" onkeyup="filterNPCs()" style="margin-bottom:1.2rem;">
+    <div class="npc-grid" id="npcAdminGrid">
+      <% if (npcs && npcs.length > 0) { %>
+        <% npcs.forEach(function(npc) { %>
+          <div class="npc-card" data-name="<%= npc.name.toLowerCase() %>" data-location="<%= (npc.location || '').toLowerCase() %>">
+            <img src="<%= npc.image_path || '/images/npcs/default-npc.png' %>" alt="<%= npc.name %>" onerror="this.src='/images/npcs/default-npc.png'">
+            <h4><%= npc.name %></h4>
+            <p>📍 <%= npc.location || '—' %></p>
+            <div class="card-actions">
+              <button onclick="editNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>, <%= JSON.stringify(npc.location || '') %>, <%= JSON.stringify(npc.description || '') %>, <%= npc.display_order || 999 %>, <%- JSON.stringify(npc.image_path || '/images/npcs/default-npc.png') %>)" class="btn-action btn-edit">Edit</button>
+              <button onclick="deleteNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>)" class="btn-action btn-delete">Del</button>
+            </div>
+          </div>
+        <% }); %>
+      <% } else { %>
+        <p class="prod-empty-note">No NPCs yet — add one above!</p>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: DOJO PICKS ═══ -->
+  <div class="tab-panel" id="tab-picks">
+    <div class="section-hd"><h2>⚡ Dojo Picks</h2></div>
+    <p style="color:rgba(255,255,255,0.4);font-size:0.82rem;margin-bottom:1.5rem;">Up to 5 posts per week. Newest week shows first. Mark a winner with 🏆.</p>
+    <div class="add-panel">
+      <div style="font-family:'Press Start 2P',monospace;font-size:0.55rem;color:var(--cyan);margin-bottom:1.2rem;letter-spacing:0.08em;">➕ ADD POST / TWEET URL</div>
+      <div class="form-row">
+        <div class="form-group"><label>Week Number</label><input type="number" id="pickWeekNumber" value="1" min="1"></div>
+        <div class="form-group"><label>Week Dates</label><input type="text" id="pickWeekDates" placeholder="22–28 Feb 2026"></div>
       </div>
-      <div class="modal-body">
-        <form id="editPageForm" method="POST" action="/admin/pages/:id/update" enctype="multipart/form-data">
-          <input type="hidden" name="_method" value="PUT"> <!-- if using method-override -->
-          <input type="hidden" name="id" id="editPageId">
+      <div class="form-group"><label>Tweet / Post URL</label><input type="text" id="pickUrl" placeholder="https://x.com/username/status/123…"></div>
+      <div class="form-row">
+        <div class="form-group"><label>@Username</label><input type="text" id="pickUsername" placeholder="pixelsdojo"></div>
+        <div class="form-group"><label>Snippet (1–2 sentence preview)</label><input type="text" id="pickSnippet" placeholder="Great tip about farming…"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.75rem;margin:0.75rem 0;">
+        <input type="checkbox" id="pickIsWinner" style="width:18px;height:18px;accent-color:var(--yellow);">
+        <label for="pickIsWinner" style="font-size:0.85rem;color:rgba(255,255,255,0.7);">🏆 Mark as weekly winner</label>
+      </div>
+      <button class="btn-primary" onclick="addPick()" style="margin-top:0.5rem;">Add Pick →</button>
+    </div>
+    <div id="pickList">
+      <%
+        var byWeek = {};
+        if (tweets && tweets.length > 0) {
+          tweets.forEach(function(t) {
+            if (!byWeek[t.week_number]) byWeek[t.week_number] = { dates: t.week_dates, items: [] };
+            byWeek[t.week_number].items.push(t);
+          });
+        }
+        var weekNums = Object.keys(byWeek).sort(function(a,b){ return b - a; });
+      %>
+      <% if (weekNums.length === 0) { %>
+        <p class="prod-empty-note" style="text-align:center;padding:2rem;">No picks yet — add the first one above! ⚡</p>
+      <% } %>
+      <% weekNums.forEach(function(wn) { %>
+        <% var wk = byWeek[wn]; %>
+        <div id="week-<%= wn %>">
+          <div class="week-label">Week <%= wn %> — <%= wk.dates %> (<%= wk.items.length %>/5)</div>
+          <% wk.items.forEach(function(t) { %>
+            <div class="tweet-row <%= t.is_winner ? 'is-winner' : '' %>" id="tweet-<%= t.id %>">
+              <a class="tweet-url" href="<%= t.tweet_url %>" target="_blank"><%= t.tweet_url %></a>
+              <% if (t.tweet_username) { %><span style="font-size:0.72rem;color:#aaa;">@<%= t.tweet_username %></span><% } %>
+              <% if (t.is_winner) { %><span class="winner-badge">🏆 WINNER</span><% } %>
+              <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+                <button class="btn-action btn-winner" onclick="toggleWinner(<%= t.id %>)">🏆</button>
+                <button class="btn-action btn-delete" onclick="deletePick(<%= t.id %>)">✕</button>
+              </div>
+            </div>
+          <% }); %>
+        </div>
+      <% }); %>
+    </div>
+  </div>
 
-          <div class="mb-3">
-            <label for="editTitle" class="form-label">Title *</label>
-            <input type="text" class="form-control" id="editTitle" name="title" required>
+  <!-- ═══ TAB: PRODUCTS ═══ -->
+  <div class="tab-panel" id="tab-products">
+    <div class="section-hd">
+      <h2>🛍️ Products</h2>
+      <button onclick="refreshProducts()" class="btn-tool" style="cursor:pointer;">🔄 Refresh from Printful</button>
+    </div>
+    <p style="color:rgba(255,255,255,0.4);font-size:0.82rem;margin-bottom:0.5rem;">Toggle which products appear in each store. Changes save instantly.</p>
+
+    <!-- ── Maintenance panel ───────────────────────── -->
+    <div id="maintPanel" style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-bottom:1.25rem;padding:0.9rem 1rem;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.08);border-radius:10px;align-items:center;">
+      <span style="font-size:0.72rem;color:rgba(255,255,255,0.35);flex:0 0 100%;margin-bottom:0.1rem;">🔧 Maintenance</span>
+
+      <button onclick="doClearCache()" class="btn-tool" id="btnClearCache" style="cursor:pointer;">
+        🗑️ Clear Printful Cache
+      </button>
+
+      <button onclick="doBackfill()" class="btn-tool" id="btnBackfill" style="cursor:pointer;">
+        🔗 Backfill Sync IDs
+      </button>
+
+      <button onclick="doResolveAll()" class="btn-tool" id="btnResolveAll" style="cursor:pointer;background:rgba(124,58,237,0.15);border-color:rgba(124,58,237,0.4);color:#c084fc;">
+        ⚡ Resolve All Catalog IDs
+      </button>
+
+      <button onclick="saveAllNftConfigs()" class="btn-tool" id="btnSaveAll" style="cursor:pointer;background:rgba(65,225,20,0.15);border-color:rgba(65,225,20,0.4);color:#41e114;">
+        💾 Save All NFT Configs
+      </button>
+
+      <span id="maintStatus" style="font-size:0.72rem;color:#41e114;margin-left:0.25rem;"></span>
+    </div>
+
+    <!-- ── Button guide ─────────────────────────────── -->
+    <details style="margin-bottom:1.25rem;">
+      <summary style="cursor:pointer;font-size:0.75rem;color:rgba(0,255,255,0.6);padding:0.5rem 0.75rem;background:rgba(0,255,255,0.05);border:1px solid rgba(0,255,255,0.15);border-radius:8px;list-style:none;">
+        📖 What does each button do? (click to expand)
+      </summary>
+      <div style="padding:0.85rem 1rem;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.07);border-radius:0 0 8px 8px;font-size:0.75rem;color:rgba(255,255,255,0.65);line-height:1.8;">
+
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#00ffff;display:block;margin-bottom:0.2rem;">🔄 Refresh from Printful <span style="color:rgba(255,255,255,0.3);font-weight:400;">(top right of Products heading)</span></strong>
+          Re-fetches your live product list from Printful — prices, names, thumbnails. Use this if you've added or renamed a product in Printful and it's not showing here yet. Does <em>not</em> touch your saved configs.
+        </div>
+
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#00ffff;display:block;margin-bottom:0.2rem;">🗑️ Clear Printful Cache</strong>
+          The server caches template data (print dimensions, placement, technique) for each product so it doesn't call Printful on every page load. Clear this if a product's template info looks wrong or outdated. After clearing, the next Test or Refresh on each card will re-fetch fresh data from Printful.
+        </div>
+
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#c084fc;display:block;margin-bottom:0.2rem;">⚡ Resolve All Catalog IDs</strong>
+          Finds every product card still showing a <code style="color:#ffc800;">sync-XXXXXX</code> ID (unresolved) and automatically looks up the real Printful catalog ID for each one, saving them to the database. <strong style="color:#ffc800;">Run this first</strong> after a redeploy where product IDs have disappeared — it fixes all unresolved cards in one go without you having to click Test on each one individually.
+        </div>
+
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#00ffff;display:block;margin-bottom:0.2rem;">🔗 Backfill Sync IDs</strong>
+          Different to Resolve All — this one works on rows already saved in the database that are missing their internal sync link. Run this <em>after</em> Resolve All if cards still look disconnected. It matches saved catalog IDs back to your live Printful store products.
+        </div>
+
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#41e114;display:block;margin-bottom:0.2rem;">💾 Save All NFT Configs</strong>
+          Saves the current state of every NFT product card (visibility, notes, mockup style selections) to the database in one go. Use after making changes across multiple cards.
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.07);margin:0.75rem 0;">
+        <div style="margin-bottom:0.9rem;">
+          <strong style="color:#c084fc;display:block;margin-bottom:0.35rem;">On each product card — recommended order:</strong>
+          <span style="display:block;padding-left:0.5rem;">
+            <strong style="color:#ffc800;">1. 🔍 Test</strong> — Calls Printful's API for this product specifically. Resolves the catalog ID if it shows as "sync-...", and displays the print technique, placement, print dimensions and a link to the template image. Always run Test first when setting up a new product or if something looks wrong. Also warms the cache so Load Mockup Views is faster.<br>
+            <strong style="color:#ffc800;">2. 🔄 Refresh</strong> — Lighter version of Test. Re-fetches technique + placement from the cached template endpoint. Use this to quickly confirm settings are still correct without the full resolve step.<br>
+            <strong style="color:#ffc800;">3. 🖼️ Load Mockup Views</strong> — Generates real Printful mockups using a placeholder image and shows all available view styles (flat, ghost, lifestyle etc.) as thumbnails. Click the ones you want shown to customers, then Save.<br>
+            <strong style="color:#ffc800;">4. 💾 Save</strong> — Saves this card's catalog ID, placement, visibility, notes and mockup selections to the database.
+          </span>
+        </div>
+
+        <div style="color:rgba(255,255,255,0.4);font-size:0.7rem;">
+          💡 <strong>After a redeploy where saved info has disappeared:</strong><br>
+          1. Click ⚡ <strong>Resolve All Catalog IDs</strong> — fixes all sync- IDs in one go<br>
+          2. Click 🔗 <strong>Backfill Sync IDs</strong> — links any remaining orphaned DB rows<br>
+          3. Click 💾 <strong>Save All NFT Configs</strong> — locks everything in<br>
+          4. For any card still wrong: click <strong>Test → Load Mockup Views → select → Save</strong>
+        </div>
+
+      </div>
+    </details>
+
+    <!-- MERCH section -->
+    <div class="products-section-title">🏪 MERCH STORE PRODUCTS <span style="opacity:0.5;font-weight:400;font-family:sans-serif;font-size:0.7rem;">(shown on /merch)</span></div>
+    <div id="merchProductGrid" class="product-grid">
+      <div class="products-loading">⏳ Click the Products tab to load…</div>
+    </div>
+
+    <!-- NFT section -->
+    <div class="products-section-title">&#127912; NFT PRINT PRODUCTS <span style="opacity:0.5;font-weight:400;font-family:sans-serif;font-size:0.7rem;">(shown on NFT page)</span></div>
+    <p style="color:rgba(255,255,255,0.35);font-size:0.78rem;margin-bottom:0.75rem;">Name products starting with <strong style="color:var(--cyan);">"NFT "</strong> in Printful to show them here.</p>
+
+    <!-- Catalog ID cheat sheet — rendered by JS below -->
+    <details id="catalogRefDetails" style="margin-bottom:1.25rem;background:rgba(107,33,168,0.1);border:1px solid rgba(107,33,168,0.25);border-radius:10px;padding:0.75rem 1rem;">
+      <summary style="cursor:pointer;font-size:0.78rem;font-weight:700;color:#c084fc;user-select:none;">&#128203; Printful Catalog ID Reference &mdash; expand to copy IDs for unresolved products</summary>
+      <div id="catalogRefGrid" style="margin-top:0.75rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0.35rem;"></div>
+      <p style="margin-top:0.6rem;font-size:0.65rem;color:rgba(255,255,255,0.3);margin-bottom:0;">
+        Click any row to copy the ID &rarr; paste into the Catalog ID field on the card &rarr; press &#128269; Test &rarr; &#128190; Save &mdash;
+        <a href="https://developers.printful.com/docs/#tag/Catalog/operation/getProducts" target="_blank" style="color:#c084fc;">Full Printful catalog &#8599;</a>
+      </p>
+    </details>
+    <div id="nftProductGrid" class="product-grid">
+      <div class="products-loading">⏳ Click the Products tab to load…</div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: DISCOUNTS ═══ -->
+  <div class="tab-panel" id="tab-discounts">
+    <div class="section-hd">
+      <h2>🏷️ Discount Codes</h2>
+    </div>
+
+    <!-- Master env code info box -->
+    <div style="background:rgba(237,255,132,0.08);border:1px solid rgba(237,255,132,0.25);border-radius:10px;padding:0.9rem 1rem;margin-bottom:1.25rem;font-size:0.78rem;line-height:1.6;">
+      <strong style="color:var(--yellow);">🔑 Master Test Code (env var)</strong><br>
+      Set <code style="background:rgba(255,255,255,0.08);padding:1px 6px;border-radius:4px;">ADMIN_FREE_CODE</code> in Railway environment variables for a permanent 100% off code only you know.
+      It is never stored in the DB and always works regardless of the codes below.
+    </div>
+
+    <!-- Create new code form -->
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:1rem;margin-bottom:1.25rem;">
+      <div style="font-size:0.75rem;font-weight:700;color:var(--cyan);margin-bottom:0.75rem;letter-spacing:0.05em;">CREATE NEW CODE</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 0.7fr;gap:0.5rem;margin-bottom:0.5rem;">
+        <div>
+          <label style="font-size:0.68rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:3px;">Code *</label>
+          <input type="text" id="dc_code" placeholder="DOJO20" maxlength="32"
+            oninput="this.value=this.value.toUpperCase()"
+            style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.35rem 0.5rem;font-size:0.78rem;box-sizing:border-box;">
+        </div>
+        <div>
+          <label style="font-size:0.68rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:3px;">Type</label>
+          <select id="dc_type" onchange="dcTypeChanged()"
+            style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.35rem 0.5rem;font-size:0.78rem;">
+            <option value="percent">% Percent off</option>
+            <option value="fixed">$ Fixed amount off</option>
+            <option value="free">🎁 100% Free</option>
+          </select>
+        </div>
+        <div id="dc_value_wrap">
+          <label style="font-size:0.68rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:3px;">Value</label>
+          <input type="number" id="dc_value" placeholder="20" min="0" max="100"
+            style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.35rem 0.5rem;font-size:0.78rem;box-sizing:border-box;">
+        </div>
+        <div>
+          <label style="font-size:0.68rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:3px;">Max uses (0=∞)</label>
+          <input type="number" id="dc_max_uses" placeholder="0" min="0" value="0"
+            style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.35rem 0.5rem;font-size:0.78rem;box-sizing:border-box;">
+        </div>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:flex-end;">
+        <div style="flex:1;">
+          <label style="font-size:0.68rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:3px;">Note (internal only)</label>
+          <input type="text" id="dc_note" placeholder="e.g. Launch promo, influencer code..."
+            style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.35rem 0.5rem;font-size:0.78rem;box-sizing:border-box;">
+        </div>
+        <button onclick="createDiscountCode()"
+          style="background:var(--cyan);color:#000;border:none;border-radius:8px;padding:0.45rem 1.2rem;font-weight:800;font-size:0.78rem;cursor:pointer;white-space:nowrap;">
+          + Create Code
+        </button>
+      </div>
+      <div id="dc_create_msg" style="font-size:0.72rem;margin-top:0.4rem;min-height:1rem;"></div>
+    </div>
+
+    <!-- Codes list -->
+    <div id="discountCodesList" style="font-size:0.8rem;">
+      <div style="color:rgba(255,255,255,0.3);text-align:center;padding:1.5rem;">⏳ Loading codes...</div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: ORDERS ═══ -->
+  <div class="tab-panel" id="tab-orders">
+    <div class="section-hd"><h2>📦 Orders</h2></div>
+    <div class="loading-msg">
+      <p style="margin-bottom:1rem;">🔧 Orders dashboard coming soon.</p>
+      <p style="font-size:0.78rem;color:rgba(255,255,255,0.3);">Once payments are live, all regular merch + NFT print orders will appear here with Printful status tracking.</p>
+    </div>
+  </div>
+
+  <!-- ═══ TAB: ANALYTICS ═══ -->
+  <div class="tab-panel" id="tab-analytics">
+    <div class="section-hd"><h2>📊 Analytics</h2></div>
+    <div id="analyticsContent" class="loading-msg">Loading analytics…</div>
+  </div>
+
+  <!-- ═══ TAB: USERS ═══ -->
+  <div class="tab-panel" id="tab-users">
+    <div class="section-hd"><h2>👥 Users</h2></div>
+    <div id="usersContent" class="loading-msg">Loading users…</div>
+  </div>
+
+  <!-- ═══ TAB: SITE ═══ -->
+  <div class="tab-panel" id="tab-site">
+    <div class="section-hd"><h2>📢 Site Settings</h2></div>
+
+    <!-- Announcement Bar -->
+    <div style="background:rgba(255,20,147,0.07);border:1px solid rgba(255,20,147,0.3);border-radius:14px;padding:1.5rem;max-width:640px;">
+      <div style="font-family:'Press Start 2P',monospace;font-size:0.55rem;color:#ff69b4;margin-bottom:1.2rem;letter-spacing:0.08em;">📢 ANNOUNCEMENT BAR</div>
+      <p style="font-size:0.78rem;color:rgba(255,255,255,0.45);margin:0 0 1.25rem;line-height:1.6;">
+        Shows a slim hot-pink bar directly below the nav on every page. Leave message empty or toggle off to hide it.
+      </p>
+
+      <!-- On/Off toggle -->
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+        <label class="site-toggle-wrap" style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;">
+          <div style="position:relative;width:44px;height:24px;">
+            <input type="checkbox" id="announcementEnabled" style="opacity:0;width:0;height:0;position:absolute;">
+            <span id="announcementToggleTrack" style="
+              position:absolute;inset:0;border-radius:12px;
+              background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+              transition:background 0.2s;cursor:pointer;
+            "></span>
+            <span id="announcementToggleThumb" style="
+              position:absolute;top:3px;left:3px;width:18px;height:18px;
+              border-radius:50%;background:#888;transition:all 0.2s;pointer-events:none;
+            "></span>
           </div>
+          <span id="announcementToggleLabel" style="font-size:0.82rem;color:rgba(255,255,255,0.6);">Off</span>
+        </label>
+      </div>
 
-          <div class="mb-3">
-            <label for="editSlug" class="form-label">Slug (cannot be changed)</label>
-            <input 
-              type="text" 
-              class="form-control bg-light" 
-              id="editSlug" 
-              name="slug" 
-              readonly
-              style="cursor: not-allowed;"
-            >
-          </div>
+      <!-- Message -->
+      <div class="form-group">
+        <label style="font-size:0.72rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:0.35rem;text-transform:uppercase;letter-spacing:0.06em;">Message</label>
+        <input type="text" id="announcementMessage" maxlength="160"
+          placeholder="e.g. ✨ NEW — Put your Pixels NFTs on real merch!"
+          style="width:100%;padding:0.7rem 0.9rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:0.88rem;font-family:inherit;box-sizing:border-box;">
+      </div>
 
-         <div class="mb-3">
+      <!-- Link URL -->
+      <div class="form-group">
+        <label style="font-size:0.72rem;color:rgba(255,255,255,0.4);display:block;margin-bottom:0.35rem;text-transform:uppercase;letter-spacing:0.06em;">Link URL <span style="opacity:0.5;font-weight:400;text-transform:none;">(optional — shows "Shop Now →" button)</span></label>
+        <input type="text" id="announcementLink" maxlength="300"
+          placeholder="/merch-nft"
+          style="width:100%;padding:0.7rem 0.9rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fff;font-size:0.88rem;font-family:inherit;box-sizing:border-box;">
+      </div>
+
+      <!-- Preview -->
+      <div id="announcementPreview" style="display:none;background:#ff1493;color:#fff;padding:0.35rem 1rem;border-radius:6px;font-size:0.78rem;font-weight:700;margin-bottom:1rem;text-align:center;"></div>
+
+      <!-- Save button + status -->
+      <div style="display:flex;align-items:center;gap:1rem;margin-top:0.5rem;">
+        <button onclick="saveAnnouncement()"
+          style="background:#ff1493;color:#fff;border:none;border-radius:8px;padding:0.6rem 1.4rem;font-weight:800;font-size:0.85rem;cursor:pointer;transition:all 0.15s;">
+          💾 Save Announcement
+        </button>
+        <span id="announcementStatus" style="font-size:0.78rem;color:#41e114;"></span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.admin-wrap -->
+
+<!-- ═══════════ MODALS ═══════════ -->
+
+<!-- Add Page -->
+<div id="addPageModal" class="modal">
+  <div class="modal-box" style="max-height:90vh;overflow-y:auto;max-width:860px;">
+    <button class="modal-close" onclick="closeModal('addPageModal')">×</button>
+    <h2>Add New Wiki Page</h2>
+    <form id="addPageForm" method="POST" action="/admin/pages" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="form-group"><label>Title *</label><input type="text" name="title" required placeholder="e.g. Farming Guide"></div>
+        <div class="form-group"><label>Slug *</label><input type="text" name="slug" required placeholder="e.g. farming-guide"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
           <label>Category *</label>
-  <select name="category" id="editCategory" required style="width:100%; padding:0.8rem;" onchange="toggleEventFields('edit')">
-    <option value="">Select category</option>
-    <option value="startup">Start Here</option>
-    <option value="earn">Earn $PIXEL</option>
-    <option value="mastery">Mastery</option>
-    <option value="events">Events</option>
-    <option value="general">General / Other</option>
-  </select>
+          <select name="category" id="addCategory" required onchange="toggleEventFields('add')">
+            <option value="">Select category</option>
+            <option value="startup">Start Here</option>
+            <option value="earn">Earn $PIXEL</option>
+            <option value="mastery">Mastery</option>
+            <option value="events">Events</option>
+            <option value="general">General / Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Difficulty *</label>
+          <select name="difficulty" required>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+      </div>
+      <div id="eventFields" style="display:none;">
+        <div class="form-row">
+          <div class="form-group"><label>Event Expiry *</label><input type="datetime-local" name="event_expiry" id="eventExpiry"></div>
+          <div class="form-group"><label>Event Location</label><input type="text" name="event_location" id="eventLocation" placeholder="e.g., Discord"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Quick Summary</label><textarea name="summary" rows="2" placeholder="2–3 sentence TL;DR…"></textarea></div>
+      <div class="form-group"><label>Pro Tips / Hacks</label><textarea name="pro_tips" rows="3" placeholder="Advanced tricks…"></textarea></div>
+      <div class="form-group"><label>Screenshots (up to 15)</label><input type="file" name="screenshots" accept="image/*" multiple></div>
+      <div class="form-group">
+        <label>Main Content</label>
+        <div id="quill-editor" style="height:400px;background:white;"></div>
+        <textarea name="content" id="content-hidden" style="display:none;"></textarea>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%;margin-top:1rem;">Create Page</button>
+    </form>
+  </div>
 </div>
 
-          <!-- Event-specific fields for EDIT modal -->
-          <div id="editEventFields" style="display: none;">
-            <div class="mb-3">
-              <label for="editEventExpiry" class="form-label">Event Expiry Date & Time *</label>
-              <input type="datetime-local" class="form-control" id="editEventExpiry" name="event_expiry">
-              <small style="color: #999;">Set when this event should expire and be removed from the Events page</small>
-            </div>
-            <div class="mb-3">
-              <label for="editEventLocation" class="form-label">Event Location (optional)</label>
-              <input type="text" class="form-control" id="editEventLocation" name="event_location" placeholder="e.g., Discord, Community Hall, etc.">
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label for="editDifficulty" class="form-label">Difficulty</label>
-            <select class="form-control" id="editDifficulty" name="difficulty">
-              <option value="Beginner">Beginner</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced">Advanced</option>
-            </select>
-          </div>
-
-          <div class="mb-3">
-            <label for="editSummary" class="form-label">Quick Summary</label>
-            <textarea class="form-control" id="editSummary" name="summary" rows="3"></textarea>
-          </div>
-
-          <div class="mb-3">
-            <label for="editProTips" class="form-label">Pro Tips / Hacks</label>
-            <textarea class="form-control" id="editProTips" name="pro_tips" rows="5"></textarea>
-          </div>
-
-          <div class="mb-3">
-            <label for="editScreenshots" class="form-label">Add New Screenshots</label>
-            <input type="file" class="form-control" id="editScreenshots" name="screenshots" multiple accept="image/*">
-            <small>Existing screenshots will stay unless replaced.</small>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label">Main Content</label>
-            <div id="editQuillEditor" style="height: 450px; background: white;"></div>
-            <textarea name="content" id="editContent" style="display: none;"></textarea>
-          </div>
-        </form>
+<!-- Edit Page -->
+<div id="editPageModal" class="modal">
+  <div class="modal-box" style="max-height:90vh;overflow-y:auto;max-width:860px;">
+    <button class="modal-close" onclick="closeModal('editPageModal')">×</button>
+    <h2>Edit Wiki Page</h2>
+    <form id="editPageForm" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="id" id="editPageId">
+      <div class="form-row">
+        <div class="form-group"><label>Title *</label><input type="text" id="editTitle" name="title" required></div>
+        <div class="form-group"><label>Slug (read-only)</label><input type="text" id="editSlug" name="slug" readonly style="cursor:not-allowed;opacity:0.6;"></div>
       </div>
-      <div class="modal-footer">
-        <button type="button" onclick="savePageEdit()" class="btn btn-primary">Save Changes</button>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Category *</label>
+          <select name="category" id="editCategory" required onchange="toggleEventFields('edit')">
+            <option value="">Select category</option>
+            <option value="startup">Start Here</option>
+            <option value="earn">Earn $PIXEL</option>
+            <option value="mastery">Mastery</option>
+            <option value="events">Events</option>
+            <option value="general">General / Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Difficulty</label>
+          <select id="editDifficulty" name="difficulty">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
       </div>
+      <div id="editEventFields" style="display:none;">
+        <div class="form-row">
+          <div class="form-group"><label>Event Expiry</label><input type="datetime-local" id="editEventExpiry" name="event_expiry"></div>
+          <div class="form-group"><label>Event Location</label><input type="text" id="editEventLocation" name="event_location" placeholder="e.g., Discord"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Quick Summary</label><textarea id="editSummary" name="summary" rows="2"></textarea></div>
+      <div class="form-group"><label>Pro Tips / Hacks</label><textarea id="editProTips" name="pro_tips" rows="3"></textarea></div>
+      <div class="form-group"><label>Add New Screenshots</label><input type="file" id="editScreenshots" name="screenshots" multiple accept="image/*"><small style="color:#888;">Existing screenshots stay unless replaced.</small></div>
+      <div class="form-group">
+        <label>Main Content</label>
+        <div id="editQuillEditor" style="height:400px;background:white;"></div>
+        <textarea name="content" id="editContent" style="display:none;"></textarea>
+      </div>
+    </form>
+    <div style="margin-top:1rem;">
+      <button type="button" onclick="submitEditPage()" class="btn-primary">Save Changes</button>
     </div>
   </div>
 </div>
 
-    <!-- Add Page Modal -->
-    <div id="addPageModal" class="modal">
-        <div class="modal-content" style="max-height: 85vh; overflow-y: auto; padding-bottom: 2rem;">
-            <span class="close" onclick="closeModal('addPageModal')">×</span>
-            <h2>Add New Wiki Page</h2>
-            <form id="addPageForm" method="POST" action="/admin/pages" enctype="multipart/form-data">
-                <div class="form-group">
-                    <label>Title *</label>
-                    <input type="text" name="title" required placeholder="e.g. Farming Guide">
-                </div>
-
-                <div class="form-group">
-                    <label>Slug (URL-friendly) *</label>
-                    <input type="text" name="slug" required placeholder="e.g. farming-guide">
-                </div>
-
-               <div class="form-group">
-  <label>Category *</label>
-  <select name="category" id="addCategory" required style="width:100%; padding:0.8rem;" onchange="toggleEventFields('add')">
-    <option value="">Select category</option>
-    <option value="startup">Start Here</option>
-    <option value="earn">Earn $PIXEL</option>
-    <option value="mastery">Mastery</option>
-    <option value="events">Events</option>
-    <option value="general">General / Other</option>
-  </select>
+<!-- Add NPC -->
+<div id="addNpcModal" class="modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('addNpcModal')">×</button>
+    <h2>Add New NPC</h2>
+    <form method="POST" action="/admin/npcs" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="form-group"><label>Name *</label><input type="text" name="name" required></div>
+        <div class="form-group"><label>Location</label><input type="text" name="location"></div>
+      </div>
+      <div class="form-group"><label>Description</label><textarea name="description" rows="3"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>Image</label><input type="file" name="image" accept="image/*"></div>
+        <div class="form-group"><label>Display Order</label><input type="number" name="display_order" value="999"></div>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%;margin-top:0.5rem;">Add NPC</button>
+    </form>
+  </div>
 </div>
 
-                <!-- Event-specific fields for ADD modal -->
-                <div id="eventFields" style="display: none;">
-                  <div class="form-group">
-                    <label>Event Expiry Date & Time *</label>
-                    <input type="datetime-local" name="event_expiry" id="eventExpiry">
-                    <small style="color: #999;">Set when this event should expire and be removed from the Events page</small>
-                  </div>
-                  <div class="form-group">
-                    <label>Event Location (optional)</label>
-                    <input type="text" name="event_location" id="eventLocation" placeholder="e.g., Discord, Community Hall, etc.">
-                  </div>
-                </div>
+<!-- Edit NPC -->
+<div id="editNpcModal" class="modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('editNpcModal')">×</button>
+    <h2>Edit NPC</h2>
+    <form id="editNpcForm" method="POST" enctype="multipart/form-data">
+      <input type="hidden" id="edit_id" name="id">
+      <input type="hidden" id="edit_current_image_path" name="current_image_path">
+      <div class="form-row">
+        <div class="form-group"><label>Name *</label><input type="text" id="edit_name" name="name" required></div>
+        <div class="form-group"><label>Location</label><input type="text" id="edit_location" name="location"></div>
+      </div>
+      <div class="form-group"><label>Description</label><textarea id="edit_description" name="description" rows="3"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>Image (leave empty to keep current)</label><input type="file" name="image" accept="image/*"></div>
+        <div class="form-group"><label>Display Order</label><input type="number" id="edit_display_order" name="display_order"></div>
+      </div>
+      <button type="submit" class="btn-primary" style="width:100%;margin-top:0.5rem;">Update NPC</button>
+    </form>
+  </div>
+</div>
 
-                <div class="form-group">
-                    <label>Difficulty Level *</label>
-                    <select name="difficulty" required style="width:100%; padding:0.8rem;">
-                        <option value="Beginner">Beginner</option>
-                        <option value="Intermediate">Intermediate</option>
-                        <option value="Advanced">Advanced</option>
-                    </select>
-                </div>
+<div class="toast" id="toast"></div>
 
-                <div class="form-group">
-                    <label>Quick Summary (2-3 sentences TL;DR)</label>
-                    <textarea name="summary" rows="3" placeholder="Quick overview of the guide..."></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>Pro Tips / Hacks</label>
-                    <textarea name="pro_tips" rows="5" placeholder="Advanced tricks, shortcuts, player discoveries..."></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>Screenshots (up to 15 – any aspect ratio OK)</label>
-                    <input type="file" name="screenshots" accept="image/*" multiple>
-                    <small>Max 350×350 recommended per image, but any size is fine. Will be resized/displayed responsively.</small>
-                </div>
-
-                <div class="form-group">
-                    <label>Main Content (paste from Word here)</label>
-                    <div id="quill-editor" style="height: 450px; background: white;"></div>
-                    <textarea name="content" id="content-hidden" style="display: none;"></textarea>
-                </div>
-
-                <button type="submit" class="btn-primary" style="width:100%; margin-top:1rem;">Create Page</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Add NPC Modal -->
-    <div id="addNpcModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal('addNpcModal')">×</span>
-            <h2>Add New NPC</h2>
-            <form id="addNpcForm" method="POST" action="/admin/npcs" enctype="multipart/form-data">
-                <div class="form-group">
-                    <label>Name *</label>
-                    <input type="text" name="name" required>
-                </div>
-                <div class="form-group">
-                    <label>Location</label>
-                    <input type="text" name="location">
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <textarea name="description" rows="3"></textarea>
-                </div>
-                <div class="form-group">
-                    <label>Image</label>
-                    <input type="file" name="image" accept="image/*">
-                </div>
-                <div class="form-group">
-                    <label>Display Order</label>
-                    <input type="number" name="display_order" value="999">
-                </div>
-                <button type="submit" class="btn-primary">Add NPC</button>
-            </form>
-        </div>
-    </div>
-
-        <!-- Scripts -->
-    <!-- Scripts -->
+<!-- ═══════════ SCRIPTS ═══════════ -->
 <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    let quill = null;       // for add modal
-    let editQuill = null;   // for edit modal
+// ── State ──────────────────────────────────────────────────────
+var analyticsLoaded = false;
+var usersLoaded     = false;
+var productsLoaded  = false;
+var discountsLoaded = false;
+var announcementLoaded = false;
+var addQuill        = null;
+var editQuill       = null;
 
-    // ─── Toggle Event Fields ─────────────────────────────────────────
-    function toggleEventFields(mode) {
-        const categorySelect = mode === 'add' ? document.getElementById('addCategory') : document.getElementById('editCategory');
-        const eventFields = mode === 'add' ? document.getElementById('eventFields') : document.getElementById('editEventFields');
-        const expiryInput = mode === 'add' ? document.getElementById('eventExpiry') : document.getElementById('editEventExpiry');
-        
-        if (categorySelect.value === 'events') {
-            eventFields.style.display = 'block';
-            if (expiryInput) expiryInput.required = true;
+// Product visibility stored in localStorage until DB endpoint is wired
+var productSettings = {};
+try { var _s = localStorage.getItem('pd_product_settings'); if (_s) productSettings = JSON.parse(_s); } catch(e) {}
+function saveProductSettings() { try { localStorage.setItem('pd_product_settings', JSON.stringify(productSettings)); } catch(e) {} }
+
+// ── Toast ──────────────────────────────────────────────────────
+function showToast(msg, ok) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderColor = (ok === false) ? '#ff5555' : 'var(--cyan)';
+  t.classList.add('show');
+  setTimeout(function() { t.classList.remove('show'); }, 3000);
+}
+
+// ── Tab switching ──────────────────────────────────────────────
+var TABS = ['pages','npcs','picks','products','discounts','orders','analytics','users','site'];
+function switchTab(name) {
+  TABS.forEach(function(t) {
+    var btn   = document.getElementById('tab-btn-' + t);
+    var panel = document.getElementById('tab-' + t);
+    if (!btn || !panel) return;
+    var active = (t === name);
+    btn.classList.toggle('active', active);
+    panel.classList.toggle('active', active);
+  });
+  if (name === 'analytics'   && !analyticsLoaded)    { loadAnalytics();   analyticsLoaded    = true; }
+  if (name === 'users'       && !usersLoaded)         { loadUsers();       usersLoaded        = true; }
+  if (name === 'products'    && !productsLoaded)      { loadNftConfigs().then(function(){ loadProducts(); }); productsLoaded = true; }
+  if (name === 'discounts'   && !discountsLoaded)     { loadDiscountCodes(); discountsLoaded  = true; }
+  if (name === 'site'        && !announcementLoaded)  { loadAnnouncement(); }
+}
+
+// ── Modal helpers ──────────────────────────────────────────────
+function showModal(id) { var el = document.getElementById(id); if (el) el.style.display = 'block'; }
+function closeModal(id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; }
+document.addEventListener('click', function(e) {
+  if (e.target && e.target.classList.contains('modal')) e.target.style.display = 'none';
+});
+
+// ── Page search ────────────────────────────────────────────────
+function filterPages() {
+  var term = document.getElementById('pageSearch').value.toLowerCase();
+  document.querySelectorAll('#pagesTableBody tr').forEach(function(row) {
+    var ok = (row.dataset.title||'').includes(term) || (row.dataset.category||'').includes(term);
+    row.style.display = ok ? '' : 'none';
+  });
+}
+
+// ── NPC search ─────────────────────────────────────────────────
+function filterNPCs() {
+  var term = document.getElementById('npcSearch').value.toLowerCase();
+  document.querySelectorAll('.npc-card').forEach(function(card) {
+    var ok = (card.dataset.name||'').includes(term) || (card.dataset.location||'').includes(term);
+    card.style.display = ok ? '' : 'none';
+  });
+}
+
+// ── Delete page ────────────────────────────────────────────────
+function deletePage(id, title) {
+  if (!confirm('Delete "' + title + '"?')) return;
+  fetch('/admin/pages/' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast('🗑️ Page deleted'); location.reload(); }
+    else showToast('❌ ' + (d.error || 'Delete failed'), false);
+  });
+}
+
+// ── Add Page (Quill) ───────────────────────────────────────────
+function showAddPageModal() {
+  showModal('addPageModal');
+  if (!addQuill) {
+    addQuill = new Quill('#quill-editor', {
+      theme: 'snow',
+      modules: { toolbar: [[{'header':[1,2,3,false]}],['bold','italic','underline','strike'],['blockquote'],[{'list':'ordered'},{'list':'bullet'}],[{'indent':'-1'},{'indent':'+1'}],['link','image'],['clean']], clipboard: { matchVisual: false } },
+      placeholder: 'Paste your Word content here…'
+    });
+  }
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var addForm = document.getElementById('addPageForm');
+  if (addForm) {
+    addForm.addEventListener('submit', function() {
+      if (addQuill) document.getElementById('content-hidden').value = addQuill.root.innerHTML;
+    });
+  }
+
+  // Click-outside protection for add page modal — warns before discarding work
+  var addModal = document.getElementById('addPageModal');
+  if (addModal) {
+    addModal.addEventListener('click', function(e) {
+      if (e.target !== addModal) return;
+      var titleEl = addModal.querySelector('input[name="title"]');
+      var titleVal = titleEl ? titleEl.value.trim() : '';
+      var quillText = addQuill ? addQuill.getText().trim() : '';
+      var hasContent = titleVal.length > 0 || quillText.length > 0;
+      if (hasContent) {
+        if (!confirm('You have unsaved work — are you sure you want to close?')) return;
+      }
+      // Reset form and Quill so next open is clean
+      addModal.style.display = 'none';
+      if (addForm) addForm.reset();
+      if (addQuill) addQuill.setContents([]);
+    });
+  }
+
+  // Click-outside protection for edit page modal
+  var editModal = document.getElementById('editPageModal');
+  if (editModal) {
+    editModal.addEventListener('click', function(e) {
+      if (e.target !== editModal) return;
+      if (!confirm('You have unsaved changes — are you sure you want to close?')) return;
+      editModal.style.display = 'none';
+    });
+  }
+});
+
+// ── Catalog ID reference data ──────────────────────────────────
+var CATALOG_REF = [
+  {id:'438',  name:'Classic Tee (unisex)'},
+  {id:'146', name:'Unisex Hoodie'},
+  {id:'403',  name:'Mug with Color Inside'},
+  {id:'458', name:'All-Over Beanie'},
+  {id:'616',   name:'Canvas (stretched)'},
+  {id:'505', name:'Sticker Sheet (kiss-cut)'},
+  {id:'711', name:'Sherpa Blanket'},
+  {id:'490', name:'Flag (All-Over Print)'},
+  {id:'746', name:'Flag (Garden/small flag)'},
+  {id:'394', name:'Laptop Sleeve'},
+  {id:'186',  name:'Socks (crew)'},
+  {id:'359', name:'Flip-Flops'},
+  {id:'853', name:'Desk Mat / Mouse Pad'},
+  {id:'1013', name:'Softcover Journal'},
+  {id:'420', name:'Neck Gaiter'},
+  {id:'84', name:'Tote Bag'},
+  {id:'300', name:'Phone Case (tough)'},
+  {id:'301', name:'Phone Case (slim)'},
+  {id:'24',  name:'All-Over Tote Bag'},
+  {id:'1',   name:'All-Over T-shirt'},
+  {id:'167', name:'Leggings'},
+  {id:'252', name:'Crop Top'},
+  {id:'654', name:'Bucket Hat'},
+  {id:'200', name:'Dad Hat (cap)'},
+  {id:'159', name:'Throw Pillow'},
+  {id:'423', name:'Poster (matte)'},
+  {id:'358', name:'Beach Towel'},
+  {id:'440', name:'Spiral Notebook'},
+  {id:'384', name:'Duffle Bag'},
+  {id:'444', name:'Embroidered Cap'},
+  {id:'663', name:'Travel Mug with Handle'},
+  {id:'891', name:'Hard-shell Suitcase (sublimation)'},
+  {id:'894', name:'Apron (All-Over Print)'},
+  {id:'890', name:'Weekender Bag (sublimation)'},
+  {id:'616', name:'Canvas — stretched (all-over)'},
+  {id:'3',   name:'Canvas — wall canvas thin (in)'},
+];
+
+function renderCatalogRef() {
+  var grid = document.getElementById('catalogRefGrid');
+  if (!grid) return;
+  grid.innerHTML = CATALOG_REF.map(function(item) {
+    return '<div onclick="copyCatalogId(this, \'' + item.id + '\')" ' +
+      'style="display:flex;align-items:center;gap:0.5rem;padding:0.28rem 0.5rem;' +
+      'background:rgba(255,255,255,0.03);border-radius:5px;cursor:pointer;border:1px solid transparent;transition:all 0.15s;" ' +
+      'title="Click to copy ID ' + item.id + '">' +
+      '<code style="font-size:0.72rem;color:#86efac;font-weight:700;min-width:2.5rem;">' + item.id + '</code>' +
+      '<span style="font-size:0.7rem;color:rgba(255,255,255,0.6);">' + item.name + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+function copyCatalogId(el, id) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(id).then(function() {
+      el.style.background = 'rgba(134,239,172,0.15)';
+      el.style.borderColor = 'rgba(134,239,172,0.3)';
+      setTimeout(function() {
+        el.style.background = 'rgba(255,255,255,0.03)';
+        el.style.borderColor = 'transparent';
+      }, 1200);
+    });
+  }
+  showToast('Copied catalog ID ' + id + ' — paste into the Catalog ID field on the card');
+}
+
+// Render cheat sheet when details is opened for the first time
+var _catalogRefRendered = false;
+var detailsEl = document.getElementById('catalogRefDetails');
+if (detailsEl) {
+  detailsEl.addEventListener('toggle', function() {
+    if (detailsEl.open && !_catalogRefRendered) {
+      renderCatalogRef();
+      _catalogRefRendered = true;
+    }
+  });
+}
+
+// ── Edit page ──────────────────────────────────────────────────
+function editPage(id) {
+  fetch('/admin/pages/' + id + '/edit')
+  .then(function(r) { return r.json(); })
+  .then(function(page) {
+    document.getElementById('editPageId').value     = page.id;
+    document.getElementById('editTitle').value      = page.title || '';
+    document.getElementById('editSlug').value       = page.slug  || '';
+    document.getElementById('editCategory').value   = page.category || '';
+    document.getElementById('editDifficulty').value = page.difficulty || 'Beginner';
+    document.getElementById('editSummary').value    = page.summary || '';
+    document.getElementById('editProTips').value    = page.pro_tips || '';
+    var exEl = document.getElementById('editEventExpiry');
+    var loEl = document.getElementById('editEventLocation');
+    if (exEl && page.event_expiry)    exEl.value = page.event_expiry;
+    if (loEl && page.event_location)  loEl.value = page.event_location;
+    toggleEventFields('edit');
+    document.getElementById('editPageForm').action = '/admin/pages/' + id + '/update';
+    showModal('editPageModal');
+    if (!editQuill) {
+      editQuill = new Quill('#editQuillEditor', {
+        theme: 'snow',
+        modules: { toolbar: [[{'header':[1,2,3,false]}],['bold','italic','underline','strike'],['blockquote'],[{'list':'ordered'},{'list':'bullet'}],[{'indent':'-1'},{'indent':'+1'}],['link','image'],['clean']], clipboard: { matchVisual: false } },
+        placeholder: 'Edit content here…'
+      });
+    }
+    try { editQuill.setContents(JSON.parse(page.content || '[]')); }
+    catch(e) { editQuill.root.innerHTML = page.content || ''; }
+  })
+  .catch(function(err) { showToast('❌ Could not load page: ' + err.message, false); });
+}
+
+function submitEditPage() {
+  if (editQuill) document.getElementById('editContent').value = editQuill.root.innerHTML;
+  var id = document.getElementById('editPageId').value;
+  var fd = new FormData(document.getElementById('editPageForm'));
+  fetch('/admin/pages/' + id + '/update', { method: 'POST', body: fd })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast('✅ Page updated!'); closeModal('editPageModal'); location.reload(); }
+    else showToast('❌ ' + (d.error || 'Save failed'), false);
+  })
+  .catch(function(err) { showToast('❌ Error: ' + err.message, false); });
+}
+
+// ── Event fields toggle ────────────────────────────────────────
+function toggleEventFields(mode) {
+  var sel    = document.getElementById(mode === 'add' ? 'addCategory' : 'editCategory');
+  var fields = document.getElementById(mode === 'add' ? 'eventFields' : 'editEventFields');
+  var expiry = document.getElementById(mode === 'add' ? 'eventExpiry' : 'editEventExpiry');
+  if (!sel || !fields) return;
+  var isEvent = (sel.value === 'events');
+  fields.style.display = isEvent ? 'block' : 'none';
+  if (expiry) expiry.required = isEvent;
+}
+
+// ── NPC CRUD ───────────────────────────────────────────────────
+function editNPC(id, name, location, description, display_order, currentImagePath) {
+  document.getElementById('edit_id').value                 = id;
+  document.getElementById('edit_name').value               = name;
+  document.getElementById('edit_location').value           = location || '';
+  document.getElementById('edit_description').value        = description || '';
+  document.getElementById('edit_display_order').value      = display_order;
+  document.getElementById('edit_current_image_path').value = currentImagePath || '/images/npcs/default-npc.png';
+  document.getElementById('editNpcForm').action            = '/admin/npcs/' + id + '/update';
+  showModal('editNpcModal');
+}
+function deleteNPC(id, name) {
+  if (!confirm('Delete "' + name + '"?')) return;
+  fetch('/admin/npcs/' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast('🗑️ NPC deleted'); location.reload(); }
+    else showToast('❌ ' + (d.error || 'Delete failed'), false);
+  });
+}
+
+// ── Dojo Picks ─────────────────────────────────────────────────
+function addPick() {
+  var weekNumber = document.getElementById('pickWeekNumber').value;
+  var weekDates  = document.getElementById('pickWeekDates').value.trim();
+  var tweetUrl   = document.getElementById('pickUrl').value.trim();
+  var username   = document.getElementById('pickUsername').value.trim();
+  var snippet    = document.getElementById('pickSnippet').value.trim();
+  var isWinner   = document.getElementById('pickIsWinner').checked;
+  if (!weekDates || !tweetUrl) { showToast('⚠️ Week dates and URL required', false); return; }
+  if (!tweetUrl.includes('x.com') && !tweetUrl.includes('twitter.com')) { showToast('⚠️ Please paste a valid X / Twitter URL', false); return; }
+  fetch('/admin/tweets', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ week_number: weekNumber, week_dates: weekDates, tweet_url: tweetUrl, tweet_username: username, tweet_snippet: snippet, is_winner: isWinner })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast('✅ Pick added!'); setTimeout(function() { location.reload(); }, 800); }
+    else showToast('❌ ' + (d.error || 'Error'), false);
+  });
+}
+function deletePick(id) {
+  if (!confirm('Remove this pick?')) return;
+  fetch('/admin/tweets/' + id, { method: 'DELETE' })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { var el = document.getElementById('tweet-' + id); if (el) el.remove(); showToast('🗑️ Pick removed'); }
+  });
+}
+function toggleWinner(id) {
+  fetch('/admin/tweets/' + id + '/toggle-winner', { method: 'POST' })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast(d.is_winner ? '🏆 Winner marked!' : 'Badge removed'); setTimeout(function() { location.reload(); }, 600); }
+  });
+}
+
+// ── Products ───────────────────────────────────────────────────
+function getProductSetting(id, type) {
+  var key = type + '_' + id;
+  return (productSettings[key] !== undefined) ? productSettings[key] : true;
+}
+function setProductSetting(id, type, visible) {
+  productSettings[type + '_' + id] = visible;
+  saveProductSettings();
+}
+
+// ── NFT Product Config ────────────────────────────────────────
+var savedNftConfigs = {};
+
+async function saveAllNftConfigs() {
+  var btn = document.getElementById('btnSaveAll');
+  var status = document.getElementById('maintStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving...'; }
+  if (status) { status.style.color = 'rgba(255,255,255,0.5)'; status.textContent = 'Saving all NFT configs...'; }
+
+  // Find every NFT card — they all have a save button with id starting "save-"
+  var saveBtns = document.querySelectorAll('#nftProductGrid button[id^="save-"]');
+  var total = saveBtns.length;
+  var done  = 0;
+  var failed = 0;
+
+  for (var i = 0; i < saveBtns.length; i++) {
+    var saveBtn = saveBtns[i];
+    var catId = saveBtn.id.replace('save-', '');
+    if (!catId) continue;
+
+    // Build payload directly — same logic as saveNftConfig but inline
+    var catIdInput   = document.getElementById('catid-'     + catId);
+    var placementEl  = document.getElementById('placement-' + catId);
+    var canvasEl     = document.getElementById('canvas-'    + catId);
+    var visEl        = document.getElementById('vis-'       + catId);
+    var notesEl      = document.getElementById('notes-'     + catId);
+    var card         = saveBtn.closest('.product-card');
+    var syncId       = card ? card.getAttribute('data-sync-id') : null;
+
+    // Open details panel so elements are accessible
+    var panel = document.getElementById('ddetails-' + catId);
+    if (panel) panel.classList.add('open');
+
+    var resolvedCatId = (card && card.getAttribute('data-resolved-cat-id')) || catId;
+    var manualVal = catIdInput ? catIdInput.value.trim() : '';
+    if (manualVal && !isNaN(parseInt(manualVal))) resolvedCatId = manualVal;
+
+    var placement  = placementEl ? placementEl.value  : 'front';
+    var canvasType = canvasEl    ? canvasEl.value     : 'standard';
+    var visible    = visEl       ? visEl.checked      : true;
+    var notes         = notesEl        ? notesEl.value        : '';
+    var mockupStylesEl = document.getElementById('mockupstyles-' + catId);
+    var mockupStyles   = mockupStylesEl ? mockupStylesEl.value.trim() : '';
+    var categoryEl2    = document.getElementById('category-' + catId);
+    var category2      = categoryEl2 ? (categoryEl2.value || null) : null;
+
+    if (!resolvedCatId || resolvedCatId.startsWith('sync-')) {
+      // Skip unresolved products — can't save without a real catalog ID
+      failed++;
+      continue;
+    }
+
+    try {
+      var resp = await fetch('/merch/api/nft-product-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          catalog_product_id: resolvedCatId,
+          sync_product_id:    syncId,
+          placement:          placement,
+          canvas_type:        canvasType,
+          visible:            visible,
+          notes:              notes,
+          mockup_style_ids:   mockupStyles || null,
+          category:           category2
+        })
+      });
+      var data = await resp.json();
+      if (data.success) {
+        done++;
+        // Mark card as saved
+        var statusEl = document.getElementById('save-status-' + catId);
+        if (statusEl) { statusEl.style.color = '#41e114'; statusEl.textContent = '✅'; }
+        saveBtn.textContent = '💾 Save';
+        // Remove DEFAULTS badge
+        if (card) {
+          var badge = card.querySelector('span[style*="7c3aed"]');
+          if (badge) badge.remove();
+          card.className = 'product-card ' + (visible ? 'visible' : 'hidden-prod');
+        }
+        if (status) status.textContent = 'Saved ' + done + ' / ' + total + '...';
+      } else {
+        failed++;
+      }
+    } catch(e) {
+      failed++;
+    }
+  }
+
+  var finalMsg = '✅ Saved ' + done + ' products';
+  if (failed > 0) finalMsg += ' · ' + failed + ' skipped (no catalog ID yet)';
+  if (status) { status.style.color = '#41e114'; status.textContent = finalMsg; }
+  if (btn) { btn.disabled = false; btn.textContent = '💾 Save All NFT Configs'; }
+
+  // Reload configs so store picks up visibility changes
+  if (done > 0) {
+    setTimeout(function() {
+      productsLoaded = false;
+      loadNftConfigs().then(function() { loadProducts(); productsLoaded = true; });
+    }, 600);
+  }
+}
+
+async function doClearCache() {
+  var btn = document.getElementById('btnClearCache');
+  var status = document.getElementById('maintStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Clearing...'; }
+  if (status) status.textContent = '';
+  try {
+    var r = await fetch('/merch/api/admin/clear-cache', { method: 'POST' });
+    var d = await r.json();
+    if (d.success) {
+      if (status) { status.style.color = '#41e114'; status.textContent = '✅ Cache cleared! Reloading products...'; }
+      // Reload products from fresh Printful data
+      productsLoaded = false;
+      loadNftConfigs().then(function() { loadProducts(); productsLoaded = true; });
+    } else {
+      if (status) { status.style.color = '#f87171'; status.textContent = '❌ ' + (d.error || 'Failed'); }
+    }
+  } catch(e) {
+    if (status) { status.style.color = '#f87171'; status.textContent = '❌ Request failed'; }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '🗑️ Clear Printful Cache'; }
+}
+
+// Resolve All — finds every card showing "sync-XXXXX" as its catalog ID,
+// calls the resolve endpoint for each one (which auto-saves to DB),
+// then reloads the product grid so all cards show their real IDs.
+async function doResolveAll() {
+  var btn    = document.getElementById('btnResolveAll');
+  var status = document.getElementById('maintStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Resolving...'; }
+  if (status) { status.style.color = 'rgba(255,255,255,0.5)'; status.textContent = 'Finding unresolved products...'; }
+
+  // Collect all cards with sync- catalog IDs
+  var cards = document.querySelectorAll('.product-card');
+  var unresolved = [];
+  cards.forEach(function(card) {
+    var catIdInput = card.querySelector('input[id^="catid-"]');
+    var val = catIdInput ? catIdInput.value.trim() : '';
+    if (!val || val.indexOf('sync-') === 0 || isNaN(parseInt(val))) {
+      var syncId = card.getAttribute('data-sync-id');
+      if (syncId) unresolved.push({ card: card, syncId: syncId, input: catIdInput });
+    }
+  });
+
+  if (unresolved.length === 0) {
+    if (status) { status.style.color = '#41e114'; status.textContent = '✅ All catalog IDs already resolved!'; }
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Resolve All Catalog IDs'; }
+    return;
+  }
+
+  if (status) status.textContent = '⏳ Resolving ' + unresolved.length + ' products...';
+
+  var resolved = 0;
+  var failed   = 0;
+  for (var i = 0; i < unresolved.length; i++) {
+    var item = unresolved[i];
+    if (status) status.textContent = '⏳ Resolving ' + (i + 1) + ' of ' + unresolved.length + '...';
+    try {
+      var resp = await fetch('/merch/api/resolve-catalog-id/sync-' + item.syncId);
+      var data = await resp.json();
+      if (data.success && data.catalog_product_id) {
+        // Update the input and card attributes so save-all picks up the real ID
+        if (item.input) {
+          item.input.value = String(data.catalog_product_id);
+          item.input.classList.remove('unresolved');
+          item.input.classList.add('resolved');
+        }
+        item.card.setAttribute('data-cat-id', String(data.catalog_product_id));
+        item.card.setAttribute('data-resolved-cat-id', String(data.catalog_product_id));
+        resolved++;
+      } else {
+        failed++;
+        console.warn('Could not resolve sync ID:', item.syncId, data.error);
+      }
+    } catch(e) {
+      failed++;
+      console.warn('Resolve failed for sync ID:', item.syncId, e.message);
+    }
+    // Delay between requests — Printful rate limits aggressively, 1.2s keeps us safe
+    await new Promise(function(r) { setTimeout(r, 1200); });
+  }
+
+  var msg = '✅ Resolved ' + resolved + ' products';
+  if (failed > 0) msg += ' (' + failed + ' failed — click Test on those cards manually)';
+  if (status) { status.style.color = resolved > 0 ? '#41e114' : '#f87171'; status.textContent = msg; }
+
+  // Reload the product grid so cards show their real IDs + configured state
+  if (resolved > 0) {
+    setTimeout(function() {
+      productsLoaded = false;
+      loadNftConfigs().then(function() { loadProducts(); productsLoaded = true; });
+    }, 500);
+  }
+
+  if (btn) { btn.disabled = false; btn.textContent = '⚡ Resolve All Catalog IDs'; }
+}
+
+async function doBackfill() {
+  var btn = document.getElementById('btnBackfill');
+  var status = document.getElementById('maintStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Backfilling...'; }
+  if (status) { status.style.color = 'rgba(255,255,255,0.5)'; status.textContent = 'Matching saved configs to Printful products...'; }
+  try {
+    var r = await fetch('/merch/api/admin/backfill-sync-ids', { method: 'POST' });
+    var d = await r.json();
+    if (d.success) {
+      var msg = '✅ ' + d.message;
+      if (status) { status.style.color = '#41e114'; status.textContent = msg; }
+      if (d.updated > 0) {
+        // Reload so cards now show correct configured state
+        setTimeout(function() {
+          productsLoaded = false;
+          loadNftConfigs().then(function() { loadProducts(); productsLoaded = true; });
+        }, 800);
+      }
+    } else {
+      if (status) { status.style.color = '#f87171'; status.textContent = '❌ ' + (d.error || 'Failed'); }
+    }
+  } catch(e) {
+    if (status) { status.style.color = '#f87171'; status.textContent = '❌ Request failed'; }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '🔗 Backfill Sync IDs'; }
+}
+
+async function loadNftConfigs() {
+  try {
+    var r = await fetch('/merch/api/nft-product-configs');
+    var d = await r.json();
+    if (d.success) savedNftConfigs = d.configs || {};
+  } catch(e) {}
+}
+
+function renderProductCard(p, type) {
+  var price  = p.price ? '$' + parseFloat(p.price).toFixed(2) : 'Price TBC';
+  var name   = p.name || 'Unnamed Product';
+  var key    = type + '_' + p.id;
+  var catId  = String(p.catalog_product_id || '');
+  var syncId = String(p.sync_product_id || p.id || '');
+  var cfgKey = catId || ('sync-' + syncId);
+  var cfg    = (type === 'nft' && cfgKey) ? (savedNftConfigs[cfgKey] || (catId ? savedNftConfigs[catId] : null) || null) : null;
+  // Patch: if cfg was found via sync- key, it still carries the real catalog_product_id
+  // from the DB row — use that to resolve catId so the card renders with the real ID.
+  if (cfg && cfg.catalog_product_id && !String(cfg.catalog_product_id).startsWith('sync-') && (!catId || catId.startsWith('sync-'))) {
+    catId = String(cfg.catalog_product_id);
+  }
+  var visible = cfg ? cfg.visible !== false : getProductSetting(p.id, type);
+
+  var card = document.createElement('div');
+  card.className = 'product-card ' + (visible ? 'visible' : 'hidden-prod');
+  card.id = 'pc-' + key;
+  card.setAttribute('data-sync-id', syncId);
+  if (catId) card.setAttribute('data-cat-id', catId);
+  if (p.first_catalog_variant) card.setAttribute('data-first-variant', p.first_catalog_variant);
+  // If the DB has a real catalog ID for this product (resolved previously),
+  // store it as data-resolved-cat-id so Save doesn't get blocked by the sync- check.
+  // This survives grid reloads — even when Printful still returns null for catalog_product_id.
+  var dbResolvedId = cfg && cfg.catalog_product_id && !String(cfg.catalog_product_id).startsWith('sync-')
+    ? String(cfg.catalog_product_id) : null;
+  if (!dbResolvedId && catId && !catId.startsWith('sync-')) dbResolvedId = catId;
+  if (dbResolvedId) card.setAttribute('data-resolved-cat-id', dbResolvedId);
+
+  var imgHtml = p.thumbnail_url
+    ? '<img src="' + p.thumbnail_url + '" alt="' + name + '" onerror="this.style.display=\'none\'">'
+    : '<div style="aspect-ratio:1;background:#1a1a2a;display:flex;align-items:center;justify-content:center;font-size:2rem;">🖼️</div>';
+
+  if (type !== 'nft') {
+    card.innerHTML = imgHtml +
+      '<div class="pc-body">' +
+        '<div class="pc-type">🏪 Merch</div>' +
+        '<p class="pc-name">' + name + '</p>' +
+        '<p class="pc-price">' + price + '</p>' +
+        '<button class="toggle-vis ' + (visible ? 'hide' : 'show') + '" onclick="toggleProduct(' + p.id + ',\'' + type + '\')">' +
+          (visible ? '👁️ Showing — Click to Hide' : '🚫 Hidden — Click to Show') +
+        '</button>' +
+      '</div>';
+    return card;
+  }
+
+  // ── NFT card ──────────────────────────────────────────────────
+  if (!catId) catId = cfgKey;
+  var isConfigured    = !!cfg;
+  var curMockupStyles = cfg ? (cfg.mockup_style_ids || '') : '';
+  var curNotes        = cfg ? (cfg.notes || '') : '';
+  var curVisible      = visible;
+
+  var cardId = catId; // used as DOM element suffix throughout
+
+  card.innerHTML = imgHtml +
+    '<div class="pc-body">' +
+
+      // ── Header row ──
+      '<div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.4rem;">' +
+        '<span class="pc-type">🎨 NFT Print</span>' +
+        (!isConfigured ? '<span style="background:#7c3aed;color:#fff;font-size:0.58rem;padding:1px 6px;border-radius:10px;font-weight:700;">DEFAULTS</span>' : '') +
+      '</div>' +
+      '<p class="pc-name">' + name + '</p>' +
+      '<p class="pc-price" id="price-' + cardId + '">' + price + '</p>' +
+
+      // ── Catalog ID (read-only display, editable for fixing) ──
+      '<div class="catalog-id-row">' +
+        '<label>Catalog ID:</label>' +
+        '<input type="text" id="catid-' + cardId + '" ' +
+          'class="catalog-id-input ' + (catId.indexOf('sync-') === 0 || isNaN(parseInt(catId)) ? 'unresolved' : 'resolved') + '" ' +
+          'value="' + catId + '" placeholder="e.g. 186" ' +
+          'oninput="onCatalogIdInput(this,\'' + cardId + '\')" ' +
+          'title="Printful catalog product ID">' +
+      '</div>' +
+
+      // ── Visible toggle ──
+      '<div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.7rem;">' +
+        '<label style="font-size:0.72rem;color:rgba(255,255,255,0.5);">Visible on store</label>' +
+        '<input type="checkbox" id="vis-' + cardId + '" ' + (curVisible ? 'checked' : '') + ' onchange="nftConfigChanged(\'' + cardId + '\')" style="width:16px;height:16px;cursor:pointer;">' +
+      '</div>' +
+
+      // ── Action buttons row ──
+      '<div style="display:flex;gap:0.4rem;margin-bottom:0.5rem;">' +
+        '<button onclick="refreshProductInfo(\'' + cardId + '\')" ' +
+          'style="flex:1;background:rgba(237,255,132,0.1);border:1px solid rgba(237,255,132,0.3);color:#edff84;border-radius:6px;padding:0.3rem 0.4rem;font-size:0.68rem;cursor:pointer;" ' +
+          'title="Re-fetch live data from Printful (never overwrites your saved mockup selections)">🔄 Refresh</button>' +
+        '<button onclick="testTemplate(\'' + cardId + '\')" ' +
+          'style="flex:1;background:rgba(107,33,168,0.2);border:1px solid rgba(107,33,168,0.4);color:#c084fc;border-radius:6px;padding:0.3rem 0.4rem;font-size:0.68rem;cursor:pointer;">🔍 Test</button>' +
+        '<button id="save-' + cardId + '" onclick="saveNftConfig(\'' + cardId + '\')" ' +
+          'style="flex:1;background:rgba(0,255,255,0.12);border:1px solid rgba(0,255,255,0.3);color:#00ffff;border-radius:6px;padding:0.3rem 0.4rem;font-size:0.68rem;cursor:pointer;opacity:0.45;" disabled>💾 Save</button>' +
+      '</div>' +
+
+      // ── Template + technique result area ──
+      '<div id="template-result-' + cardId + '" style="font-size:0.68rem;line-height:1.6;min-height:1rem;margin-bottom:0.4rem;"></div>' +
+
+      // ── Notes ──
+      '<input type="text" id="notes-' + cardId + '" value="' + curNotes.replace(/"/g, '&quot;') + '" ' +
+        'placeholder="Notes (optional)..." oninput="nftConfigChanged(\'' + cardId + '\')" ' +
+        'style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.7rem;margin-bottom:0.4rem;box-sizing:border-box;">' +
+
+      // ── Category override ──
+      '<div style="margin-bottom:0.4rem;">' +
+        '<label style="font-size:0.62rem;color:rgba(255,255,255,0.35);display:block;margin-bottom:0.2rem;text-transform:uppercase;letter-spacing:0.05em;">Category override</label>' +
+        '<select id="category-' + cardId + '" onchange="nftConfigChanged(\'' + cardId + '\')" ' +
+          'style="width:100%;background:#1a1a2a;color:#e4e4e4;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.7rem;cursor:pointer;">' +
+          '<option value="">— Auto (from type keyword)</option>' +
+          '<option value="apparel"'  + (cfg && cfg.category === 'apparel'  ? ' selected' : '') + '>👕 Apparel</option>' +
+          '<option value="home"'     + (cfg && cfg.category === 'home'     ? ' selected' : '') + '>🏠 Home &amp; Decor</option>' +
+          '<option value="bags"'     + (cfg && cfg.category === 'bags'     ? ' selected' : '') + '>🎒 Bags &amp; Accessories</option>' +
+          '<option value="print"'    + (cfg && cfg.category === 'print'    ? ' selected' : '') + '>📄 Stationery &amp; Print</option>' +
+          '<option value="other"'    + (cfg && cfg.category === 'other'    ? ' selected' : '') + '>🎁 Other</option>' +
+        '</select>' +
+      '</div>' +
+
+      // ── Mockup views section ──
+      '<div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:0.5rem;margin-top:0.2rem;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.35rem;">' +
+          '<span style="font-size:0.63rem;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.06em;">Mockup Views</span>' +
+          (curMockupStyles ? '<span style="font-size:0.63rem;color:#41e114;">✅ ' + curMockupStyles.split(',').length + ' selected</span>' : '<span style="font-size:0.63rem;color:rgba(255,255,255,0.2);">None selected — default</span>') +
+        '</div>' +
+        // Hidden field stores selected positions
+        '<input type="hidden" id="mockupstyles-' + cardId + '" value="' + curMockupStyles + '">' +
+        // Preview grid (populated by loadMockupPreviews)
+        '<div id="mockup-grid-' + cardId + '" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.25rem;margin-bottom:0.35rem;"></div>' +
+        '<button onclick="loadMockupPreviews(\'' + cardId + '\')" ' +
+          'style="width:100%;background:rgba(0,255,255,0.07);border:1px solid rgba(0,255,255,0.2);color:rgba(0,255,255,0.7);border-radius:6px;padding:0.28rem;font-size:0.68rem;cursor:pointer;">' +
+          '🖼️ Load Mockup Views to Choose' +
+        '</button>' +
+        '<div id="mockup-status-' + cardId + '" style="font-size:0.63rem;margin-top:0.2rem;min-height:0.8rem;color:rgba(255,255,255,0.4);"></div>' +
+      '</div>' +
+
+      // ── Save status ──
+      '<div id="save-status-' + cardId + '" style="font-size:0.68rem;margin-top:0.35rem;min-height:1rem;"></div>' +
+
+    '</div>'; // end pc-body
+
+  return card;
+}
+
+function nftConfigChanged(catId) {
+  var btn = document.getElementById('save-' + catId);
+  if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
+  var s = document.getElementById('save-status-' + catId);
+  if (s) s.textContent = '';
+}
+
+// Refresh live Printful data for a card — NEVER touches saved DB config
+async function refreshProductInfo(catId) {
+  var priceEl    = document.getElementById('price-' + catId);
+  var resultEl   = document.getElementById('template-result-' + catId);
+  if (resultEl) { resultEl.style.color = 'rgba(255,255,255,0.4)'; resultEl.innerHTML = '⏳ Refreshing from Printful...'; }
+
+  // Resolve catalog ID (may have been typed in by user)
+  var catIdInput  = document.getElementById('catid-' + catId);
+  var resolvedId  = catIdInput ? (catIdInput.value.trim() || catId) : catId;
+
+  try {
+    // Fetch technique + placement from template endpoint (it calls Printful catalog API)
+    var resp = await fetch('/merch/api/product-template/' + encodeURIComponent(resolvedId));
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Fetch failed');
+
+    var lines = [];
+    if (data.technique) {
+      var tLabel = { 'CUT_AND_SEW': 'All-over print', 'SUBLIMATION': 'Sublimation', 'DTG': 'Standard (DTG)' }[data.technique] || data.technique;
+      lines.push('🖨️ Technique: <strong style="color:#c084fc;">' + tLabel + '</strong>');
+    } else {
+      lines.push('🖨️ Technique: <strong style="color:#c084fc;">Standard (DTG)</strong>');
+    }
+    if (data.placement) lines.push('📌 Placement: <strong style="color:#ffc800;">' + data.placement + '</strong>');
+    if (data.all_placements && data.all_placements.length > 1) {
+      lines.push('<span style="font-size:0.62rem;color:rgba(255,255,255,0.35);">All placements: ' + data.all_placements.join(', ') + '</span>');
+    }
+    if (data.print_area && data.print_area.area_width) {
+      var dpi = data.print_area.dpi || 150;
+      var wcm = ((data.print_area.area_width  / dpi) * 2.54).toFixed(1);
+      var hcm = ((data.print_area.area_height / dpi) * 2.54).toFixed(1);
+      lines.push('📐 Print size: <strong style="color:#00ffff;">' + wcm + ' × ' + hcm + ' cm</strong>');
+    }
+    if (data.template_image_url) {
+      lines.push('🖼️ <a href="' + data.template_image_url + '" target="_blank" style="color:#c084fc;">View template ↗</a>');
+    }
+    if (resultEl) { resultEl.style.color = '#e4e4e4'; resultEl.innerHTML = lines.join('<br>'); }
+  } catch(err) {
+    if (resultEl) { resultEl.style.color = '#f87171'; resultEl.innerHTML = '❌ ' + err.message; }
+  }
+}
+
+async function testTemplate(catId) {
+  var resultEl   = document.getElementById('template-result-' + catId);
+  if (!resultEl) return;
+  resultEl.style.color = 'rgba(255,255,255,0.5)';
+
+  var catIdInput = document.getElementById('catid-' + catId);
+  var resolvedId = catIdInput ? (catIdInput.value.trim() || catId) : catId;
+
+  // Resolve sync- IDs
+  if (resolvedId.indexOf('sync-') === 0 || isNaN(parseInt(resolvedId))) {
+    resultEl.innerHTML = '⏳ Resolving product ID...';
+    try {
+      var rResp = await fetch('/merch/api/resolve-catalog-id/' + encodeURIComponent(resolvedId));
+      var rData = await rResp.json();
+      if (!rData.success || !rData.catalog_product_id) {
+        resultEl.style.color = '#f87171';
+        resultEl.innerHTML = '❌ Could not resolve Printful catalog ID.<br><span style="color:rgba(255,255,255,0.4);font-size:0.62rem;">Try entering the catalog ID manually above.</span>';
+        return;
+      }
+      resolvedId = String(rData.catalog_product_id);
+      if (catIdInput) { catIdInput.value = resolvedId; catIdInput.classList.remove('unresolved'); catIdInput.classList.add('resolved'); }
+      var card = resultEl.closest('.product-card');
+      if (card) card.setAttribute('data-resolved-cat-id', resolvedId);
+    } catch(e) {
+      resultEl.style.color = '#f87171';
+      resultEl.innerHTML = '❌ Resolve failed: ' + e.message;
+      return;
+    }
+  }
+
+  resultEl.innerHTML = '⏳ Fetching from Printful...';
+
+  try {
+    var resp = await fetch('/merch/api/product-template/' + resolvedId);
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Fetch failed');
+
+    var pa  = data.print_area;
+    var dpi = (pa && pa.dpi) || 150;
+    var lines = [];
+    if (data.using_override) lines.push('<span style="color:#ffc800;">⚡ Using your saved dimensions</span>');
+
+    lines.push('✅ <strong>Placement: ' + (data.placement || '—') + '</strong>');
+    if (data.all_placements && data.all_placements.length > 1) {
+      lines.push('<span style="font-size:0.62rem;color:rgba(255,255,255,0.35);">All placements: ' + data.all_placements.join(', ') + '</span>');
+    }
+    if (pa && pa.area_width) {
+      var wcm = ((pa.area_width  / dpi) * 2.54).toFixed(1);
+      var hcm = ((pa.area_height / dpi) * 2.54).toFixed(1);
+      lines.push('📐 Print size: <strong style="color:#00ffff;">' + wcm + ' × ' + hcm + ' cm (' + pa.area_width + '×' + pa.area_height + 'px)</strong>');
+      if (pa.dpi) lines.push('🔵 DPI: ' + pa.dpi);
+      if (pa.area_top || pa.area_left) lines.push('📍 Offset: ' + pa.area_top + 'px top, ' + pa.area_left + 'px left');
+    }
+    if (data.technique) {
+      var tLabel = { 'CUT_AND_SEW': 'All-over print', 'SUBLIMATION': 'Sublimation', 'DTG': 'Standard (DTG)' }[data.technique] || data.technique;
+      lines.push('🖨️ Technique: <strong style="color:#c084fc;">' + tLabel + '</strong>');
+    } else {
+      lines.push('🖨️ Technique: <strong style="color:#c084fc;">Standard (DTG)</strong>');
+    }
+    if (data.template_image_url) {
+      lines.push('🖼️ <a href="' + data.template_image_url + '" target="_blank" style="color:#c084fc;">View template image ↗</a>');
+    }
+
+    resultEl.style.color = '#e4e4e4';
+    resultEl.innerHTML = lines.join('<br>');
+
+    // Store resolved ID on card and enable save
+    var card = resultEl.closest('.product-card');
+    if (card && resolvedId !== catId) card.setAttribute('data-resolved-cat-id', resolvedId);
+    nftConfigChanged(catId);
+  } catch(err) {
+    resultEl.style.color = '#f87171';
+    resultEl.innerHTML = '❌ ' + err.message;
+  }
+}
+
+// Load all mockup view thumbnails for a product so the admin can pick which to display
+async function loadMockupPreviews(catId) {
+  var gridEl    = document.getElementById('mockup-grid-' + catId);
+  var statusEl  = document.getElementById('mockup-status-' + catId);
+  var card      = gridEl && gridEl.closest('.product-card');
+  var resolvedId = (card && card.getAttribute('data-resolved-cat-id'))
+                || (card && card.getAttribute('data-cat-id'))
+                || catId;
+  var catIdInput = document.getElementById('catid-' + catId);
+  if (catIdInput && catIdInput.value.trim() && !isNaN(parseInt(catIdInput.value.trim()))) {
+    resolvedId = catIdInput.value.trim();
+  }
+
+  if (!gridEl || !statusEl) return;
+  gridEl.innerHTML = '';
+  statusEl.style.color = 'rgba(255,255,255,0.4)';
+  statusEl.textContent = '⏳ Generating preview mockups… this takes ~20s';
+
+  // Need a variant ID — get from the product data stored on the card
+  var variantId = card && card.getAttribute('data-first-variant');
+  if (!variantId) {
+    // Fetch it from the product list
+    try {
+      var pResp = await fetch('/merch/api/product/' + (card && card.getAttribute('data-sync-id')));
+      var pData = await pResp.json();
+      var variants = pData && pData.variants;
+      if (variants && variants.length > 0) variantId = variants[0].id;
+      if (card && variantId) card.setAttribute('data-first-variant', variantId);
+    } catch(e) {}
+  }
+  if (!variantId) {
+    statusEl.style.color = '#f87171';
+    statusEl.textContent = '❌ Could not get variant ID — try clicking Test first';
+    return;
+  }
+
+  try {
+    var resp = await fetch('/merch/api/mockup-previews/' + resolvedId + '?variant_id=' + variantId);
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Preview failed');
+
+    var views = data.views || [];
+    if (!views.length) {
+      statusEl.textContent = '⚠️ No mockup views returned';
+      return;
+    }
+
+    // Read currently selected tokens (may be numbers OR group names like "Flat")
+    var hiddenField = document.getElementById('mockupstyles-' + catId);
+    var selectedTokens = hiddenField && hiddenField.value
+      ? hiddenField.value.split(',').map(function(s) { return s.trim(); }).filter(Boolean)
+      : [];
+
+    // Helper: check if a view is selected by position number OR by label name
+    function viewIsSelected(view) {
+      return selectedTokens.some(function(tok) {
+        var asNum = parseInt(tok);
+        if (!isNaN(asNum)) return asNum === view.position;
+        // Name match — tok is a substring of option_group or label
+        var grp = (view.option_group || '').toLowerCase();
+        var lbl = (view.label || '').toLowerCase();
+        return grp.indexOf(tok.toLowerCase()) !== -1 || lbl.indexOf(tok.toLowerCase()) !== -1;
+      });
+    }
+
+    // Helper: get the token to store for a view.
+    // Format: "GroupName|position" when a group name exists — the group name
+    // is used for fuzzy matching in generate-mockup, the position makes it unique
+    // so two views in the same group (e.g. Flat/Front and Flat/Back) can both be selected.
+    // Falls back to plain position number when there's no group name.
+    function viewToken(view) {
+      var grp = view.option_group && view.option_group.trim();
+      return grp ? (grp + '|' + view.position) : String(view.position);
+    }
+
+    gridEl.innerHTML = '';
+    views.forEach(function(view) {
+      var isSelected = viewIsSelected(view);
+      var tok = viewToken(view);
+      var thumb = document.createElement('div');
+      thumb.style.cssText = 'position:relative;cursor:pointer;border-radius:4px;overflow:hidden;border:2px solid ' + (isSelected ? '#00ffff' : 'rgba(255,255,255,0.1)') + ';';
+      thumb.setAttribute('data-token', tok);
+      var titleText = view.label + (view.option_group ? ' [' + view.option_group + ']' : '') + ' — click to select';
+      thumb.title = titleText;
+      // Build thumb safely — label may contain apostrophes that break innerHTML strings
+      thumb.innerHTML = '<img src="' + view.url + '" style="width:100%;aspect-ratio:1;object-fit:cover;display:block;" onerror="this.parentElement.style.display=\'none\'"><div class="mthumb-lbl" style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.75);font-size:0.5rem;color:#e4e4e4;padding:2px 4px;line-height:1.3;text-align:center;"></div>';
+      // Set label text safely (avoids HTML injection / broken strings)
+      var lblEl = thumb.querySelector('.mthumb-lbl');
+      if (lblEl) lblEl.textContent = view.label;
+      if (isSelected) {
+        var initTick = document.createElement('div');
+        initTick.className = 'mtick';
+        initTick.style.cssText = 'position:absolute;top:3px;right:3px;background:#00ffff;color:#000;font-size:0.6rem;font-weight:800;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;';
+        initTick.textContent = '✓';
+        thumb.appendChild(initTick);
+      }
+
+      thumb.addEventListener('click', function() {
+        var token = this.getAttribute('data-token');
+        var field = document.getElementById('mockupstyles-' + catId);
+        var current = field && field.value
+          ? field.value.split(',').map(function(s) { return s.trim(); }).filter(Boolean)
+          : [];
+        var idx = current.indexOf(token);
+        if (idx === -1) {
+          current.push(token);
+          this.style.border = '2px solid #00ffff';
+          // Add tick mark
+          var existingTick = this.querySelector('.mtick');
+          if (!existingTick) {
+            var tick = document.createElement('div');
+            tick.className = 'mtick';
+            tick.style.cssText = 'position:absolute;top:3px;right:3px;background:#00ffff;color:#000;font-size:0.6rem;font-weight:800;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;';
+            tick.textContent = '✓';
+            this.appendChild(tick);
+          }
         } else {
-            eventFields.style.display = 'none';
-            if (expiryInput) expiryInput.required = false;
+          current.splice(idx, 1);
+          this.style.border = '2px solid rgba(255,255,255,0.1)';
+          var tick2 = this.querySelector('.mtick');
+          if (tick2) tick2.remove();
         }
-    }
-
-    // ─── Add Page Modal ──────────────────────────────────────
-    function showAddPageModal() {
-        const modal = document.getElementById('addPageModal');
-        if (!modal) return console.error('Add modal not found');
-
-        modal.style.display = 'block';
-
-        if (!quill) {
-            quill = new Quill('#quill-editor', {
-                theme: 'snow',
-                modules: {
-                    toolbar: [
-                        [{ 'header': [1, 2, 3, false] }],
-                        ['bold', 'italic', 'underline', 'strike'],
-                        [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                        ['link', 'image'],
-                        ['clean']
-                    ],
-                    clipboard: {
-                        matchers: [
-                            [Node.ELEMENT_NODE, (node, delta) => {
-                                if (node.tagName === 'IMG') {
-                                    return new Delta().insert({ image: node.src });
-                                }
-                                return delta;
-                            }]
-                        ],
-                        matchVisual: false
-                    }
-                },
-                placeholder: 'Paste your Word content here (steps + images should come along)...'
-            });
+        if (field) field.value = current.join(',');
+        // Update the header badge
+        var hdrSpan = gridEl.closest('[style*="border-top"]') && gridEl.closest('[style*="border-top"]').querySelector('span:last-child');
+        if (hdrSpan) {
+          if (current.length) { hdrSpan.style.color = '#41e114'; hdrSpan.textContent = '✅ ' + current.length + ' selected'; }
+          else { hdrSpan.style.color = 'rgba(255,255,255,0.2)'; hdrSpan.textContent = 'None selected — default'; }
         }
-    }
-
-    // Save Quill content when submitting add form
-    document.addEventListener('DOMContentLoaded', () => {
-        const addForm = document.getElementById('addPageForm');
-        if (addForm) {
-            addForm.addEventListener('submit', function(e) {
-                if (quill) {
-                    document.getElementById('content-hidden').value = quill.root.innerHTML;
-                    console.log('Saving Quill content (add):', quill.root.innerHTML);
-                } else {
-                    console.warn('Quill not initialized on add form submit');
-                }
-            });
-        }
+        nftConfigChanged(catId);
+      });
+      gridEl.appendChild(thumb);
     });
 
-    // ─── Generic modal helpers ──────────────────────────────────────
-    function showAddModal(modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'block';
+    statusEl.style.color = '#41e114';
+    statusEl.textContent = '✅ ' + views.length + ' views — click to select. Labels shown are Printful style names (e.g. "Flat", "Ghost")';
+  } catch(err) {
+    statusEl.style.color = '#f87171';
+    statusEl.textContent = '❌ ' + err.message;
+  }
+}
+
+async function saveNftConfig(catId) {
+  var originalCatId = catId;
+  var card      = document.getElementById('save-' + catId) && document.getElementById('save-' + catId).closest('.product-card');
+  var saveId    = (card && card.getAttribute('data-resolved-cat-id')) || catId;
+  var catIdInput = document.getElementById('catid-' + catId);
+  if (catIdInput) {
+    var v = catIdInput.value.trim();
+    if (v && !isNaN(parseInt(v))) saveId = v;
+  }
+  if (!saveId || saveId.indexOf('sync-') === 0) {
+    showToast('❌ No valid catalog ID — click Test first', false);
+    return;
+  }
+
+  var saveBtn  = document.getElementById('save-' + catId);
+  var statusEl = document.getElementById('save-status-' + catId);
+  var visEl    = document.getElementById('vis-' + catId);
+  var notesEl  = document.getElementById('notes-' + catId);
+  var stylesEl = document.getElementById('mockupstyles-' + catId);
+  var syncId   = card ? card.getAttribute('data-sync-id') : null;
+
+  var visible      = visEl    ? visEl.checked    : true;
+  var notes        = notesEl  ? notesEl.value    : '';
+  var mockupStyles = stylesEl ? stylesEl.value.trim() : '';
+  var categoryEl   = document.getElementById('category-' + catId);
+  var category     = categoryEl ? (categoryEl.value || null) : null;
+  // Preserve placement and canvas_type from the previously saved config —
+  // the individual card save has no UI inputs for these, so we must not overwrite
+  // them with defaults. The bulk save-all function reads them from UI elements.
+  var existingCfg   = savedNftConfigs[saveId] || {};
+  var placement     = existingCfg.placement   || 'front';
+  var canvasType    = existingCfg.canvas_type || 'standard';
+
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.style.opacity = '0.5'; saveBtn.textContent = '⏳ Saving...'; }
+
+  try {
+    var resp = await fetch('/merch/api/nft-product-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        catalog_product_id: saveId,
+        sync_product_id:    syncId,
+        visible:            visible,
+        notes:              notes,
+        mockup_style_ids:   mockupStyles || null,
+        placement:          placement,
+        canvas_type:        canvasType,
+        category:           category
+      })
+    });
+    var data = await resp.json();
+    if (data.success) {
+      // Key the cache by the ID we actually saved to — so subsequent saves
+      // (including save-all) use the updated ID, not the original Printful-derived one.
+      savedNftConfigs[saveId] = { visible: visible, notes: notes, mockup_style_ids: mockupStyles || null, placement: placement, canvas_type: canvasType, category: category };
+      // Also update the card's catId attributes so the UI reflects the new ID
+      if (card) {
+        card.setAttribute('data-cat-id', saveId);
+        card.setAttribute('data-resolved-cat-id', saveId);
+        var catIdInp = document.getElementById('catid-' + catId);
+        if (catIdInp) catIdInp.value = saveId;
+      }
+      if (statusEl) { statusEl.style.color = '#41e114'; statusEl.textContent = '✅ Saved!'; }
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.style.opacity = '0.45'; saveBtn.textContent = '💾 Save'; }
+      if (card) card.className = 'product-card ' + (visible ? 'visible' : 'hidden-prod');
+      var badge = card ? card.querySelector('span[style*="7c3aed"]') : null;
+      if (badge) badge.remove();
+      setTimeout(function() { if (statusEl) statusEl.textContent = ''; }, 3000);
+    } else {
+      if (statusEl) { statusEl.style.color = '#f87171'; statusEl.textContent = '❌ ' + (data.error || 'Save failed'); }
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.style.opacity = '1'; saveBtn.textContent = '💾 Save'; }
     }
+  } catch(err) {
+    if (statusEl) { statusEl.style.color = '#f87171'; statusEl.textContent = '❌ ' + err.message; }
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.style.opacity = '1'; saveBtn.textContent = '💾 Save'; }
+  }
+}
 
-    function closeModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) modal.style.display = 'none';
+function toggleCardDetails(catId) { /* kept for compatibility */ }
+
+function onCatalogIdInput(input, originalCatId) {
+  var val = input.value.trim();
+  var isNumeric = val && !isNaN(parseInt(val));
+  input.classList.toggle('resolved', isNumeric);
+  input.classList.toggle('unresolved', !isNumeric);
+  // Update data-resolved-cat-id immediately so save / save-all use the new value
+  // without requiring the user to click Test first.
+  var card = input.closest('.product-card');
+  if (card) {
+    if (isNumeric) {
+      card.setAttribute('data-resolved-cat-id', val);
+    } else {
+      card.removeAttribute('data-resolved-cat-id');
     }
+  }
+  var resultEl = document.getElementById('template-result-' + originalCatId);
+  if (resultEl && val) {
+    resultEl.style.color = 'rgba(255,255,255,0.4)';
+    resultEl.innerHTML = isNumeric
+      ? '💡 Press <strong>🔍 Test</strong> to fetch specs for catalog ID <strong>' + val + '</strong>'
+      : '⚠️ Enter a numeric Printful catalog ID';
+  }
+  nftConfigChanged(originalCatId);
+}
 
-    // ─── Edit NPC ────────────────────────────────────────────────────
-    function editNPC(id, name, location, description, display_order, currentImagePath) {
-        document.getElementById('edit_id').value = id;
-        document.getElementById('edit_name').value = name;
-        document.getElementById('edit_location').value = location || '';
-        document.getElementById('edit_description').value = description || '';
-        document.getElementById('edit_display_order').value = display_order;
-        document.getElementById('edit_current_image_path').value = currentImagePath || '/images/npcs/default-npc.png';
-
-        document.getElementById('editForm').action = '/admin/npcs/' + id + '/update';
-        document.getElementById('editModal').style.display = 'block';
+async function uploadTemplate(catId, syncId) {
+  var fileInput = document.getElementById('tpl-file-' + catId);
+  var statusEl  = document.getElementById('tpl-status-' + catId);
+  if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+  var file = fileInput.files[0];
+  if (file.size > 8 * 1024 * 1024) {
+    if (statusEl) { statusEl.style.color='#ff5555'; statusEl.textContent='❌ File too large (max 8MB)'; }
+    return;
+  }
+  if (statusEl) { statusEl.style.color='rgba(255,255,255,0.4)'; statusEl.textContent='⏳ Uploading...'; }
+  var reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      var resp = await fetch('/merch/api/nft-product-config/upload-template', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ catalog_product_id: catId, sync_product_id: syncId, image_base64: e.target.result })
+      });
+      var data = await resp.json();
+      if (data.success) {
+        if (statusEl) { statusEl.style.color='#41e114'; statusEl.textContent='✅ Saved!'; }
+        showToast('✅ Template uploaded');
+      } else {
+        if (statusEl) { statusEl.style.color='#ff5555'; statusEl.textContent='❌ '+(data.error||'Upload failed'); }
+      }
+    } catch(err) {
+      if (statusEl) { statusEl.style.color='#ff5555'; statusEl.textContent='❌ '+err.message; }
     }
+  };
+  reader.readAsDataURL(file);
+}
 
-    // ─── Edit Wiki Page ──────────────────────────────────────────────
-    var currentEditPageId = null; // track which page is being edited
+async function clearTemplate(catId) {
+  if (!confirm('Remove custom template? Printful default will be used instead.')) return;
+  try {
+    var resp = await fetch('/merch/api/nft-product-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ catalog_product_id: catId, template_image_url: '' })
+    });
+    var data = await resp.json();
+    if (data.success) showToast('🗑 Custom template removed');
+  } catch(err) { showToast('❌ ' + err.message, false); }
+}
 
-    function editPage(id, title) {
-        fetch('/admin/pages/' + id + '/edit')
-            .then(function(res) {
-                if (!res.ok) throw new Error('HTTP ' + res.status + ': Failed to load page');
-                return res.json();
-            })
-            .then(function(page) {
-                currentEditPageId = page.id;
+function loadProducts() {
+  // Load merch products
+  document.getElementById('merchProductGrid').innerHTML = '<div class="products-loading">⏳ Loading…</div>';
+  fetch('/merch/api/products')
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    var grid     = document.getElementById('merchProductGrid');
+    var products = (d && d.products) ? d.products : [];
+    grid.innerHTML = '';
+    var count = 0;
+    products.forEach(function(p) {
+      if (p.name && p.name.toLowerCase().indexOf('nft ') === 0) return; // skip NFT products
+      grid.appendChild(renderProductCard(p, 'merch'));
+      count++;
+    });
+    if (!count) grid.innerHTML = '<p class="prod-empty-note">No merch products found in Printful store.</p>';
+  })
+  .catch(function(err) {
+    document.getElementById('merchProductGrid').innerHTML = '<p class="prod-empty-note" style="color:#ff5555;">❌ ' + err.message + '</p>';
+  });
 
-                var idEl            = document.getElementById('editPageId');
-                var titleEl         = document.getElementById('editTitle');
-                var slugEl          = document.getElementById('editSlug');
-                var categoryEl      = document.getElementById('editCategory');
-                var difficultyEl    = document.getElementById('editDifficulty');
-                var summaryEl       = document.getElementById('editSummary');
-                var proTipsEl       = document.getElementById('editProTips');
-                var eventExpiryEl   = document.getElementById('editEventExpiry');
-                var eventLocationEl = document.getElementById('editEventLocation');
-
-                if (idEl)            idEl.value            = page.id;
-                if (titleEl)         titleEl.value         = page.title || '';
-                if (slugEl)          slugEl.value          = page.slug || '';
-                if (categoryEl)      categoryEl.value      = page.category || '';
-                if (difficultyEl)    difficultyEl.value    = page.difficulty || 'Beginner';
-                if (summaryEl)       summaryEl.value       = page.summary || '';
-                if (proTipsEl)       proTipsEl.value       = page.pro_tips || '';
-                if (eventExpiryEl && page.event_expiry)   eventExpiryEl.value   = page.event_expiry;
-                if (eventLocationEl && page.event_location) eventLocationEl.value = page.event_location;
-
-                toggleEventFields('edit');
-
-                // Show modal
-                var modal = document.getElementById('editPageModal');
-                if (modal) {
-                    var bsModal = bootstrap.Modal.getOrCreateInstance(modal);
-                    bsModal.show();
-                }
-
-                // Initialize Quill for edit (once only)
-                if (!editQuill) {
-                    editQuill = new Quill('#editQuillEditor', {
-                        theme: 'snow',
-                        modules: {
-                            toolbar: [
-                                [{ 'header': [1, 2, 3, false] }],
-                                ['bold', 'italic', 'underline', 'strike'],
-                                [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-                                ['link', 'image'],
-                                ['clean']
-                            ],
-                            clipboard: { matchVisual: false }
-                        },
-                        placeholder: 'Edit content here...'
-                    });
-                }
-
-                // Load content safely
-                try {
-                    var delta = JSON.parse(page.content || '[]');
-                    editQuill.setContents(delta);
-                } catch (e) {
-                    console.warn('Content not valid Delta - using HTML fallback');
-                    editQuill.root.innerHTML = page.content || '';
-                }
-            })
-            .catch(function(err) {
-                console.error('Edit page fetch error:', err);
-                alert('Error loading page: ' + err.message);
-            });
+  // Load NFT products
+  document.getElementById('nftProductGrid').innerHTML = '<div class="products-loading">⏳ Loading…</div>';
+  fetch('/merch/api/nft-products')
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    var grid     = document.getElementById('nftProductGrid');
+    var products = (d && d.products) ? d.products : [];
+    grid.innerHTML = '';
+    if (!products.length) {
+      grid.innerHTML = '<p class="prod-empty-note">No NFT products found. Name products starting with "NFT " in Printful to see them here.</p>';
+      return;
     }
+    products.forEach(function(p) { grid.appendChild(renderProductCard(p, 'nft')); });
+  })
+  .catch(function(err) {
+    document.getElementById('nftProductGrid').innerHTML = '<p class="prod-empty-note" style="color:#ff5555;">❌ ' + err.message + '</p>';
+  });
+}
 
-    function savePageEdit() {
-        if (!currentEditPageId) { alert('No page loaded.'); return; }
+function refreshProducts() {
+  productsLoaded = false;
+  loadProducts();
+  productsLoaded = true;
+}
 
-        var editForm = document.getElementById('editPageForm');
-        if (!editForm) { alert('Form not found.'); return; }
-
-        // Flush Quill content to hidden textarea
-        if (editQuill) {
-            document.getElementById('editContent').value = editQuill.root.innerHTML;
-        }
-
-        var formData = new FormData(editForm);
-
-        fetch('/admin/pages/' + currentEditPageId + '/update', {
-            method: 'POST',
-            body: formData
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success) {
-                alert('Page updated successfully!');
-                var modal = document.getElementById('editPageModal');
-                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
-                location.reload();
-            } else {
-                alert('Save failed: ' + (data.error || 'Unknown error'));
-            }
-        })
-        .catch(function(err) {
-            console.error('Save error:', err);
-            alert('Error saving page: ' + err.message);
-        });
+// ── Analytics (lazy load) ──────────────────────────────────────
+function loadAnalytics() {
+  var el = document.getElementById('analyticsContent');
+  el.innerHTML = '<div class="loading-msg">Loading analytics…</div>';
+  fetch('/admin/analytics-data')
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (!data || data.error) {
+      el.innerHTML = '<div style="text-align:center;padding:3rem;"><p style="color:rgba(255,255,255,0.4);margin-bottom:1rem;">Analytics data endpoint not yet set up.</p><a href="/admin/analytics" target="_blank" class="btn-primary" style="text-decoration:none;">Open Analytics Page →</a></div>';
+      return;
     }
+    renderAnalytics(el, data);
+  })
+  .catch(function() {
+    el.innerHTML = '<div style="text-align:center;padding:3rem;"><a href="/admin/analytics" target="_blank" class="btn-primary" style="text-decoration:none;">Open Analytics Page →</a></div>';
+  });
+}
 
-    // ─── Delete NPC ──────────────────────────────────────────────────
-    function deleteNPC(id, name) {
-        if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+function statCard(label, val, color) {
+  return '<div class="stat-card" style="border-color:' + color + '33;">' +
+    '<div class="stat-val" style="color:' + color + ';">' + Number(val||0).toLocaleString() + '</div>' +
+    '<div class="stat-lbl">' + label + '</div></div>';
+}
 
-        fetch(`/admin/npcs/${id}`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' }
-        })
-        .then(response => {
-            if (response.ok) {
-                alert('NPC deleted!');
-                location.reload();
-            } else {
-                return response.json().then(err => {
-                    alert('Unable to delete: ' + (err.error || 'Unknown error'));
-                });
-            }
-        })
-        .catch(err => alert('Error: ' + err));
-    }
+function renderAnalytics(el, data) {
+  var overall = data.overallStats  || {};
+  var today   = data.todayStats    || {};
+  var weekly  = data.weeklyStats   || {};
+  var monthly = data.monthlyStats  || {};
+  var popular = data.popularPages  || [];
+  var recent  = data.recentActivity || [];
+  var daily   = data.dailyStats    || [];
 
-    // ─── Tab Switching ───────────────────────────────────────────────
-    function switchTab(tab) {
-      document.getElementById('tabcontent-pages').style.display = tab === 'pages' ? 'block' : 'none';
-      document.getElementById('tabcontent-npcs').style.display = tab === 'npcs' ? 'block' : 'none';
-      document.getElementById('tab-btn-pages').style.background = tab === 'pages' ? 'var(--cyan)' : 'rgba(0,255,255,0.1)';
-      document.getElementById('tab-btn-pages').style.color = tab === 'pages' ? '#000' : 'var(--cyan)';
-      document.getElementById('tab-btn-npcs').style.background = tab === 'npcs' ? 'var(--cyan)' : 'rgba(0,255,255,0.1)';
-      document.getElementById('tab-btn-npcs').style.color = tab === 'npcs' ? '#000' : 'var(--cyan)';
-    }
+  el.innerHTML =
+    '<div class="stats-grid">' +
+      statCard('📅 Today Visitors', today.todayVisitors, '#41e114') +
+      statCard('📅 Today Views', today.todayPageViews, '#41e114') +
+      statCard('📆 Week Visitors', weekly.weeklyVisitors, '#00c8ff') +
+      statCard('📆 Week Views', weekly.weeklyPageViews, '#00c8ff') +
+      statCard('🗓️ Month Visitors', monthly.monthlyVisitors, 'var(--yellow)') +
+      statCard('🗓️ Month Views', monthly.monthlyPageViews, 'var(--yellow)') +
+      statCard('🏆 All Time Visitors', overall.totalUniqueVisitors, 'var(--cyan)') +
+      statCard('🏆 All Time Views', overall.totalPageViews, 'var(--cyan)') +
+    '</div>' +
+    '<div class="analytics-grid">' +
+      '<div class="panel-box"><h3>Daily Traffic (Last 30 Days)</h3><canvas id="analyticsChart" style="max-height:220px;"></canvas></div>' +
+      '<div class="panel-box"><h3>Top Pages</h3>' +
+        '<table class="data-table"><thead><tr><th>#</th><th>Page</th><th style="text-align:right;">Views</th></tr></thead><tbody>' +
+        popular.slice(0,8).map(function(p,i) {
+          return '<tr><td>' + (i+1) + '</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + p.page_path + '">' + p.page_path + '</td><td style="text-align:right;"><strong>' + Number(p.views||0).toLocaleString() + '</strong></td></tr>';
+        }).join('') +
+        '</tbody></table>' +
+      '</div>' +
+    '</div>' +
+    '<div style="margin-top:1.25rem;" class="panel-box"><h3>Recent Activity</h3>' +
+      '<div style="max-height:280px;overflow-y:auto;">' +
+        recent.slice(0,15).map(function(a) {
+          return '<div class="activity-item"><strong>' + a.page_path + '</strong><div class="activity-time">' + new Date(a.created_at).toLocaleString() + '</div></div>';
+        }).join('') +
+      '</div></div>';
 
-    function filterPages() {
-      var term = document.getElementById('pageSearch').value.toLowerCase();
-      document.querySelectorAll('#pagesTableBody tr').forEach(function(row) {
-        var title = row.dataset.title || '';
-        var cat = row.dataset.category || '';
-        row.style.display = (title.includes(term) || cat.includes(term)) ? '' : 'none';
+  if (daily.length > 0) {
+    var ctx = document.getElementById('analyticsChart');
+    if (ctx) {
+      new Chart(ctx.getContext('2d'), {
+        type: 'line',
+        data: { labels: daily.map(function(d){ return d.date; }), datasets: [{ label: 'Page Views', data: daily.map(function(d){ return d.page_views; }), borderColor: '#00ffff', backgroundColor: 'rgba(0,255,255,0.08)', tension: 0.4, fill: true }] },
+        options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#00ffff', font: { size: 10 } } } }, scales: { y: { beginAtZero: true, ticks: { color: '#bbb', font: { size: 10 } }, grid: { color: 'rgba(0,255,255,0.1)' } }, x: { ticks: { color: '#bbb', font: { size: 10 } }, grid: { color: 'rgba(0,255,255,0.1)' } } } }
       });
     }
+  }
+}
 
-    // ─── Pages Search Filter ─────────────────────────────────────────
-    function filterPages() {
-      const term = document.getElementById('pageSearch').value.toLowerCase();
-      document.querySelectorAll('#pagesTableBody tr').forEach(row => {
-        const title = row.dataset.title || '';
-        const slug = row.dataset.slug || '';
-        const cat = row.dataset.category || '';
-        row.style.display = (title.includes(term) || slug.includes(term) || cat.includes(term)) ? '' : 'none';
-      });
+// ── Users (lazy load) ──────────────────────────────────────────
+function loadUsers() {
+  var el = document.getElementById('usersContent');
+  el.innerHTML = '<div class="loading-msg">Loading users…</div>';
+  fetch('/admin/users-data')
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (!d || !d.users) {
+      el.innerHTML = '<div style="text-align:center;padding:3rem;"><a href="/admin/users" target="_blank" class="btn-primary" style="text-decoration:none;">Open Users Page →</a></div>';
+      return;
+    }
+    var html = '<div style="overflow-x:auto;"><table class="data-table">' +
+      '<thead><tr><th>ID</th><th>Username</th><th>Display Name</th><th>Email</th><th>Admin</th><th>Contributor</th><th>Action</th></tr></thead><tbody>';
+    d.users.forEach(function(u) {
+      html += '<tr>' +
+        '<td>' + u.id + '</td>' +
+        '<td style="color:var(--cyan);">' + u.username + '</td>' +
+        '<td>' + (u.display_name || u.username) + '</td>' +
+        '<td style="color:#aaa;">' + (u.email || 'N/A') + '</td>' +
+        '<td style="color:' + (u.is_admin ? '#ff00ff' : '#555') + ';">' + (u.is_admin ? '✅' : '—') + '</td>' +
+        '<td style="color:' + (u.is_contributor ? '#41e114' : '#555') + ';">' + (u.is_contributor ? '✅' : '—') + '</td>' +
+        '<td><form action="/admin/users/' + u.id + '/toggle-contributor" method="POST" style="display:inline;">' +
+          '<button type="submit" style="padding:0.3rem 0.75rem;border:none;border-radius:5px;cursor:pointer;font-weight:700;font-size:0.75rem;' +
+            'background:' + (u.is_contributor ? 'rgba(255,68,68,0.2)' : 'rgba(65,225,20,0.2)') + ';' +
+            'color:' + (u.is_contributor ? '#ff4444' : '#41e114') + ';">' +
+            (u.is_contributor ? 'Revoke' : 'Make Contributor') +
+          '</button></form></td>' +
+        '</tr>';
+    });
+    html += '</tbody></table></div>';
+    el.innerHTML = html;
+  })
+  .catch(function() {
+    document.getElementById('usersContent').innerHTML = '<div style="text-align:center;padding:3rem;"><a href="/admin/users" target="_blank" class="btn-primary" style="text-decoration:none;">Open Users Page →</a></div>';
+  });
+}
+
+// ── Maintenance ────────────────────────────────────────────────
+async function toggleMaintenance() {
+  var btn = document.getElementById('maintenanceBtn');
+  btn.disabled = true; btn.style.opacity = '0.6';
+  try {
+    var res  = await fetch('/admin/toggle-maintenance', { method: 'POST' });
+    var data = await res.json();
+    var on   = data.enabled;
+    document.getElementById('maintenanceIcon').textContent  = on ? '🔴' : '🟢';
+    document.getElementById('maintenanceLabel').textContent = on ? ' Site: MAINTENANCE MODE ON' : ' Site: Live & Public';
+    btn.style.background  = on ? 'rgba(255,80,80,0.25)'  : 'rgba(65,225,20,0.15)';
+    btn.style.color       = on ? '#ff5050'                : '#41e114';
+    btn.style.borderColor = on ? 'rgba(255,80,80,0.5)'   : 'rgba(65,225,20,0.4)';
+    showToast(on ? '🔴 Maintenance mode ON' : '🟢 Site is live!');
+  } catch(err) { showToast('Error: ' + err.message, false); }
+  finally { btn.disabled = false; btn.style.opacity = '1'; }
+}
+
+// ── Discount Codes ────────────────────────────────────────────
+function dcTypeChanged() {
+  var type = document.getElementById('dc_type').value;
+  var wrap = document.getElementById('dc_value_wrap');
+  var inp  = document.getElementById('dc_value');
+  if (type === 'free') {
+    wrap.style.opacity = '0.35';
+    inp.value = '100'; inp.disabled = true;
+  } else {
+    wrap.style.opacity = '1'; inp.disabled = false;
+    inp.placeholder = type === 'percent' ? '20 (= 20% off)' : '10 (= $10 off)';
+  }
+}
+
+async function loadDiscountCodes() {
+  var list = document.getElementById('discountCodesList');
+  try {
+    var resp = await fetch('/merch/api/discount-codes');
+    var data = await resp.json();
+    if (!data.success) { list.innerHTML = '<div style="color:#ff5555;">Failed to load codes</div>'; return; }
+
+    if (!data.codes || data.codes.length === 0) {
+      list.innerHTML = '<div style="color:rgba(255,255,255,0.3);text-align:center;padding:1.5rem;">No codes yet — create one above.</div>';
+      return;
     }
 
-    // ─── NPC Search Filter ───────────────────────────────────────────
-    function filterNPCs() {
-        const searchTerm = document.getElementById('npcSearch').value.toLowerCase();
-        const npcCards = document.querySelectorAll('.npc-card');
-        
-        npcCards.forEach(card => {
-            const name = card.dataset.name;
-            const location = card.dataset.location;
-            const matches = name.includes(searchTerm) || location.includes(searchTerm);
-            card.style.display = matches ? '' : 'none';
-        });
+    var rows = data.codes.map(function(c) {
+      var typeLabel = c.type === 'free' ? '🎁 100% free' :
+                     c.type === 'percent' ? c.value + '% off' :
+                     '$' + parseFloat(c.value).toFixed(2) + ' off';
+      var usageLabel = c.max_uses > 0 ? c.used_count + ' / ' + c.max_uses + ' uses' : c.used_count + ' uses (unlimited)';
+      var activeStyle = c.active ? 'color:#41e114;' : 'color:#ff5555;text-decoration:line-through;opacity:0.6;';
+      return '<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr auto auto;gap:0.5rem;align-items:center;padding:0.6rem 0.75rem;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:0.4rem;font-size:0.78rem;">' +
+        '<span style="font-family:monospace;font-weight:700;' + activeStyle + '">' + c.code + '</span>' +
+        '<span style="color:var(--cyan);">' + typeLabel + '</span>' +
+        '<span style="color:rgba(255,255,255,0.5);">' + usageLabel + '</span>' +
+        '<span style="color:rgba(255,255,255,0.35);font-size:0.68rem;">' + (c.note || '—') + '</span>' +
+        '<button onclick="toggleDiscountCode(' + c.id + ',this)" title="' + (c.active?'Disable':'Enable') + ' code" style="background:' + (c.active?'rgba(255,80,80,0.12)':'rgba(65,225,20,0.12)') + ';border:1px solid ' + (c.active?'rgba(255,80,80,0.3)':'rgba(65,225,20,0.3)') + ';color:' + (c.active?'#ff5050':'#41e114') + ';border-radius:6px;padding:0.2rem 0.5rem;font-size:0.68rem;cursor:pointer;">' + (c.active?'Disable':'Enable') + '</button>' +
+        '<button onclick="deleteDiscountCode(' + c.id + ',this)" title="Delete" style="background:rgba(255,80,80,0.08);border:1px solid rgba(255,80,80,0.2);color:#ff5050;border-radius:6px;padding:0.2rem 0.5rem;font-size:0.68rem;cursor:pointer;">🗑</button>' +
+      '</div>';
+    }).join('');
+
+    // Header row
+    list.innerHTML = '<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr auto auto;gap:0.5rem;padding:0.3rem 0.75rem;font-size:0.65rem;color:rgba(255,255,255,0.3);letter-spacing:0.05em;margin-bottom:0.25rem;">' +
+      '<span>CODE</span><span>DISCOUNT</span><span>USAGE</span><span>NOTE</span><span></span><span></span></div>' + rows;
+  } catch(err) {
+    list.innerHTML = '<div style="color:#ff5555;">Error: ' + err.message + '</div>';
+  }
+}
+
+async function createDiscountCode() {
+  var code    = document.getElementById('dc_code').value.trim();
+  var type    = document.getElementById('dc_type').value;
+  var value   = parseFloat(document.getElementById('dc_value').value) || 0;
+  var maxUses = parseInt(document.getElementById('dc_max_uses').value) || 0;
+  var note    = document.getElementById('dc_note').value.trim();
+  var msg     = document.getElementById('dc_create_msg');
+
+  if (!code) { msg.style.color='#ff5555'; msg.textContent='Code is required'; return; }
+  if (type !== 'free' && (!value || value <= 0)) { msg.style.color='#ff5555'; msg.textContent='Value must be > 0'; return; }
+
+  msg.style.color='rgba(255,255,255,0.4)'; msg.textContent='Creating...';
+  try {
+    var resp = await fetch('/merch/api/discount-codes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, type, value, max_uses: maxUses, note })
+    });
+    var data = await resp.json();
+    if (data.success) {
+      msg.style.color = '#41e114'; msg.textContent = '✅ Code created!';
+      document.getElementById('dc_code').value = '';
+      document.getElementById('dc_note').value = '';
+      document.getElementById('dc_value').value = '';
+      discountsLoaded = false;
+      loadDiscountCodes();
+      setTimeout(function(){ msg.textContent = ''; }, 3000);
+    } else {
+      msg.style.color = '#ff5555'; msg.textContent = '❌ ' + (data.error || 'Failed');
     }
+  } catch(err) { msg.style.color = '#ff5555'; msg.textContent = '❌ ' + err.message; }
+}
 
-    // ─── Delete Page ─────────────────────────────────────────────────
-    function deletePage(id, title) {
-        if (!confirm(`Are you sure you want to delete "${title}"?`)) return;
+async function toggleDiscountCode(id, btn) {
+  try {
+    await fetch('/merch/api/discount-codes/' + id + '/toggle', { method: 'PATCH' });
+    discountsLoaded = false; loadDiscountCodes();
+  } catch(err) { showToast('Error: ' + err.message, false); }
+}
 
-        fetch(`/admin/pages/${id}`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' }
-        })
-        .then(response => {
-            if (response.ok) {
-                alert('Page deleted!');
-                location.reload();
-            } else {
-                return response.json().then(err => {
-                    alert('Unable to delete: ' + (err.error || 'Server error'));
-                });
-            }
-        })
-        .catch(err => alert('Error: ' + err));
+async function deleteDiscountCode(id, btn) {
+  if (!confirm('Delete this discount code?')) return;
+  try {
+    await fetch('/merch/api/discount-codes/' + id, { method: 'DELETE' });
+    discountsLoaded = false; loadDiscountCodes();
+    showToast('Code deleted');
+  } catch(err) { showToast('Error: ' + err.message, false); }
+}
+
+// ── Announcement Bar ───────────────────────────────────────────────────────────
+
+// Load current announcement when Site tab is opened
+function loadAnnouncement() {
+  if (announcementLoaded) return;
+  announcementLoaded = true;
+  fetch('/admin/api/announcement')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      document.getElementById('announcementMessage').value = data.message || '';
+      document.getElementById('announcementLink').value    = data.link    || '/merch-nft';
+      setAnnouncementToggle(data.enabled || false);
+      updateAnnouncementPreview();
+    })
+    .catch(function(err) {
+      showToast('Could not load announcement settings', false);
+    });
+}
+
+// Wire toggle input
+document.getElementById('announcementEnabled').addEventListener('change', function() {
+  setAnnouncementToggle(this.checked);
+  updateAnnouncementPreview();
+});
+
+// Wire message/link inputs to live preview
+document.getElementById('announcementMessage').addEventListener('input', updateAnnouncementPreview);
+document.getElementById('announcementLink').addEventListener('input', updateAnnouncementPreview);
+
+function setAnnouncementToggle(enabled) {
+  var checkbox = document.getElementById('announcementEnabled');
+  var track    = document.getElementById('announcementToggleTrack');
+  var thumb    = document.getElementById('announcementToggleThumb');
+  var label    = document.getElementById('announcementToggleLabel');
+  checkbox.checked = enabled;
+  if (enabled) {
+    track.style.background      = 'rgba(255,20,147,0.5)';
+    track.style.borderColor     = 'rgba(255,20,147,0.8)';
+    thumb.style.background      = '#ff1493';
+    thumb.style.transform       = 'translateX(20px)';
+    label.textContent           = 'On';
+    label.style.color           = '#ff69b4';
+  } else {
+    track.style.background      = 'rgba(255,255,255,0.1)';
+    track.style.borderColor     = 'rgba(255,255,255,0.2)';
+    thumb.style.background      = '#888';
+    thumb.style.transform       = 'translateX(0)';
+    label.textContent           = 'Off';
+    label.style.color           = 'rgba(255,255,255,0.6)';
+  }
+}
+
+function updateAnnouncementPreview() {
+  var msg     = document.getElementById('announcementMessage').value.trim();
+  var link    = document.getElementById('announcementLink').value.trim();
+  var enabled = document.getElementById('announcementEnabled').checked;
+  var preview = document.getElementById('announcementPreview');
+  if (msg && enabled) {
+    preview.style.display = 'block';
+    preview.textContent   = msg + (link ? '  Shop Now →' : '');
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+async function saveAnnouncement() {
+  var message = document.getElementById('announcementMessage').value.trim();
+  var link    = document.getElementById('announcementLink').value.trim();
+  var enabled = document.getElementById('announcementEnabled').checked;
+  var status  = document.getElementById('announcementStatus');
+
+  status.style.color   = 'rgba(255,255,255,0.4)';
+  status.textContent   = 'Saving…';
+
+  try {
+    var resp = await fetch('/admin/api/announcement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: message, link: link, enabled: enabled })
+    });
+    var data = await resp.json();
+    if (data.success) {
+      status.style.color = '#41e114';
+      status.textContent = '✅ Saved! Visible site-wide immediately.';
+      setTimeout(function() { status.textContent = ''; }, 4000);
+    } else {
+      status.style.color = '#ff5555';
+      status.textContent = '❌ ' + (data.error || 'Save failed');
     }
-
-    // ─── Maintenance Mode Toggle ─────────────────────────────────────
-    async function toggleMaintenance() {
-        const btn = document.getElementById('maintenanceBtn');
-        btn.disabled = true;
-        btn.style.opacity = '0.6';
-
-        try {
-            const res = await fetch('/admin/toggle-maintenance', { method: 'POST' });
-            const data = await res.json();
-            const on = data.enabled;
-
-            document.getElementById('maintenanceIcon').textContent = on ? '🔴' : '🟢';
-            document.getElementById('maintenanceLabel').textContent = on ? ' Site: MAINTENANCE MODE ON' : ' Site: Live & Public';
-            btn.style.background   = on ? 'rgba(255,80,80,0.25)'   : 'rgba(65,225,20,0.15)';
-            btn.style.color        = on ? '#ff5050'                 : '#41e114';
-            btn.style.borderColor  = on ? 'rgba(255,80,80,0.5)'    : 'rgba(65,225,20,0.4)';
-
-            if (on) {
-                alert('🔴 Maintenance mode is ON.\nVisitors see the "Under Construction" page.\nYou (as admin) still have full access.');
-            } else {
-                alert('🟢 Site is back LIVE!\nAll visitors can access the site normally.');
-            }
-        } catch (err) {
-            alert('Error toggling maintenance mode: ' + err.message);
-        } finally {
-            btn.disabled = false;
-            btn.style.opacity = '1';
-        }
-    }
+  } catch(err) {
+    status.style.color = '#ff5555';
+    status.textContent = '❌ ' + err.message;
+  }
+}
 </script>
-<script src="/js/admin.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
+<%- include('partials/footer') %>
 </body>
 </html>
