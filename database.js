@@ -135,6 +135,31 @@ db.serialize(() => {
 
   console.log('Analytics tables created');
 
+  // ─── Site Settings ───────────────────────────────────────────────────────────
+  // Simple key/value store for site-wide settings.
+  // Used by the announcement bar (key: 'announcement').
+  // Value is stored as JSON: { message, link, enabled }
+  db.run(`CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`, (err) => {
+    if (err) {
+      console.error('Error creating site_settings table:', err.message);
+    } else {
+      console.log('site_settings table ready');
+      // Seed a default announcement row (disabled, empty) if none exists
+      db.run(
+        `INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)`,
+        ['announcement', JSON.stringify({ message: '', link: '/merch-nft', enabled: false })],
+        (err) => {
+          if (err) console.error('Error seeding announcement setting:', err.message);
+          else console.log('announcement setting ready');
+        }
+      );
+    }
+  });
+
   const adminPassword = bcrypt.hashSync('changeme123', 10);
   db.run(`INSERT OR IGNORE INTO users (username, email, password, display_name, bio, profile_image, is_admin)
     VALUES (?, ?, ?, ?, ?, ?, 1)`,
