@@ -16,7 +16,7 @@
       width: 100%;
       height: 100%;
       background: rgba(0,0,0,0.9);
-      /* NO overflow — page scrolls, sticky toolbar works */
+      overflow: auto; /* overlay scrolls — makes sticky toolbar work */
     }
     .modal-content {
       background: rgba(20,20,40,0.98);
@@ -26,7 +26,7 @@
       border-radius: 12px;
       width: 90%;
       max-width: 900px;
-      /* NO overflow — content grows, page scrolls */
+      /* no overflow needed — overlay above handles scrolling */
     }
     .close {
       color: var(--yellow);
@@ -332,7 +332,6 @@
       document.getElementById('mainImagePreview').style.display = 'none';
       document.getElementById('slug').disabled = false;
       document.getElementById('pageModal').style.display = 'block';
-      document.body.style.overflow = 'hidden';
       initQuillIfNeeded();
       quill.setContents([]);
       toggleEventFields();
@@ -340,7 +339,6 @@
 
     function closePageModal() {
       document.getElementById('pageModal').style.display = 'none';
-      document.body.style.overflow = '';
     }
 
     async function editPage(id) {
@@ -375,8 +373,7 @@
         }
         
         document.getElementById('pageModal').style.display = 'block';
-        document.body.style.overflow = 'hidden';
-        initQuillIfNeeded();
+          initQuillIfNeeded();
 
         // Set Quill content
         if (page.content) {
