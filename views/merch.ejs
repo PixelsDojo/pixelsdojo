@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixels Dojo — Merch</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+
+    .pixel { font-family: 'Press Start 2P', monospace; }
+
+    .merch-body {
+      background: linear-gradient(135deg, var(--dark-bg) 0%, #16213e 100%);
+      color: #e4e4e4;
+      min-height: 60vh;
+    }
+
+    /* ════════════════════════════════════════
+       NFT PROMO BANNER
+       ════════════════════════════════════════ */
+    .nft-promo-banner {
+      background: linear-gradient(135deg, #050810 0%, #0d1535 50%, #12082e 100%);
+      border-bottom: 1px solid rgba(65,225,20,0.18);
+      position: relative;
+      overflow: hidden;
+    }
+    .nft-promo-banner::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--purple), var(--cyan), var(--yellow), var(--cyan), var(--purple));
+      background-size: 300% 100%;
+      animation: bannerShimmer 4s linear infinite;
+    }
+    @keyframes bannerShimmer {
+      0%   { background-position: 0% 0%; }
+      100% { background-position: 300% 0%; }
+    }
+    .nft-promo-orb {
+      position: absolute; top: -60%; right: -3%; width: 480px; height: 480px;
+      background: radial-gradient(circle, rgba(133,0,255,0.10) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .nft-promo-inner {
+      max-width: 1100px; margin: 0 auto;
+      padding: 1.75rem 2rem;
+      display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;
+      position: relative; z-index: 1;
+    }
+    .nft-promo-badge {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.48rem; letter-spacing: 0.15em;
+      background: var(--yellow); color: var(--dark-bg);
+      padding: 0.3rem 0.75rem; border-radius: 4px;
+      white-space: nowrap; flex-shrink: 0;
+      text-transform: uppercase;
+    }
+    .nft-promo-text { flex: 1; min-width: 0; }
+    .nft-promo-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(0.65rem, 1.4vw, 0.9rem);
+      color: #fff; line-height: 1.65; margin-bottom: 0.3rem;
+    }
+    .nft-promo-title span { color: var(--yellow); }
+    .nft-promo-sub {
+      font-size: 0.8rem; color: rgba(255,255,255,0.45); line-height: 1.5;
+    }
+    .nft-promo-tags {
+      display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem;
+    }
+    .nft-promo-tag {
+      background: rgba(65,225,20,0.07); border: 1px solid rgba(65,225,20,0.2);
+      color: var(--cyan-light); font-size: 0.68rem;
+      padding: 0.2rem 0.55rem; border-radius: 50px;
+    }
+    .nft-promo-cta {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: var(--yellow); color: var(--dark-bg);
+      font-family: 'Press Start 2P', monospace; font-size: 0.6rem;
+      padding: 0.85rem 1.6rem; border-radius: 50px;
+      text-decoration: none; transition: all 0.2s;
+      white-space: nowrap; flex-shrink: 0;
+      box-shadow: 0 4px 20px rgba(237,255,132,0.4);
+      animation: ctaPulse 3s ease-in-out infinite;
+    }
+    @keyframes ctaPulse {
+      0%, 100% { box-shadow: 0 4px 20px rgba(237,255,132,0.4), 0 0 0 0 rgba(237,255,132,0.3); }
+      50%       { box-shadow: 0 4px 20px rgba(237,255,132,0.4), 0 0 0 7px rgba(237,255,132,0); }
+    }
+    .nft-promo-cta:hover {
+      background: var(--cyan-light); color: var(--dark-bg);
+      transform: translateY(-2px); animation: none;
+    }
+    @media (max-width: 640px) {
+      .nft-promo-inner { flex-direction: column; align-items: flex-start; gap: 1rem; }
+      .nft-promo-cta { width: 100%; justify-content: center; }
+    }
+
+    /* ════════════════════════════════════════
+       SHOP SECTION (full width)
+       ════════════════════════════════════════ */
+    .shop-section { max-width: 1100px; margin: 0 auto; padding: 2.5rem 2rem 3rem; }
+    .shop-header { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 2rem; flex-wrap: wrap; }
+    .shop-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.85);
+    }
+    .shop-sub { font-size: 0.82rem; color: rgba(255,255,255,0.3); }
+    .product-grid-6 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; }
+    @media (max-width: 1000px) { .product-grid-6 { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px)  { .product-grid-6 { grid-template-columns: repeat(2, 1fr); } }
+
+    .product-card {
+      background: var(--dark-bg);
+      border: 1.5px solid rgba(65,225,20,0.2);
+      border-radius: 16px; overflow: hidden; cursor: pointer;
+      transition: all 0.25s; position: relative;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .product-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 16px 48px rgba(65,225,20,0.15);
+      border-color: var(--cyan);
+    }
+    .product-img-area {
+      background: linear-gradient(145deg, #f0eeff, #e8e0ff);
+      aspect-ratio: 1; display: flex; align-items: center;
+      justify-content: center; font-size: 4rem; position: relative; overflow: hidden;
+    }
+    .product-img-area img { width: 100%; height: 100%; object-fit: contain; padding: 1.5rem; }
+    .product-badge {
+      position: absolute; top: 0.75rem; right: 0.75rem;
+      background: var(--cyan); color: var(--dark-bg);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.5rem; padding: 0.25rem 0.5rem;
+      border-radius: 4px; text-transform: uppercase;
+    }
+    .product-badge.hot { background: var(--yellow); }
+    .product-badge.bestseller { background: var(--purple); color: #fff; }
+    .product-info { padding: 1.25rem; background: var(--dark-bg); }
+    .product-name {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.62rem; color: var(--yellow); margin-bottom: 0.4rem; line-height: 1.5;
+    }
+    .product-variant { font-size: 0.78rem; color: rgba(255,255,255,0.5); margin-bottom: 0.75rem; }
+    .product-footer { display: flex; align-items: center; justify-content: space-between; }
+    .product-price { font-family: 'Press Start 2P', monospace; font-size: 0.85rem; color: var(--cyan); }
+    .product-crypto { font-size: 0.68rem; color: rgba(255,255,255,0.4); margin-top: 0.2rem; }
+    .add-btn {
+      background: var(--purple); color: #fff; border: none;
+      width: 34px; height: 34px; border-radius: 50%; font-size: 1.2rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s; flex-shrink: 0;
+    }
+    .add-btn:hover { background: var(--cyan); color: var(--dark-bg); transform: scale(1.1); }
+    .color-swatches {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      padding: 0.6rem 1rem 0.75rem;
+      border-top: 1px solid rgba(65,225,20,0.1);
+      background: var(--dark-bg);
+    }
+    .swatch {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.15);
+      cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+      flex-shrink: 0; position: relative;
+    }
+    .swatch:hover { transform: scale(1.25); border-color: var(--cyan); }
+    .swatch[title]:hover::after {
+      content: attr(title);
+      position: absolute; bottom: 125%; left: 50%; transform: translateX(-50%);
+      background: #111; color: #fff; font-size: 0.65rem;
+      padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+      pointer-events: none; z-index: 10;
+    }
+    .swatch-more {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(255,255,255,0.1); border: 1.5px solid rgba(255,255,255,0.2);
+      font-size: 0.55rem; color: rgba(255,255,255,0.5);
+      display: flex; align-items: center; justify-content: center;
+      cursor: default; flex-shrink: 0;
+    }
+
+    /* ── PRODUCT MODAL ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: #1a1a2e;
+      border: 1.5px solid rgba(65,225,20,0.25);
+      border-radius: 20px; max-width: 740px; width: 100%;
+      max-height: 90vh; overflow-y: auto; position: relative;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      animation: modalIn 0.22s ease;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+    .modal-img-side {
+      background: linear-gradient(145deg, #f5f5f5, #eaeaea);
+      border-radius: 18px 0 0 18px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 1.5rem; min-height: 300px; position: relative; overflow: hidden;
+    }
+    .modal-img-main { width: 100%; max-height: 280px; object-fit: contain; transition: opacity 0.2s ease; }
+    .modal-img-prev, .modal-img-next {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      background: rgba(0,0,0,0.5); color: #fff; border: none;
+      width: 30px; height: 30px; border-radius: 50%; font-size: 0.85rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s; z-index: 2;
+    }
+    .modal-img-prev { left: 0.5rem; }
+    .modal-img-next { right: 0.5rem; }
+    .modal-img-prev:hover, .modal-img-next:hover { background: rgba(65,225,20,0.7); }
+    .modal-img-prev.hidden, .modal-img-next.hidden { display: none; }
+    .modal-img-thumbs { display: flex; gap: 6px; margin-top: 0.75rem; flex-wrap: wrap; justify-content: center; }
+    .modal-img-thumb {
+      width: 44px; height: 44px; object-fit: contain;
+      border-radius: 6px; cursor: pointer; border: 2px solid transparent;
+      background: #fff; padding: 2px; transition: border-color 0.15s;
+    }
+    .modal-img-thumb.active { border-color: var(--cyan); }
+    .modal-img-counter { font-size: 0.65rem; color: rgba(0,0,0,0.4); margin-top: 0.4rem; text-align: center; }
+    .modal-info-side { padding: 1.75rem; overflow-y: auto; }
+    .modal-close {
+      position: absolute; top: 0.75rem; right: 0.75rem;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      color: #fff; width: 30px; height: 30px; border-radius: 50%;
+      font-size: 0.85rem; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; transition: background 0.2s; z-index: 3;
+    }
+    .modal-close:hover { background: rgba(255,80,80,0.5); }
+    .modal-eyebrow { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--cyan); margin-bottom: 0.5rem; }
+    .modal-name { font-family: 'Press Start 2P', monospace; font-size: 0.72rem; color: var(--yellow); line-height: 1.6; margin-bottom: 0.6rem; }
+    .modal-price { font-family: 'Press Start 2P', monospace; font-size: 1rem; color: var(--cyan); margin-bottom: 0.6rem; }
+    .modal-desc { font-size: 0.83rem; color: rgba(255,255,255,0.6); line-height: 1.7; margin-bottom: 1rem; }
+    .modal-variants { font-size: 0.75rem; color: rgba(255,255,255,0.3); margin-bottom: 0.75rem; }
+    .modal-section-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(255,255,255,0.5); margin-bottom: 0.5rem; margin-top: 0.75rem; }
+    .modal-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.5rem; }
+    .modal-swatch {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.15);
+      cursor: pointer; transition: transform 0.15s, border-color 0.15s; flex-shrink: 0;
+    }
+    .modal-swatch.selected { border-color: var(--yellow); transform: scale(1.15); }
+    .modal-swatch:hover { transform: scale(1.2); border-color: var(--cyan); }
+    .modal-colour-pill {
+      font-size: 0.68rem; background: rgba(65,225,20,0.08);
+      border: 1px solid rgba(65,225,20,0.25); color: var(--cyan-light);
+      padding: 0.2rem 0.6rem; border-radius: 50px; cursor: pointer; transition: background 0.15s;
+    }
+    .modal-colour-pill.selected { background: rgba(65,225,20,0.2); border-color: var(--cyan); }
+    .modal-selected-colour { font-size: 0.72rem; color: rgba(255,255,255,0.5); margin-bottom: 0.75rem; min-height: 1rem; }
+    .modal-sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.4rem; }
+    .size-btn {
+      background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.7); padding: 0.35rem 0.7rem;
+      border-radius: 6px; font-size: 0.78rem; cursor: pointer; transition: all 0.15s;
+    }
+    .size-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .size-btn.selected { background: var(--cyan); color: var(--dark-bg); border-color: var(--cyan); font-weight: 700; }
+    .modal-selected-size { font-size: 0.72rem; color: rgba(255,255,255,0.5); margin-bottom: 0.25rem; min-height: 1rem; }
+    .modal-variant-price { display: none; }
+    .modal-qty-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; font-size: 1rem; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; transition: background 0.15s;
+    }
+    .qty-btn:hover { background: var(--cyan); color: var(--dark-bg); }
+    .qty-val { font-family: 'Press Start 2P', monospace; font-size: 0.8rem; color: #fff; min-width: 1.5rem; text-align: center; }
+    .modal-buy-row { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
+    .modal-btn {
+      flex: 1; padding: 0.7rem 0.6rem; border-radius: 50px;
+      font-family: 'Press Start 2P', monospace; font-size: 0.55rem;
+      cursor: pointer; border: none; transition: all 0.2s;
+      text-align: center; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+    }
+    .modal-btn-cart { background: var(--purple); color: #fff; }
+    .modal-btn-cart:hover { background: #9d22ff; transform: translateY(-2px); }
+    .modal-btn-buy { background: var(--yellow); color: var(--dark-bg); }
+    .modal-btn-buy:hover { background: var(--cyan-light); transform: translateY(-2px); }
+    .modal-trust { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; font-size: 0.68rem; color: rgba(255,255,255,0.35); }
+    .variants-loading { display: flex; align-items: center; gap: 4px; }
+    .loading-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: dotPulse 1.2s infinite ease-in-out; }
+    .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes dotPulse { 0%,80%,100%{opacity:0.3;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+    @media (max-width: 600px) {
+      .modal-inner { grid-template-columns: 1fr; }
+      .modal-img-side { border-radius: 18px 18px 0 0; min-height: 220px; }
+      .modal-btn { font-size: 0.48rem; }
+    }
+
+    /* ════════════════════════════════════════
+       GET COZY
+       ════════════════════════════════════════ */
+    .get-cozy {
+      background: linear-gradient(180deg, rgba(26,26,46,0.8) 0%, rgba(15,52,96,0.4) 100%);
+      border-top: 1px solid rgba(65,225,20,0.2);
+      padding: 4rem 2rem 3rem;
+    }
+    .get-cozy-inner { max-width: 1100px; margin: 0 auto; }
+    .cozy-header { text-align: center; margin-bottom: 2.5rem; }
+    .cozy-eyebrow { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--yellow); margin-bottom: 0.75rem; }
+    .cozy-title { font-family: 'Press Start 2P', monospace; font-size: clamp(1rem, 2vw, 1.4rem); color: #e4e4e4; line-height: 1.6; text-shadow: 0 0 12px rgba(237,255,132,0.4); }
+    .cozy-title span { color: var(--yellow); }
+    .cozy-sub { font-size: 0.88rem; color: var(--cyan-light); margin-top: 0.75rem; }
+    .cozy-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    .cozy-card {
+      background: var(--card-bg); border: 1.5px solid rgba(65,225,20,0.2);
+      border-radius: 18px; padding: 2rem; text-align: center;
+      transition: all 0.25s; position: relative; overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    .cozy-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--cyan); transform: scaleX(0); transition: transform 0.25s; }
+    .cozy-card:hover { transform: translateY(-5px); box-shadow: 0 16px 48px rgba(65,225,20,0.15); }
+    .cozy-card:hover::after { transform: scaleX(1); }
+    .cozy-icon { font-size: 2.8rem; margin-bottom: 0.9rem; display: block; }
+    .cozy-card-title { font-family: 'Press Start 2P', monospace; font-size: 0.65rem; color: var(--yellow); margin-bottom: 0.6rem; line-height: 1.6; }
+    .cozy-card-desc { font-size: 0.83rem; color: rgba(255,255,255,0.65); line-height: 1.6; margin-bottom: 1rem; }
+    .cozy-commission { background: rgba(237,255,132,0.1); color: var(--yellow); font-family: 'Press Start 2P', monospace; font-size: 0.52rem; padding: 0.3rem 0.75rem; border-radius: 50px; display: inline-block; margin-bottom: 1rem; border: 1px solid rgba(237,255,132,0.3); }
+    .cozy-btn { display: inline-flex; align-items: center; gap: 0.4rem; background: var(--purple); color: #fff; font-size: 0.8rem; font-weight: 600; padding: 0.6rem 1.2rem; border-radius: 50px; text-decoration: none; transition: all 0.2s; }
+    .cozy-btn:hover { background: var(--cyan); color: var(--dark-bg); transform: translateY(-1px); }
+    @media (max-width: 900px) { .cozy-grid { grid-template-columns: 1fr; } }
+
+    /* ════════════════════════════════════════
+       CART DRAWER
+       ════════════════════════════════════════ */
+    .cart-overlay {
+      display: none; position: fixed; inset: 0; z-index: 800;
+      background: rgba(0,0,0,0.5); backdrop-filter: blur(3px);
+    }
+    .cart-overlay.active { display: block; }
+    .cart-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: 360px; max-width: 95vw;
+      background: #1a1a2e; border-left: 1px solid rgba(65,225,20,0.2);
+      z-index: 900; display: flex; flex-direction: column;
+      transform: translateX(100%); transition: transform 0.3s ease;
+      box-shadow: -8px 0 40px rgba(0,0,0,0.5);
+    }
+    .cart-drawer.open { transform: translateX(0); }
+    .cart-drawer-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(65,225,20,0.15);
+    }
+    .cart-drawer-title { font-family:'Press Start 2P',monospace; font-size:0.7rem; color:var(--yellow); }
+    .cart-drawer-close {
+      background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15);
+      color:#fff; width:28px; height:28px; border-radius:50%;
+      font-size:0.85rem; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    }
+    .cart-drawer-close:hover { background:rgba(255,80,80,0.4); }
+    .cart-drawer-items { flex:1; overflow-y:auto; padding:1rem 1.5rem; }
+    .cart-empty { text-align:center; padding:3rem 1rem; color:rgba(255,255,255,0.4); font-size:0.85rem; }
+    .cart-item {
+      display:flex; gap:0.75rem; padding:0.85rem 0;
+      border-bottom:1px solid rgba(255,255,255,0.07); align-items:flex-start;
+    }
+    .cart-item-img { width:56px; height:56px; object-fit:contain; border-radius:6px; background:#f5f5f5; flex-shrink:0; }
+    .cart-item-info { flex:1; min-width:0; }
+    .cart-item-name { font-size:0.72rem; color:#e4e4e4; margin-bottom:0.25rem; line-height:1.4; }
+    .cart-item-meta { font-size:0.68rem; color:rgba(255,255,255,0.4); margin-bottom:0.35rem; }
+    .cart-item-price { font-family:'Press Start 2P',monospace; font-size:0.65rem; color:var(--cyan); }
+    .cart-item-remove { background:none; border:none; color:rgba(255,255,255,0.3); font-size:1rem; cursor:pointer; padding:0 0.25rem; flex-shrink:0; }
+    .cart-item-remove:hover { color:rgba(255,80,80,0.8); }
+    .cart-drawer-footer { padding:1rem 1.5rem; border-top:1px solid rgba(65,225,20,0.15); }
+    .cart-subtotal { display:flex; justify-content:space-between; margin-bottom:0.75rem; font-size:0.85rem; color:rgba(255,255,255,0.7); }
+    .cart-subtotal span:last-child { font-family:'Press Start 2P',monospace; font-size:0.75rem; color:var(--cyan); }
+    .cart-checkout-btn {
+      display:block; text-align:center; background:var(--yellow); color:var(--dark-bg);
+      font-family:'Press Start 2P',monospace; font-size:0.65rem; padding:0.85rem;
+      border-radius:8px; text-decoration:none; transition:background 0.2s;
+    }
+    .cart-checkout-btn:hover { background:var(--cyan); }
+    .cart-toast {
+      position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%);
+      background:#1a1a2e; border:1px solid rgba(65,225,20,0.4); color:#e4e4e4;
+      padding:0.75rem 1.5rem; border-radius:8px; font-size:0.82rem;
+      z-index:1000; opacity:0; transition:opacity 0.3s; pointer-events:none;
+      white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,0.4);
+    }
+    .cart-toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+
+  <%- include('partials/header') %>
+
+  <div class="merch-body">
+
+    <!-- ══ NFT PROMO BANNER ══ -->
+    <div class="nft-promo-banner">
+      <div class="nft-promo-orb"></div>
+      <div class="nft-promo-inner">
+        <span class="nft-promo-badge">NFT Holders Only</span>
+        <div class="nft-promo-text">
+          <div class="nft-promo-title">Own a Pixels Online NFT? Print it on <span>Real Merch</span></div>
+          <div class="nft-promo-sub">Connect your Ronin wallet · AI upscaled · Ships worldwide · Pay in USDC or USDT</div>
+          <div class="nft-promo-tags">
+            <span class="nft-promo-tag">🔒 Ownership Verified</span>
+            <span class="nft-promo-tag">🌍 Ships Worldwide</span>
+            <span class="nft-promo-tag">⚡ Pay Crypto</span>
+            <span class="nft-promo-tag">✂️ Kiss-Cut Stickers</span>
+          </div>
+        </div>
+        <a href="/merch/nft-merch" class="nft-promo-cta">🔗 Start Here →</a>
+      </div>
+    </div>
+
+    <!-- ══ SHOP ══ -->
+    <div class="shop-section">
+      <div class="shop-header">
+        <h2 class="shop-title pixel">Pixels Dojo Merch</h2>
+        <span class="shop-sub">Branded drops · Pay with card or USDC</span>
+        <a href="/merch/cart" class="cart-btn" id="cartBtn" style="margin-left:auto;">
+          🛒 <span class="cart-label">Cart</span>
+          <span class="cart-count" id="cartCount" style="display:none;">0</span>
+        </a>
+      </div>
+
+      <% if (products && products.length > 0) { %>
+      <%
+        var allowedMerch = [
+          'Pixels Dojo Unisex Hoodie',
+          'Pixels Dojo Unisex Classic Tee',
+          'Pixels Dojo Tote Bag',
+          'Pixels Dojo Sticker Sheet',
+          'Pixels Dojo Backpack',
+          'Pixels Dojo Beanie'
+        ];
+        var filteredProducts = products.filter(function(p) {
+          return allowedMerch.indexOf(p.name) !== -1;
+        });
+      %>
+      <div class="product-grid-6">
+
+      <% filteredProducts.forEach(function(product) {
+           var colorsJson = JSON.stringify(product.colors || []).replace(/"/g, '&quot;');
+           var descSafe = (product.description || '').replace(/"/g, '&quot;').substring(0, 200);
+      %>
+      <div class="product-card"
+           data-id="<%= product.id %>"
+           data-name="<%= product.name.replace(/'/g, '&#39;') %>"
+           data-img="<%= product.thumbnail_url || '' %>"
+           data-price="<%= product.price ? product.price.toFixed(2) : '0.00' %>"
+           data-variants="<%= product.variant_count %>"
+           data-desc="<%= descSafe %>"
+           data-colors="<%= colorsJson %>"
+           onclick="openModalFromCard(this)">
+        <div class="product-img-area">
+          <% if (product.thumbnail_url) { %>
+            <img src="<%= product.thumbnail_url %>" alt="<%= product.name %>">
+          <% } else { %>
+            🛍️
+          <% } %>
+        </div>
+        <div class="product-info">
+          <div class="product-name"><%= product.name %></div>
+          <div class="product-variant"><%= product.variant_count %> variant<%= product.variant_count !== 1 ? "s" : "" %> available</div>
+          <div class="product-footer">
+            <div>
+              <% if (product.price) { %>
+                <div class="product-price">From $<%= product.price.toFixed(2) %></div>
+                <div class="product-crypto">≈ <%= product.price.toFixed(2) %> USDC</div>
+              <% } else { %>
+                <div class="product-price">—</div>
+              <% } %>
+            </div>
+            <button class="add-btn" onclick="event.stopPropagation(); quickAdd('<%= product.id %>','<%= product.name.replace(/'/g, "&#39;") %>','<%= product.thumbnail_url || "" %>','<%= product.price ? product.price.toFixed(2) : "0.00" %>')" title="Quick add to cart">+</button>
+          </div>
+        </div>
+        <% if (product.colors && product.colors.length > 0) { %>
+        <div class="color-swatches">
+          <% var shown = product.colors.slice(0, 8); %>
+          <% shown.forEach(function(c) { %>
+            <div class="swatch" title="<%= c.name %>"
+                 style="background:<%= c.hex ? c.hex : '#888' %>;"></div>
+          <% }); %>
+          <% if (product.colors.length > 8) { %>
+            <div class="swatch-more">+<%= product.colors.length - 8 %></div>
+          <% } %>
+        </div>
+        <% } %>
+      </div>
+      <% }); %>
+
+      </div>
+      <% } else { %>
+      <div style="text-align:center;padding:4rem;color:var(--cyan-light);">
+        <div style="font-size:3rem;margin-bottom:1rem;">⚡</div>
+        <p style="font-family:'Press Start 2P',monospace;font-size:0.8rem;color:var(--yellow);">Loading products...</p>
+      </div>
+      <% } %>
+    </div>
+
+    <!-- ══ GET COZY ══ -->
+    <section class="get-cozy">
+      <div class="get-cozy-inner">
+        <div class="cozy-header">
+          <div class="cozy-eyebrow">✦ Level Up Your Space ✦</div>
+          <h2 class="cozy-title">Get <span>Cozy</span></h2>
+          <p class="cozy-sub">Because degens deserve the finest recovery setups. You've earned it.</p>
+        </div>
+        <div class="cozy-grid">
+          <div class="cozy-card">
+            <span class="cozy-icon">🧖</span>
+            <div class="cozy-card-title">Luxury Infrared Sauna</div>
+            <div class="cozy-card-desc">Full-spectrum infrared therapy. Ships and installs across Europe and North America. The ultimate deload.</div>
+            <a href="https://www.universeofcomfort.com/products/finnmark-fd-2-full-spectrum-infrared-sauna?sca_ref=10751709.9nW4AaEjzT&utm_source=upromote&utm_medium=social&utm_campaign=affiliate&utm_term=affiliate-Lizzy-Sims&utm_content=Affiliate_Campaign" class="cozy-btn" target="_blank" rel="noopener">Shop Saunas →</a>
+          </div>
+          <div class="cozy-card">
+            <span class="cozy-icon">⚡</span>
+            <div class="cozy-card-title">VibePlate</div>
+            <div class="cozy-card-desc">Whole-body vibration training. Recovery, strength and circulation in 10 minutes. The degen's secret weapon.</div>
+            <a href="https://vibeplate.com/products/vibeplate-2424?sca_ref=10783823.BZcWlinycuC" class="cozy-btn" target="_blank" rel="noopener">Shop VibePlate →</a>
+          </div>
+          <div class="cozy-card">
+            <span class="cozy-icon">💆</span>
+            <div class="cozy-card-title">Massage Chair</div>
+            <div class="cozy-card-desc">Zero-gravity full-body massage. Ships to US, UK and EU. The only thing better than a nap.</div>
+            <a href="https://www.universeofcomfort.com/products/luraco-i9-max-plus-medical-massage-chair?sca_ref=10751709.9nW4AaEjzT&utm_source=upromote&utm_medium=social&utm_campaign=affiliate&utm_term=affiliate-Lizzy-Sims&utm_content=Affiliate_Campaign" class="cozy-btn" target="_blank" rel="noopener">Shop Massage →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ══ PRODUCT MODAL ══ -->
+  <div class="modal-overlay" id="productModal" onclick="if(event.target===this)closeModal()">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div class="modal-inner">
+        <div class="modal-img-side">
+          <button class="modal-img-prev hidden" id="modalImgPrev" onclick="carouselStep(-1)">&#8249;</button>
+          <img class="modal-img-main" id="modal-img" src="" alt="">
+          <button class="modal-img-next hidden" id="modalImgNext" onclick="carouselStep(1)">&#8250;</button>
+          <div class="modal-img-thumbs" id="modalThumbs"></div>
+          <div class="modal-img-counter" id="modalImgCounter"></div>
+        </div>
+        <div class="modal-info-side">
+          <div class="modal-eyebrow">Pixels Dojo Merch</div>
+          <div class="modal-name" id="modal-name"></div>
+          <div class="modal-price" id="modal-price"></div>
+          <div class="modal-desc" id="modal-desc"></div>
+          <div class="modal-section-label" id="colour-label" style="display:none;">Colour</div>
+          <div class="modal-swatches" id="modal-swatches"></div>
+          <div class="modal-selected-colour" id="modal-selected-colour"></div>
+          <div class="modal-section-label" id="size-label">Size</div>
+          <div class="modal-sizes" id="modal-sizes">
+            <div class="variants-loading">
+              <span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span>
+              <span style="font-size:0.72rem;opacity:0.5;margin-left:0.5rem;">Loading…</span>
+            </div>
+          </div>
+          <div class="modal-selected-size" id="modal-selected-size"></div>
+          <div class="modal-variant-price" id="modal-variant-price"></div>
+          <div class="modal-section-label">Quantity</div>
+          <div class="modal-qty-row">
+            <button class="qty-btn" onclick="changeQty(-1)">−</button>
+            <span class="qty-val" id="modal-qty">1</span>
+            <button class="qty-btn" onclick="changeQty(1)">+</button>
+          </div>
+          <div class="modal-variants" id="modal-variants"></div>
+          <div class="modal-buy-row">
+            <button class="modal-btn modal-btn-cart" onclick="addToCartFromModal()">🛒 Add to Cart</button>
+            <button class="modal-btn modal-btn-buy" onclick="buyNowFromModal()">⚡ Buy Now</button>
+          </div>
+          <div class="modal-trust">
+            <span>🔒 Secure checkout</span>
+            <span>🚚 Ships worldwide</span>
+            <span>↩️ Easy returns</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CART DRAWER ══ -->
+  <div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
+  <div class="cart-drawer" id="cartDrawer">
+    <div class="cart-drawer-header">
+      <h3 class="cart-drawer-title">🛒 Your Cart</h3>
+      <button class="cart-drawer-close" onclick="closeCart()">✕</button>
+    </div>
+    <div class="cart-drawer-items" id="cartItems">
+      <div class="cart-empty" id="cartEmpty">
+        <div style="font-size:3rem;margin-bottom:1rem;">🛍️</div>
+        <p>Your cart is empty</p>
+        <p style="font-size:0.8rem;opacity:0.5;margin-top:0.5rem;">Add some gear!</p>
+      </div>
+    </div>
+    <div class="cart-drawer-footer" id="cartFooter" style="display:none;">
+      <div class="cart-subtotal">
+        <span>Subtotal</span>
+        <span id="cartSubtotal">$0.00</span>
+      </div>
+      <p style="font-size:0.75rem;opacity:0.5;margin-bottom:1rem;text-align:center;">Shipping calculated at checkout</p>
+      <a href="/merch/cart" class="cart-checkout-btn">Proceed to Checkout →</a>
+    </div>
+  </div>
+
+  <div class="cart-toast" id="cartToast"></div>
+
+  <%- include('partials/footer') %>
+
+  <script>
+
+    /* ══ CART STATE ══ */
+    var cart = JSON.parse(localStorage.getItem('pdCart') || '[]');
+    var currentProduct   = {};
+    var currentQty       = 1;
+    var currentSize      = '';
+    var currentColour    = '';
+    var currentVariantId = null;
+
+    function saveCart() { localStorage.setItem('pdCart', JSON.stringify(cart)); updateCartUI(); }
+
+    function updateCartUI() {
+      var total   = cart.reduce(function(s,i){ return s + i.qty; }, 0);
+      var countEl = document.getElementById('cartCount');
+      if (countEl) { countEl.textContent = total; countEl.style.display = total > 0 ? 'inline-block' : 'none'; }
+      renderCartItems();
+      var subtotal = cart.reduce(function(s,i){ return s + (parseFloat(i.price) * i.qty); }, 0);
+      var subEl    = document.getElementById('cartSubtotal');
+      if (subEl) subEl.textContent = '$' + subtotal.toFixed(2);
+      var footerEl = document.getElementById('cartFooter');
+      var emptyEl  = document.getElementById('cartEmpty');
+      if (footerEl) footerEl.style.display = cart.length > 0 ? 'block' : 'none';
+      if (emptyEl)  emptyEl.style.display  = cart.length > 0 ? 'none'  : 'block';
+    }
+
+    function renderCartItems() {
+      var container = document.getElementById('cartItems');
+      if (!container) return;
+      container.querySelectorAll('.cart-item').forEach(function(el){ el.remove(); });
+      var emptyEl = document.getElementById('cartEmpty');
+      if (cart.length === 0) { if (emptyEl) emptyEl.style.display = 'block'; return; }
+      if (emptyEl) emptyEl.style.display = 'none';
+      cart.forEach(function(item, idx) {
+        var div = document.createElement('div');
+        div.className = 'cart-item';
+        div.innerHTML =
+          '<img class="cart-item-img" src="' + (item.img || '') + '" alt="">' +
+          '<div class="cart-item-info">' +
+            '<div class="cart-item-name">'  + item.name + '</div>' +
+            '<div class="cart-item-meta">'  + item.size + (item.colour ? ' · ' + item.colour : '') + '</div>' +
+            '<div class="cart-item-price">$' + (parseFloat(item.price) * item.qty).toFixed(2) + '</div>' +
+          '</div>' +
+          '<button class="cart-item-remove" onclick="removeItem(' + idx + ')">✕</button>';
+        container.appendChild(div);
+      });
+    }
+
+    function removeItem(idx)  { cart.splice(idx, 1); saveCart(); }
+    function changeQty(delta) { currentQty = Math.max(1, currentQty + delta); document.getElementById('modal-qty').textContent = currentQty; }
+
+    function addToCart(id, name, img, price, size, colour, qty, variantId) {
+      var key      = id + '-' + size + '-' + colour;
+      var existing = cart.find(function(i){ return i.key === key; });
+      if (existing) { existing.qty += qty; }
+      else { cart.push({ key:key, id:id, name:name, img:img, price:price, size:size, colour:colour, qty:qty, variantId: variantId || null }); }
+      saveCart();
+      showToast('✅ Added — ' + name);
+    }
+
+    function addToCartFromModal() { addToCart(currentProduct.id, currentProduct.name, currentProduct.img, currentProduct.price, currentSize, currentColour, currentQty, currentVariantId); closeModal(); }
+    function buyNowFromModal()    { addToCart(currentProduct.id, currentProduct.name, currentProduct.img, currentProduct.price, currentSize, currentColour, currentQty, currentVariantId); closeModal(); window.location.href = '/merch/cart'; }
+    function quickAdd(id, name, img, price) { addToCart(id, name, img, price, 'M', '', 1, null); openCart(); }
+
+    function openCart()  { document.getElementById('cartDrawer').classList.add('open'); document.getElementById('cartOverlay').classList.add('active'); document.body.style.overflow = 'hidden'; }
+    function closeCart() { document.getElementById('cartDrawer').classList.remove('open'); document.getElementById('cartOverlay').classList.remove('active'); document.body.style.overflow = ''; }
+
+    function showToast(msg) {
+      var t = document.getElementById('cartToast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(function(){ t.classList.remove('show'); }, 2500);
+    }
+
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { closeModal(); closeCart(); } });
+
+    /* ══ IMAGE CAROUSEL ══ */
+    var carouselImages = [];
+    var carouselIdx    = 0;
+
+    function carouselSet(idx) {
+      if (!carouselImages.length) return;
+      carouselIdx = Math.max(0, Math.min(idx, carouselImages.length - 1));
+      var imgEl = document.getElementById('modal-img');
+      imgEl.style.opacity = '0';
+      setTimeout(function() { imgEl.src = carouselImages[carouselIdx]; imgEl.style.opacity = '1'; }, 150);
+      document.querySelectorAll('.modal-img-thumb').forEach(function(t, i){ t.classList.toggle('active', i === carouselIdx); });
+      var counter = document.getElementById('modalImgCounter');
+      if (counter) counter.textContent = carouselImages.length > 1 ? (carouselIdx + 1) + ' / ' + carouselImages.length : '';
+      var prev = document.getElementById('modalImgPrev');
+      var next = document.getElementById('modalImgNext');
+      if (prev) prev.classList.toggle('hidden', carouselIdx === 0);
+      if (next) next.classList.toggle('hidden', carouselIdx === carouselImages.length - 1);
+    }
+    function carouselStep(delta) { carouselSet(carouselIdx + delta); }
+
+    function buildCarousel(images) {
+      carouselImages = images.filter(function(u){ return !!u; });
+      carouselIdx    = 0;
+      var thumbsEl   = document.getElementById('modalThumbs');
+      if (thumbsEl) {
+        thumbsEl.innerHTML = '';
+        if (carouselImages.length > 1) {
+          carouselImages.forEach(function(url, i) {
+            var t = document.createElement('img');
+            t.className = 'modal-img-thumb' + (i === 0 ? ' active' : '');
+            t.src = url;
+            t.onclick = (function(idx){ return function(){ carouselSet(idx); }; })(i);
+            thumbsEl.appendChild(t);
+          });
+        }
+      }
+      var imgEl = document.getElementById('modal-img');
+      if (imgEl && carouselImages.length) { imgEl.src = carouselImages[0]; currentProduct.img = carouselImages[0]; }
+      var counter = document.getElementById('modalImgCounter');
+      if (counter) counter.textContent = carouselImages.length > 1 ? '1 / ' + carouselImages.length : '';
+      var prev = document.getElementById('modalImgPrev');
+      var next = document.getElementById('modalImgNext');
+      if (prev) prev.classList.toggle('hidden', carouselImages.length <= 1);
+      if (next) next.classList.toggle('hidden', carouselImages.length <= 1);
+    }
+
+    /* ══ MODAL ══ */
+    function openModalFromCard(card) {
+      openModal(card.getAttribute('data-id'), card.getAttribute('data-name'), card.getAttribute('data-img'),
+                card.getAttribute('data-price'), card.getAttribute('data-variants'),
+                card.getAttribute('data-desc'), card.getAttribute('data-colors'));
+    }
+
+    function openModal(id, name, img, price, variants, desc, colorsRaw) {
+      currentProduct = { id:id, name:name, img:img, price:price };
+      currentQty = 1; currentSize = ''; currentColour = ''; currentVariantId = null;
+      document.getElementById('modal-name').textContent     = name;
+      document.getElementById('modal-price').textContent    = price && price !== '0.00' ? '$' + parseFloat(price).toFixed(2) : 'Price TBC';
+      document.getElementById('modal-desc').textContent     = desc || 'Premium quality Pixels Dojo branded merchandise. Printed and shipped by Printful worldwide.';
+      document.getElementById('modal-variants').textContent = variants + ' variant' + (variants != 1 ? 's' : '') + ' available';
+      document.getElementById('modal-qty').textContent      = '1';
+      buildCarousel(img ? [img] : []);
+      var swatchContainer = document.getElementById('modal-swatches');
+      var colourLabel     = document.getElementById('colour-label');
+      swatchContainer.innerHTML = '';
+      document.getElementById('modal-selected-colour').textContent = '';
+      try {
+        var colors = JSON.parse(colorsRaw ? colorsRaw.replace(/&quot;/g, '"') : '[]');
+        if (colors && colors.length > 0) {
+          colourLabel.style.display = 'block';
+          colors.forEach(function(c, i) {
+            var el;
+            if (c.hex && c.hex !== '#000000') {
+              el = document.createElement('div');
+              el.className = 'modal-swatch' + (i === 0 ? ' selected' : '');
+              el.title = c.name; el.style.background = c.hex;
+            } else {
+              el = document.createElement('span');
+              el.className = 'modal-colour-pill' + (i === 0 ? ' selected' : '');
+              el.textContent = c.name;
+            }
+            if (i === 0) { currentColour = c.name; document.getElementById('modal-selected-colour').textContent = c.name; }
+            el.onclick = (function(cname, element) {
+              return function() {
+                swatchContainer.querySelectorAll('.modal-swatch,.modal-colour-pill').forEach(function(x){ x.classList.remove('selected'); });
+                element.classList.add('selected');
+                currentColour = cname;
+                document.getElementById('modal-selected-colour').textContent = cname;
+              };
+            })(c.name, el);
+            swatchContainer.appendChild(el);
+          });
+        } else { colourLabel.style.display = 'none'; }
+      } catch(e) { colourLabel.style.display = 'none'; }
+      fetchVariants(id);
+      document.getElementById('productModal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    var variantCache = {};
+
+    function fetchVariants(productId) {
+      var sizesEl = document.getElementById('modal-sizes');
+      sizesEl.innerHTML = '<div class="variants-loading"><span class="loading-dot"></span><span class="loading-dot"></span><span class="loading-dot"></span><span style="font-size:0.72rem;opacity:0.5;margin-left:0.5rem;">Loading…</span></div>';
+      document.getElementById('modal-selected-size').textContent = '';
+      if (variantCache[productId]) { renderVariants(variantCache[productId]); return; }
+      fetch('/merch/api/product/' + productId)
+        .then(function(r){ return r.json(); })
+        .then(function(data){ variantCache[productId] = data.variants || []; renderVariants(variantCache[productId]); })
+        .catch(function(){ sizesEl.innerHTML = '<span style="font-size:0.78rem;opacity:0.4;">Size info unavailable</span>'; });
+    }
+
+    function renderVariants(variants) {
+      var sizesEl = document.getElementById('modal-sizes');
+      sizesEl.innerHTML = '';
+      currentSize = ''; currentVariantId = null;
+      if (!variants || variants.length === 0) { sizesEl.innerHTML = '<span style="font-size:0.78rem;opacity:0.4;">No size info found</span>'; return; }
+      var prices = variants.map(function(v){ return parseFloat(v.retail_price || 0); }).filter(function(p){ return p > 0; });
+      if (prices.length > 0) { var minPrice = Math.min.apply(null, prices); document.getElementById('modal-price').textContent = '$' + minPrice.toFixed(2); currentProduct.price = minPrice.toFixed(2); }
+      var colourMap = {}; var colourThumbMap = {}; var colourOrder = [];
+      variants.forEach(function(v) {
+        var parts = (v.name || '').split(' / ');
+        var colour = '';
+        if (parts.length >= 3) { colour = parts[parts.length - 2].trim(); }
+        else if (parts.length === 2) { var sw = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','OS','One Size']; if (sw.indexOf(parts[0].trim()) === -1) colour = parts[0].trim(); }
+        if (!colour && v.colour) colour = v.colour;
+        if (colour && !colourMap.hasOwnProperty(colour)) { colourMap[colour] = v.colour_hex || null; colourThumbMap[colour] = v.thumbnail || null; colourOrder.push(colour); }
+      });
+      if (colourOrder.length > 1) {
+        var sc = document.getElementById('modal-swatches');
+        var cl = document.getElementById('colour-label');
+        sc.innerHTML = ''; document.getElementById('modal-selected-colour').textContent = '';
+        cl.style.display = 'block';
+        colourOrder.forEach(function(name, i) {
+          var hex = colourMap[name]; var el;
+          if (hex && hex !== '#000000' && hex !== '#ffffff') { el = document.createElement('div'); el.className = 'modal-swatch' + (i === 0 ? ' selected' : ''); el.title = name; el.style.background = hex; }
+          else { el = document.createElement('span'); el.className = 'modal-colour-pill' + (i === 0 ? ' selected' : ''); el.textContent = name; }
+          if (i === 0) { currentColour = name; document.getElementById('modal-selected-colour').textContent = name; }
+          el.onclick = (function(cname, element) {
+            return function() {
+              sc.querySelectorAll('.modal-swatch,.modal-colour-pill').forEach(function(x){ x.classList.remove('selected'); });
+              element.classList.add('selected'); currentColour = cname;
+              document.getElementById('modal-selected-colour').textContent = cname;
+              var thumb = colourThumbMap[cname];
+              if (thumb) { var imgEl = document.getElementById('modal-img'); imgEl.style.opacity='0'; setTimeout(function(){ imgEl.src=thumb; imgEl.style.opacity='1'; },150); currentProduct.img=thumb; }
+              renderSizes(variants, cname);
+            };
+          })(name, el);
+          sc.appendChild(el);
+        });
+      }
+      renderSizes(variants, colourOrder.length > 1 ? colourOrder[0] : '');
+    }
+
+    function renderSizes(variants, filterColour) {
+      var sizesEl = document.getElementById('modal-sizes');
+      sizesEl.innerHTML = ''; currentSize = ''; currentVariantId = null;
+      var sizeWords = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','OS','One Size'];
+      function getVC(v) {
+        if (v.colour) return v.colour;
+        var parts = (v.name || '').split(' / ');
+        if (parts.length >= 3) return parts[parts.length - 2].trim();
+        if (parts.length === 2 && sizeWords.indexOf(parts[0].trim()) === -1) return parts[0].trim();
+        return '';
+      }
+      var filtered = variants;
+      if (filterColour) { var bc = variants.filter(function(v){ return getVC(v) === filterColour; }); if (bc.length > 0) filtered = bc; }
+      var seen = {}; var sizeOrder = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','OS','One Size'];
+      filtered.forEach(function(v){ var parts=(v.name||'').split(' / '); var size=v.size||parts[parts.length-1].trim()||'One Size'; if(!seen[size]) seen[size]=v; });
+      var sizes = Object.keys(seen).sort(function(a,b){ var ai=sizeOrder.indexOf(a); var bi=sizeOrder.indexOf(b); return (ai===-1?99:ai)-(bi===-1?99:bi); });
+      if (sizes.length === 0) { sizesEl.innerHTML = '<span style="font-size:0.78rem;opacity:0.4;">No sizes found</span>'; return; }
+      sizes.forEach(function(size, idx) {
+        var v   = seen[size];
+        var btn = document.createElement('button');
+        btn.className = 'size-btn' + (idx === 0 ? ' selected' : '');
+        btn.textContent = size;
+        btn.setAttribute('data-variant-id', v.id);
+        if (idx === 0) { currentSize=size; currentVariantId=v.id; if(v.retail_price){currentProduct.price=v.retail_price;document.getElementById('modal-price').textContent='$'+parseFloat(v.retail_price).toFixed(2);} document.getElementById('modal-selected-size').textContent='Selected: '+size; }
+        btn.onclick = function() { document.querySelectorAll('.size-btn').forEach(function(b){ b.classList.remove('selected'); }); btn.classList.add('selected'); currentSize=size; currentVariantId=v.id; if(v.retail_price){currentProduct.price=v.retail_price;document.getElementById('modal-price').textContent='$'+parseFloat(v.retail_price).toFixed(2);} document.getElementById('modal-selected-size').textContent='Selected: '+size; };
+        sizesEl.appendChild(btn);
+      });
+    }
+
+    function closeModal() { document.getElementById('productModal').classList.remove('active'); document.body.style.overflow = ''; }
+
+    updateCartUI();
+
+    // Patch prices client-side — if server rendered with null prices (rate limit at deploy time),
+    // fetch fresh prices now and update any cards still showing "—"
+    (function patchPricesIfMissing() {
+      var dashes = document.querySelectorAll('.product-price');
+      var needsPatch = false;
+      dashes.forEach(function(el) { if (el.textContent.trim() === '—') needsPatch = true; });
+      if (!needsPatch) return; // all prices already showing — nothing to do
+
+      fetch('/merch/api/products')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.success || !data.products) return;
+          data.products.forEach(function(p) {
+            if (!p.price) return;
+            // Find card by data-id
+            var card = document.querySelector('.product-card[data-id="' + p.id + '"]');
+            if (!card) return;
+            // Update data-price attribute for modal
+            card.setAttribute('data-price', p.price.toFixed(2));
+            // Update visible price element
+            var priceEl = card.querySelector('.product-price');
+            var cryptoEl = card.querySelector('.product-crypto');
+            if (priceEl && priceEl.textContent.trim() === '—') {
+              priceEl.textContent = 'From $' + p.price.toFixed(2);
+              priceEl.style.fontFamily = "'Press Start 2P', monospace";
+              if (cryptoEl) {
+                cryptoEl.textContent = '≈ ' + p.price.toFixed(2) + ' USDC';
+              } else {
+                var c = document.createElement('div');
+                c.className = 'product-crypto';
+                c.textContent = '≈ ' + p.price.toFixed(2) + ' USDC';
+                priceEl.parentNode.insertBefore(c, priceEl.nextSibling);
+              }
+            }
+          });
+        })
+        .catch(function() {}); // silent fail — prices will show on next page load
+    })();
+  </script>
+
+</body>
+</html>

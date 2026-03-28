@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — Pixels Dojo Merch</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <!-- Helio Checkout Widget -->
+  <script type="module" crossorigin src="https://embed.hel.io/assets/index-v1.js"></script>
+
+  <style>
+    :root {
+      --dark-bg:  #0a0e1a;
+      --card-bg:  #111827;
+      --cyan:     #00ffff;
+      --yellow:   #edff84;
+      --purple:   #7c3aed;
+    }
+
+    body { background: var(--dark-bg); color: #e4e4e4; min-height: 100vh; }
+
+    .checkout-wrap {
+      max-width: 1100px; margin: 0 auto;
+      padding: 2rem 1.5rem 4rem;
+    }
+
+    .checkout-heading {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 1rem; color: var(--yellow);
+      margin-bottom: 0.5rem;
+    }
+
+    .checkout-sub {
+      font-size: 0.85rem; color: rgba(255,255,255,0.4);
+      margin-bottom: 2.5rem;
+    }
+
+    /* ── Layout ── */
+    .checkout-grid {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    /* ── Form sections ── */
+    .checkout-section {
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 1.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .section-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.65rem; color: var(--cyan);
+      margin-bottom: 1.25rem; letter-spacing: 0.08em;
+    }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    .form-group label {
+      display: block; font-size: 0.75rem;
+      color: rgba(255,255,255,0.45); margin-bottom: 0.4rem;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%; padding: 0.75rem 1rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px; color: #fff;
+      font-size: 0.9rem; font-family: inherit;
+      transition: border-color 0.2s; box-sizing: border-box;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none; border-color: var(--cyan);
+      background: rgba(0,255,255,0.05);
+    }
+
+    .form-group select option { background: #1a1a2e; }
+
+    /* ── Payment methods ── */
+    .payment-options { display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .payment-option {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 10px; cursor: pointer; transition: all 0.2s;
+    }
+
+    .payment-option:hover { border-color: var(--cyan); background: rgba(0,255,255,0.05); }
+    .payment-option.selected { border-color: var(--cyan); background: rgba(0,255,255,0.08); }
+
+    .payment-option input[type="radio"] { accent-color: var(--cyan); width: 18px; height: 18px; }
+    .payment-option-label { flex: 1; }
+    .payment-option-title { font-weight: 600; color: #fff; font-size: 0.9rem; }
+    .payment-option-desc { font-size: 0.78rem; color: rgba(255,255,255,0.4); margin-top: 0.2rem; }
+    .payment-option-icon { font-size: 1.5rem; }
+
+    /* ── Order summary (right column) ── */
+    .order-summary {
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 1.75rem;
+      position: sticky; top: 1rem;
+    }
+
+    .order-summary-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.65rem; color: var(--yellow);
+      margin-bottom: 1.5rem;
+    }
+
+    .order-items { margin-bottom: 1.5rem; }
+
+    .order-item {
+      display: flex; gap: 0.75rem; align-items: flex-start;
+      padding: 0.75rem 0; border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .order-item:last-child { border-bottom: none; }
+
+    .order-item-img {
+      width: 56px; height: 56px; border-radius: 8px;
+      background: linear-gradient(145deg,#f0eeff,#e8e0ff);
+      object-fit: contain; flex-shrink: 0;
+    }
+
+    .order-item-info { flex: 1; }
+    .order-item-name {
+      font-size: 0.75rem; color: var(--yellow);
+      font-family: 'Press Start 2P', monospace;
+      line-height: 1.5; margin-bottom: 0.25rem;
+    }
+    .order-item-meta { font-size: 0.78rem; color: rgba(255,255,255,0.4); }
+    .order-item-price { font-weight: 700; color: #fff; font-size: 0.9rem; white-space: nowrap; }
+
+    .order-totals { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem; }
+
+    /* ── Discount code ── */
+    .discount-row {
+      display: flex; gap: 0.5rem; margin-bottom: 1rem;
+    }
+    .discount-input {
+      flex: 1; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px; padding: 0.55rem 0.75rem;
+      color: #fff; font-size: 0.82rem;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      transition: border-color 0.2s;
+    }
+    .discount-input:focus { outline: none; border-color: var(--cyan); }
+    .discount-input.valid  { border-color: #41e114; }
+    .discount-input.invalid{ border-color: #ff5555; }
+    .discount-apply-btn {
+      background: rgba(0,255,255,0.12); border: 1px solid rgba(0,255,255,0.35);
+      color: var(--cyan); border-radius: 8px; padding: 0.55rem 1rem;
+      font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .discount-apply-btn:hover { background: rgba(0,255,255,0.22); }
+    .discount-apply-btn:disabled { opacity: 0.4; cursor: default; }
+    .discount-msg {
+      font-size: 0.75rem; margin-bottom: 0.75rem;
+      min-height: 1rem; padding: 0 0.1rem;
+    }
+    .order-row.discount { color: #41e114; }
+    .order-row.discount span:last-child { font-weight: 700; }
+
+    .order-row {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; color: rgba(255,255,255,0.6);
+      margin-bottom: 0.5rem;
+    }
+
+    .order-row.total {
+      font-size: 1.05rem; font-weight: 800;
+      color: #fff; margin-top: 0.75rem;
+      padding-top: 0.75rem; border-top: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .order-row.total span:last-child { color: var(--yellow); }
+
+    .empty-cart-msg {
+      text-align: center; padding: 2rem;
+      color: rgba(255,255,255,0.4); font-size: 0.85rem;
+    }
+
+    /* ── Place order button ── */
+    .place-order-btn {
+      width: 100%; padding: 1rem;
+      background: var(--yellow); color: #000;
+      border: none; border-radius: 12px;
+      font-weight: 800; font-size: 0.95rem;
+      cursor: pointer; transition: all 0.2s;
+      margin-top: 1.25rem; letter-spacing: 0.02em;
+    }
+
+    .place-order-btn:hover { background: #ffe066; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(237,255,132,0.2); }
+    .place-order-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .order-item-remove {
+      background: none; border: none;
+      color: rgba(255,255,255,0.2); font-size: 0.9rem;
+      cursor: pointer; padding: 0.2rem 0.3rem;
+      border-radius: 4px; transition: all 0.15s;
+      flex-shrink: 0; align-self: flex-start;
+      margin-left: 0.25rem;
+    }
+    .order-item-remove:hover { color: #ff5555; background: rgba(255,85,85,0.1); }
+
+    .secure-note {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0.5rem; font-size: 0.75rem; color: rgba(255,255,255,0.3);
+      margin-top: 0.75rem;
+    }
+
+    /* ── Back link ── */
+    .back-link {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      color: var(--cyan); text-decoration: none; font-size: 0.85rem;
+      margin-bottom: 2rem; opacity: 0.7; transition: opacity 0.2s;
+    }
+    .back-link:hover { opacity: 1; }
+
+    /* ── Helio Crypto Widget ── */
+    #helioCheckoutContainer {
+      margin-top: 1.25rem;
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 400px;
+      display: none; /* shown when crypto selected */
+    }
+
+    /* ── PayFast hidden form ── */
+    #payfastForm { display: none; }
+
+    @media (max-width: 840px) {
+      .checkout-grid { grid-template-columns: 1fr; }
+      .order-summary { position: static; }
+    }
+
+    @media (max-width: 520px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<%- include('partials/header') %>
+
+<div class="checkout-wrap">
+
+  <a href="/merch/cart" class="back-link">← Back to Cart</a>
+
+  <h1 class="checkout-heading">Checkout</h1>
+  <p class="checkout-sub">Fill in your details below to complete your order.</p>
+
+  <div class="checkout-grid">
+
+    <!-- ── LEFT: Form ── -->
+    <div>
+
+      <!-- Contact -->
+      <div class="checkout-section">
+        <div class="section-title">📧 Contact</div>
+        <div class="form-group">
+          <label>Email address</label>
+          <input type="email" id="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label>Full name</label>
+          <input type="text" id="fullname" placeholder="Your name" required>
+        </div>
+      </div>
+
+      <!-- Shipping -->
+      <div class="checkout-section">
+        <div class="section-title">🚚 Shipping Address</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Address line 1</label>
+            <input type="text" id="address1" placeholder="Street address" required>
+          </div>
+          <div class="form-group">
+            <label>Address line 2</label>
+            <input type="text" id="address2" placeholder="Apt, suite, etc. (optional)">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>City</label>
+            <input type="text" id="city" placeholder="City" required>
+          </div>
+          <div class="form-group">
+            <label>State / Province</label>
+            <input type="text" id="state" placeholder="State or province">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>ZIP / Postal code</label>
+            <input type="text" id="zip" placeholder="Postal code" required>
+          </div>
+          <div class="form-group">
+            <label>Country</label>
+            <select id="country" onchange="fetchShippingRates()">
+              <option value="">Loading countries...</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Phone number <span style="color:rgba(255,255,255,0.3);font-size:0.7rem;">(for delivery updates)</span></label>
+          <input type="tel" id="phone" placeholder="+27 82 000 0000">
+        </div>
+      </div>
+
+      <!-- Shipping rates -->
+      <div class="checkout-section" id="shippingRatesSection" style="display:none;">
+        <div class="section-title">🚚 Shipping Method</div>
+        <div id="shippingRatesLoading" style="display:none;font-size:0.8rem;color:rgba(255,255,255,0.4);padding:0.5rem 0;">
+          ⏳ Fetching shipping rates...
+        </div>
+        <div id="shippingRatesError" style="display:none;font-size:0.82rem;color:#ff5555;padding:0.5rem 0;line-height:1.6;"></div>
+        <div id="shippingRatesList" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+      </div>
+
+      <!-- Payment -->
+      <div class="checkout-section">
+        <div class="section-title">💳 Payment Method</div>
+        <div class="payment-options">
+
+          <label class="payment-option selected" id="opt-payfast">
+            <input type="radio" name="payment" value="payfast" checked
+                   onchange="selectPayment('payfast')">
+            <span class="payment-option-icon">💳</span>
+            <div class="payment-option-label">
+              <div class="payment-option-title">Card / EFT — PayFast</div>
+              <div class="payment-option-desc">Visa, Mastercard, Instant EFT, SnapScan. South Africa &amp; international.</div>
+            </div>
+          </label>
+
+          <label class="payment-option" id="opt-crypto">
+            <input type="radio" name="payment" value="crypto"
+                   onchange="selectPayment('crypto')">
+            <span class="payment-option-icon">⚡</span>
+            <div class="payment-option-label">
+              <div class="payment-option-title">Crypto — USDC / USDT / SOL</div>
+              <div class="payment-option-desc">Pay instantly with crypto via Helio. Multi-chain supported.</div>
+            </div>
+          </label>
+
+          <label class="payment-option" id="opt-ronin">
+            <input type="radio" name="payment" value="ronin"
+                   onchange="selectPayment('ronin')">
+            <span class="payment-option-icon">🔵</span>
+            <div class="payment-option-label">
+              <div class="payment-option-title">Ronin Wallet — RON or PIXEL</div>
+              <div class="payment-option-desc">Pay directly from your connected Ronin wallet. Fast &amp; on-chain.</div>
+            </div>
+          </label>
+
+        </div><!-- /.payment-options -->
+
+        <!-- Helio Crypto Checkout — shown when crypto is selected -->
+        <div id="helioCheckoutContainer"></div>
+
+        <!-- Ronin Wallet Payment Panel — shown when ronin is selected -->
+        <div id="roninPayPanel" style="display:none;margin-top:1.25rem;">
+          <div style="background:rgba(0,255,255,0.05);border:1.5px solid rgba(0,255,255,0.2);border-radius:12px;padding:1.25rem;">
+
+            <!-- Token selector -->
+            <div style="margin-bottom:1rem;">
+              <div style="font-size:0.72rem;color:rgba(255,255,255,0.45);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;">Pay with</div>
+              <div style="display:flex;gap:0.5rem;">
+                <button id="roninTokenRON" onclick="selectRoninToken('RON')"
+                  style="flex:1;padding:0.6rem;border-radius:8px;border:1.5px solid rgba(110,231,247,0.5);background:rgba(110,231,247,0.12);color:#6ee7f7;font-weight:700;font-size:0.82rem;cursor:pointer;">
+                  RON
+                </button>
+                <button id="roninTokenPIXEL" onclick="selectRoninToken('PIXEL')"
+                  style="flex:1;padding:0.6rem;border-radius:8px;border:1.5px solid rgba(255,255,255,0.1);background:transparent;color:rgba(255,255,255,0.4);font-weight:700;font-size:0.82rem;cursor:pointer;">
+                  PIXEL
+                </button>
+              </div>
+            </div>
+
+            <!-- Amount display -->
+            <div style="margin-bottom:1rem;padding:0.85rem 1rem;background:rgba(0,0,0,0.25);border-radius:8px;">
+              <div style="font-size:0.68rem;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.25rem;">Amount to send</div>
+              <div id="roninAmountDisplay" style="font-family:'Press Start 2P',monospace;font-size:1rem;color:#edff84;">—</div>
+              <div id="roninAmountUSD" style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-top:0.25rem;"></div>
+            </div>
+
+            <!-- Wallet address -->
+            <div style="margin-bottom:1rem;">
+              <div style="font-size:0.68rem;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.4rem;">Send to this address</div>
+              <div style="display:flex;align-items:center;gap:0.5rem;">
+                <code id="roninRecipientAddr" style="flex:1;font-size:0.7rem;color:#00ffff;background:rgba(0,0,0,0.3);padding:0.5rem 0.75rem;border-radius:6px;word-break:break-all;line-height:1.5;">0xb5b699B99E0c842af3202D1cDd2Ee12E45B63E94</code>
+                <button onclick="copyRoninAddress()" title="Copy address"
+                  style="flex-shrink:0;background:rgba(0,255,255,0.1);border:1px solid rgba(0,255,255,0.3);color:#00ffff;border-radius:6px;padding:0.45rem 0.65rem;cursor:pointer;font-size:0.85rem;">
+                  📋
+                </button>
+              </div>
+              <div id="roninCopyMsg" style="font-size:0.65rem;color:#41e114;margin-top:0.25rem;display:none;">✓ Copied!</div>
+            </div>
+
+            <!-- Warning -->
+            <div style="font-size:0.72rem;color:rgba(255,200,50,0.8);background:rgba(255,200,50,0.06);border:1px solid rgba(255,200,50,0.2);border-radius:6px;padding:0.5rem 0.75rem;margin-bottom:1rem;line-height:1.6;">
+              ⚠️ Send <strong>exactly</strong> the amount shown above. Ronin network only. Do not send from an exchange.
+            </div>
+
+            <!-- Send button -->
+            <button id="btnSendRonin" onclick="sendRoninPayment()"
+              style="width:100%;padding:0.9rem;background:linear-gradient(135deg,#6ee7f7,#00ffff);color:#000;border:none;border-radius:10px;font-family:'Press Start 2P',monospace;font-size:0.65rem;font-weight:700;cursor:pointer;transition:all 0.2s;">
+              🔵 Send with Ronin Wallet →
+            </button>
+
+            <!-- Status messages -->
+            <div id="roninStatus" style="display:none;margin-top:0.75rem;padding:0.65rem 0.85rem;border-radius:8px;font-size:0.8rem;line-height:1.5;"></div>
+
+          </div>
+        </div>
+
+      </div><!-- /.checkout-section payment -->
+
+    </div><!-- /.left column -->
+
+    <!-- ── RIGHT: Order summary ── -->
+    <div class="order-summary">
+      <div class="order-summary-title">🛒 Order Summary</div>
+
+      <div class="order-items" id="summaryItems">
+        <div class="empty-cart-msg" id="summaryEmpty">
+          Your cart is empty. <a href="/merch" style="color:var(--cyan);">Go shopping →</a>
+        </div>
+      </div>
+
+      <div class="order-totals">
+        <!-- Discount code -->
+        <div class="discount-row">
+          <input type="text" id="discountInput" class="discount-input"
+            placeholder="DISCOUNT CODE" maxlength="32"
+            oninput="this.value=this.value.toUpperCase();resetDiscount()">
+          <button class="discount-apply-btn" id="discountBtn" onclick="applyDiscount()">Apply</button>
+        </div>
+        <div class="discount-msg" id="discountMsg"></div>
+
+        <div class="order-row"><span>Subtotal</span><span id="summarySubtotal">$0.00</span></div>
+        <div class="order-row discount" id="discountRow" style="display:none;">
+          <span>Discount (<span id="discountLabel"></span>)</span>
+          <span id="discountValue">-$0.00</span>
+        </div>
+        <div class="order-row"><span>Shipping</span><span id="summaryShipping">Select country first</span></div>
+        <div class="order-row total"><span>Total</span><span id="summaryTotal">$0.00</span></div>
+      </div>
+
+      <button class="place-order-btn" id="placeOrderBtn" onclick="placeOrder()">
+        Place Order →
+      </button>
+      <div class="secure-note" id="secureNote">🔒 Secured by PayFast &amp; SSL encryption</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PayFast hidden form (submitted programmatically) -->
+<form id="payfastForm" method="POST" action="https://www.payfast.co.za/eng/process">
+  <input type="hidden" name="merchant_id" id="pf_merchant_id" value="">
+  <input type="hidden" name="merchant_key" id="pf_merchant_key" value="">
+  <input type="hidden" name="return_url" value="/merch/order-success">
+  <input type="hidden" name="cancel_url" value="/merch/cart">
+  <input type="hidden" name="notify_url" value="/merch/payfast-notify">
+  <input type="hidden" name="name_first" id="pf_name_first" value="">
+  <input type="hidden" name="email_address" id="pf_email" value="">
+  <input type="hidden" name="amount" id="pf_amount" value="">
+  <input type="hidden" name="item_name" id="pf_item_name" value="">
+</form>
+
+<%- include('partials/footer') %>
+
+<script>
+  var cart = JSON.parse(localStorage.getItem('pdCart') || '[]');
+  var selectedPayment = 'payfast';
+
+  // ── Discount state ──
+  var activeDiscount = null;
+
+  // ── Shipping state ──
+  var selectedShippingRate = null;
+  var shippingAmount       = 0;
+
+  // ── Currency state — mirrors merch-nft.ejs ──
+  // Read the customer's chosen currency from localStorage (set on the merch page).
+  // Fetch live exchange rate once on load from the same source as the merch page.
+  var FX = {
+    current: 'USD',
+    rate:    1,   // USD→current multiplier
+    symbol:  '$',
+    symbols: { USD:'$', ZAR:'R', PHP:'₱', IDR:'Rp', BRL:'R$', EUR:'€', NGN:'₦' },
+    fallback: { USD:1, ZAR:18.5, PHP:56.5, IDR:15900, BRL:4.95, EUR:0.92, NGN:1580 }
+  };
+
+  (function initCurrency() {
+    try {
+      var saved = localStorage.getItem('pd_currency');
+      if (saved && FX.symbols[saved]) {
+        FX.current = saved;
+        FX.symbol  = FX.symbols[saved] || '$';
+        FX.rate    = FX.fallback[saved] || 1;
+      }
+    } catch(e) {}
+    // Fetch live rate — same endpoint as merch-nft.ejs
+    if (FX.current !== 'USD') {
+      fetch('https://open.er-api.com/v6/latest/USD')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data && data.rates && data.rates[FX.current]) {
+            FX.rate = data.rates[FX.current];
+          }
+          recalcTotal();
+        })
+        .catch(function() {}); // fallback already set above
+    }
+  })();
+
+  // ── Load countries from Printful (cached 24h server-side) ──
+  // Populates the country dropdown with every country Printful ships to.
+  // Defaults to South Africa selected since that's the store's home country.
+  (function loadCountries() {
+    fetch('/merch/api/countries')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var sel = document.getElementById('country');
+        if (!data.success || !data.countries || !data.countries.length) {
+          sel.innerHTML = '<option value="">Could not load countries — please refresh</option>';
+          return;
+        }
+        sel.innerHTML = '<option value="">— Select your country —</option>';
+        data.countries.forEach(function(c) {
+          var opt = document.createElement('option');
+          opt.value = c.code;
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+        // Don't auto-select or auto-fetch — let customer choose their country
+      })
+      .catch(function() {
+        var sel = document.getElementById('country');
+        sel.innerHTML = '<option value="">Could not load countries — please refresh</option>';
+      });
+  })();
+  function fmtShipping(usdAmount) {
+    if (usdAmount === 0) return 'Free';
+    var usdStr = '$' + usdAmount.toFixed(2) + ' USD';
+    if (FX.current === 'USD') return usdStr;
+    var localAmt = usdAmount * FX.rate;
+    var localStr = FX.symbol + (localAmt < 100 ? localAmt.toFixed(2) : Math.round(localAmt).toLocaleString()) + ' ' + FX.current;
+    return usdStr + ' · ' + localStr;
+  }
+
+  function resetDiscount() {
+    activeDiscount = null;
+    document.getElementById('discountRow').style.display = 'none';
+    document.getElementById('discountMsg').textContent = '';
+    document.getElementById('discountInput').classList.remove('valid','invalid');
+    recalcTotal();
+  }
+
+  async function applyDiscount() {
+    var code = document.getElementById('discountInput').value.trim();
+    if (!code) return;
+    var btn = document.getElementById('discountBtn');
+    var msg = document.getElementById('discountMsg');
+    var inp = document.getElementById('discountInput');
+    btn.disabled = true; btn.textContent = '⏳';
+    msg.style.color = 'rgba(255,255,255,0.4)'; msg.textContent = 'Checking...';
+    try {
+      var resp = await fetch('/merch/api/validate-discount', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code })
+      });
+      var data = await resp.json();
+      if (data.valid) {
+        var subtotal = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+        // For percent and free discounts, apply to the full order (products + shipping).
+        // This means admin codes cover everything — the customer/tester pays $0 total.
+        // Fixed-amount codes only apply to product subtotal (makes sense commercially).
+        var discountBase = (data.type === 'free' || data.type === 'percent')
+          ? subtotal + shippingAmount
+          : subtotal;
+        var discAmt = 0;
+        if (data.type === 'free')         discAmt = discountBase;
+        else if (data.type === 'percent') discAmt = discountBase * (data.value / 100);
+        else if (data.type === 'fixed')   discAmt = Math.min(data.value, subtotal);
+        discAmt = Math.round(discAmt * 100) / 100;
+        activeDiscount = { code: data.code, type: data.type, value: data.value, label: data.label, discount_amount: discAmt };
+        inp.classList.add('valid'); inp.classList.remove('invalid');
+        msg.style.color = '#41e114'; msg.textContent = '✅ ' + data.label + ' applied!';
+        document.getElementById('discountLabel').textContent = data.label;
+        document.getElementById('discountValue').textContent = '-$' + discAmt.toFixed(2);
+        document.getElementById('discountRow').style.display = '';
+        recalcTotal();
+      } else {
+        activeDiscount = null;
+        inp.classList.add('invalid'); inp.classList.remove('valid');
+        msg.style.color = '#ff5555'; msg.textContent = '❌ ' + (data.error || 'Invalid code');
+        document.getElementById('discountRow').style.display = 'none';
+        recalcTotal();
+      }
+    } catch(err) {
+      msg.style.color = '#ff5555'; msg.textContent = '❌ Could not verify code';
+    }
+    btn.disabled = false; btn.textContent = 'Apply';
+  }
+
+  function recalcTotal() {
+    var subtotal = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+    // Recalculate discount amount live — if shipping changed after discount was applied,
+    // percent and free discounts need to cover the new total including shipping.
+    var discAmt = 0;
+    if (activeDiscount) {
+      var discountBase = (activeDiscount.type === 'free' || activeDiscount.type === 'percent')
+        ? subtotal + shippingAmount
+        : subtotal;
+      if (activeDiscount.type === 'free')         discAmt = discountBase;
+      else if (activeDiscount.type === 'percent') discAmt = discountBase * (activeDiscount.value / 100);
+      else if (activeDiscount.type === 'fixed')   discAmt = Math.min(activeDiscount.value, subtotal);
+      discAmt = Math.round(discAmt * 100) / 100;
+      // Keep stored amount in sync so placeOrder() uses the right value
+      activeDiscount.discount_amount = discAmt;
+      document.getElementById('discountValue').textContent = '-$' + discAmt.toFixed(2);
+    }
+    var total = Math.max(0, subtotal - discAmt + shippingAmount);
+    document.getElementById('summarySubtotal').textContent = '$' + subtotal.toFixed(2) + ' USD';
+    document.getElementById('summaryTotal').textContent    = '$' + total.toFixed(2) + ' USD';
+    var shippingEl = document.getElementById('summaryShipping');
+    if (shippingEl) {
+      shippingEl.textContent = selectedShippingRate
+        ? fmtShipping(shippingAmount)
+        : 'Select country to calculate';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var inp = document.getElementById('discountInput');
+    if (inp) inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') applyDiscount(); });
+  });
+
+  function saveCart() {
+    localStorage.setItem('pdCart', JSON.stringify(cart));
+    renderSummary();
+  }
+
+  function removeFromSummary(idx) {
+    cart.splice(idx, 1);
+    saveCart();
+    var country = document.getElementById('country');
+    if (country && country.value) fetchShippingRates();
+  }
+
+  function renderSummary() {
+    var container = document.getElementById('summaryItems');
+    var emptyEl   = document.getElementById('summaryEmpty');
+    container.querySelectorAll('.order-item').forEach(function(el){ el.remove(); });
+    if (cart.length === 0) {
+      if (emptyEl) emptyEl.style.display = 'block';
+      document.getElementById('placeOrderBtn').disabled = true;
+      document.getElementById('summarySubtotal').textContent = '$0.00 USD';
+      document.getElementById('summaryTotal').textContent    = '$0.00 USD';
+      return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
+    document.getElementById('placeOrderBtn').disabled = false;
+    var subtotal = 0;
+    cart.forEach(function(item, idx) {
+      var lineTotal = parseFloat(item.price) * item.qty;
+      subtotal += lineTotal;
+      var div = document.createElement('div');
+      div.className = 'order-item';
+      div.innerHTML =
+        '<img class="order-item-img" src="' + (item.img || '') + '" alt="" onerror="this.style.background=\'#1a1a2e\'">' +
+        '<div class="order-item-info">' +
+          '<div class="order-item-name">' + item.name + '</div>' +
+          '<div class="order-item-meta">' + item.size + (item.colour ? ' · ' + item.colour : '') + ' · Qty ' + item.qty + '</div>' +
+        '</div>' +
+        '<div class="order-item-price">$' + lineTotal.toFixed(2) + '</div>' +
+        '<button class="order-item-remove" onclick="removeFromSummary(' + idx + ')" title="Remove">✕</button>';
+      container.appendChild(div);
+    });
+    document.getElementById('summarySubtotal').textContent = '$' + subtotal.toFixed(2) + ' USD';
+    document.getElementById('summaryTotal').textContent    = '$' + subtotal.toFixed(2) + ' USD';
+    recalcTotal();
+  }
+
+  /* ── Shipping rates ── */
+  async function fetchShippingRates() {
+    var country = document.getElementById('country').value;
+    if (!country || cart.length === 0) return;
+
+    var rateItems = [];
+    cart.forEach(function(item) {
+      if (item._catalog_variant_id) {
+        rateItems.push({ catalog_variant_id: item._catalog_variant_id, quantity: item.qty || 1, name: item.name });
+      }
+    });
+    if (!rateItems.length) return;
+
+    var section   = document.getElementById('shippingRatesSection');
+    var loading   = document.getElementById('shippingRatesLoading');
+    var errorEl   = document.getElementById('shippingRatesError');
+    var ratesList = document.getElementById('shippingRatesList');
+    var placeBtn  = document.getElementById('placeOrderBtn');
+
+    section.style.display  = 'block';
+    loading.style.display  = 'block';
+    errorEl.style.display  = 'none';
+    errorEl.innerHTML      = '';
+    ratesList.innerHTML    = '';
+    selectedShippingRate   = null;
+    shippingAmount         = 0;
+    recalcTotal();
+
+    try {
+      var resp = await fetch('/merch/api/shipping-rates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ country_code: country, items: rateItems })
+      });
+      var data = await resp.json();
+      loading.style.display = 'none';
+
+      if (!data.success || !data.rates || data.rates.length === 0) {
+        var blockedNames = rateItems.map(function(i){ return i.name; }).join(', ');
+        var friendlyMsg = (data.friendly_message)
+          ? data.friendly_message
+          : 'Unfortunately we\'re unable to ship one or more items to this country. Please remove the affected item(s) or choose a different country.';
+        errorEl.style.display = 'block';
+        errorEl.innerHTML =
+          '<strong style="color:#ff5555;">⚠️ Shipping unavailable</strong><br>' +
+          friendlyMsg + '<br><br>' +
+          '<span style="color:rgba(255,255,255,0.4);font-size:0.75rem;">Items in cart: ' + blockedNames + '</span>';
+        placeBtn.disabled = true;
+        return;
+      }
+
+      // Render rate options — show both USD and customer's currency
+      data.rates.forEach(function(rate, idx) {
+        var rateAmt  = parseFloat(rate.rate) || 0;
+        var rateDisplay = fmtShipping(rateAmt);
+        var deliveryTxt = (rate.minDeliveryDays && rate.maxDeliveryDays)
+          ? rate.minDeliveryDays + '–' + rate.maxDeliveryDays + ' business days'
+          : '';
+        var safeId   = (rate.id || '').toString().replace(/'/g, '');
+        var safeName = (rate.name || 'Standard').replace(/'/g, '');
+        var label = document.createElement('label');
+        label.className = 'payment-option' + (idx === 0 ? ' selected' : '');
+        label.style.cursor = 'pointer';
+        label.innerHTML =
+          '<input type="radio" name="shipping_rate" value="' + safeId + '" ' + (idx === 0 ? 'checked' : '') +
+          ' onchange="selectShippingRate(\'' + safeId + '\', ' + rateAmt + ', \'' + safeName + '\')">' +
+          '<div class="payment-option-label">' +
+            '<div class="payment-option-title">' + (rate.name || 'Standard') + '</div>' +
+            (deliveryTxt ? '<div class="payment-option-desc">' + deliveryTxt + '</div>' : '') +
+          '</div>' +
+          '<span style="font-weight:700;color:#edff84;white-space:nowrap;font-size:0.85rem;">' + rateDisplay + '</span>';
+        ratesList.appendChild(label);
+      });
+
+      // Auto-select cheapest
+      var cheapest = data.rates[0];
+      selectShippingRate(cheapest.id, parseFloat(cheapest.rate) || 0, cheapest.name || 'Standard');
+      placeBtn.disabled = false;
+
+    } catch(err) {
+      loading.style.display = 'none';
+      errorEl.style.display = 'block';
+      errorEl.textContent   = '⚠️ Could not fetch shipping rates. Please try again.';
+      console.error('Shipping rates fetch error:', err);
+    }
+  }
+
+  function selectShippingRate(id, amount, name) {
+    selectedShippingRate = { id: id, rate: amount, name: name };
+    shippingAmount       = amount;
+    document.querySelectorAll('#shippingRatesList .payment-option').forEach(function(el) {
+      el.classList.remove('selected');
+      var radio = el.querySelector('input[type="radio"]');
+      if (radio && radio.value === id) { el.classList.add('selected'); radio.checked = true; }
+    });
+    recalcTotal();
+  }
+
+  // ── Ronin payment state ──
+  var roninToken    = 'RON';
+  var roninRates    = { RON: null, PIXEL: null };
+  var RONIN_RECIPIENT = '0xb5b699B99E0c842af3202D1cDd2Ee12E45B63E94';
+
+  // RON contract: native token (no contract needed)
+  // PIXEL contract on Ronin mainnet
+  var PIXEL_CONTRACT = '0x7eae20d11ef8c779433eb24503def900b9d28ad7';
+  // RON has 18 decimals, PIXEL has 18 decimals
+  var TOKEN_DECIMALS = { RON: 18, PIXEL: 18 };
+
+  function fetchRoninRates() {
+    fetch('/merch/api/crypto-rates')
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d.success && d.rates) {
+          roninRates.RON   = d.rates.RON   || null;
+          roninRates.PIXEL = d.rates.PIXEL || null;
+          updateRoninAmountDisplay();
+        }
+      })
+      .catch(function() {});
+  }
+
+  function selectRoninToken(token) {
+    roninToken = token;
+    var ronBtn   = document.getElementById('roninTokenRON');
+    var pixelBtn = document.getElementById('roninTokenPIXEL');
+    if (ronBtn && pixelBtn) {
+      if (token === 'RON') {
+        ronBtn.style.borderColor   = 'rgba(110,231,247,0.5)';
+        ronBtn.style.background    = 'rgba(110,231,247,0.12)';
+        ronBtn.style.color         = '#6ee7f7';
+        pixelBtn.style.borderColor = 'rgba(255,255,255,0.1)';
+        pixelBtn.style.background  = 'transparent';
+        pixelBtn.style.color       = 'rgba(255,255,255,0.4)';
+      } else {
+        pixelBtn.style.borderColor = 'rgba(192,132,252,0.5)';
+        pixelBtn.style.background  = 'rgba(192,132,252,0.12)';
+        pixelBtn.style.color       = '#c084fc';
+        ronBtn.style.borderColor   = 'rgba(255,255,255,0.1)';
+        ronBtn.style.background    = 'transparent';
+        ronBtn.style.color         = 'rgba(255,255,255,0.4)';
+      }
+    }
+    updateRoninAmountDisplay();
+  }
+
+  function updateRoninAmountDisplay() {
+    var subtotal   = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+    var discAmt    = (activeDiscount && activeDiscount.discount_amount) ? activeDiscount.discount_amount : 0;
+    var finalTotal = Math.max(0, subtotal - discAmt + shippingAmount);
+    var amountEl   = document.getElementById('roninAmountDisplay');
+    var usdEl      = document.getElementById('roninAmountUSD');
+    if (!amountEl) return;
+    var rate = roninRates[roninToken];
+    if (!rate) {
+      amountEl.textContent = 'Loading rates...';
+      if (usdEl) usdEl.textContent = '$' + finalTotal.toFixed(2) + ' USD';
+      return;
+    }
+    var tokenAmount = finalTotal / rate;
+    var decimals    = roninToken === 'RON' ? 4 : 0;
+    var display     = decimals === 0
+      ? Math.ceil(tokenAmount).toLocaleString() + ' ' + roninToken
+      : tokenAmount.toFixed(decimals) + ' ' + roninToken;
+    amountEl.textContent = display;
+    if (usdEl) usdEl.textContent = '= $' + finalTotal.toFixed(2) + ' USD at current rates';
+  }
+
+  function copyRoninAddress() {
+    try {
+      navigator.clipboard.writeText(RONIN_RECIPIENT).then(function() {
+        var msg = document.getElementById('roninCopyMsg');
+        if (msg) { msg.style.display = 'block'; setTimeout(function(){ msg.style.display = 'none'; }, 2000); }
+      });
+    } catch(e) {}
+  }
+
+  async function sendRoninPayment() {
+    if (!validate()) return;
+
+    var subtotal   = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+    var discAmt    = (activeDiscount && activeDiscount.discount_amount) ? activeDiscount.discount_amount : 0;
+    var finalTotal = Math.max(0, subtotal - discAmt + shippingAmount);
+    var shipping   = getShipping();
+
+    var statusEl = document.getElementById('roninStatus');
+    var sendBtn  = document.getElementById('btnSendRonin');
+
+    function setStatus(msg, color) {
+      statusEl.style.display     = 'block';
+      statusEl.style.background  = color === 'error'   ? 'rgba(239,68,68,0.1)'
+                                  : color === 'success' ? 'rgba(65,225,20,0.1)'
+                                  : 'rgba(0,255,255,0.06)';
+      statusEl.style.border      = '1px solid ' + (
+                                    color === 'error'   ? 'rgba(239,68,68,0.3)'
+                                  : color === 'success' ? 'rgba(65,225,20,0.3)'
+                                  : 'rgba(0,255,255,0.2)');
+      statusEl.style.color       = color === 'error' ? '#ff6b6b' : color === 'success' ? '#41e114' : '#00ffff';
+      statusEl.textContent       = msg;
+    }
+
+    // Check Ronin wallet is available
+    var provider = window.ronin && window.ronin.provider;
+    if (!provider) {
+      setStatus('⚠️ Ronin wallet not found. Please install the Ronin browser extension and connect your wallet on the merch page first.', 'error');
+      return;
+    }
+
+    var rate = roninRates[roninToken];
+    if (!rate) {
+      setStatus('⚠️ Could not load exchange rates. Please refresh and try again.', 'error');
+      return;
+    }
+
+    var tokenAmount = finalTotal / rate;
+
+    // Convert to wei (18 decimals) — use BigInt to avoid floating point errors
+    var amountWei;
+    try {
+      // Multiply by 1e18 via string to avoid precision loss
+      var amountStr = tokenAmount.toFixed(18).replace('.', '');
+      // Remove leading zeros but keep at least one digit
+      while (amountStr.length > 1 && amountStr[0] === '0') amountStr = amountStr.slice(1);
+      // Use a safe integer approach: round to 6 significant decimal places
+      var roundedAmount = Math.round(tokenAmount * 1e6) / 1e6;
+      var weiStr = (BigInt(Math.round(roundedAmount * 1e12)) * BigInt(1e6)).toString(16);
+      amountWei = '0x' + weiStr;
+    } catch(e) {
+      setStatus('⚠️ Amount calculation error. Please refresh.', 'error');
+      return;
+    }
+
+    sendBtn.disabled     = true;
+    sendBtn.textContent  = '⏳ Waiting for wallet approval...';
+    setStatus('🔵 Ronin wallet popup opening — please approve the transaction...', 'info');
+
+    try {
+      var accounts = await provider.request({ method: 'eth_accounts' });
+      var fromAddr = accounts && accounts[0];
+      if (!fromAddr) {
+        // Try requesting accounts
+        var reqAccounts = await provider.request({ method: 'eth_requestAccounts' });
+        fromAddr = reqAccounts && reqAccounts[0];
+      }
+      if (!fromAddr) {
+        setStatus('⚠️ Could not get wallet address. Please connect your Ronin wallet on the merch page first.', 'error');
+        sendBtn.disabled = false; sendBtn.textContent = '🔵 Send with Ronin Wallet →';
+        return;
+      }
+
+      var txHash;
+      if (roninToken === 'RON') {
+        // Native RON transfer
+        txHash = await provider.request({
+          method: 'eth_sendTransaction',
+          params: [{
+            from:  fromAddr,
+            to:    RONIN_RECIPIENT,
+            value: amountWei,
+            gas:   '0x5208' // 21000 — standard transfer
+          }]
+        });
+      } else {
+        // ERC-20 PIXEL transfer — encode transfer(address, uint256)
+        // transfer(address _to, uint256 _value) selector = 0xa9059cbb
+        var toAddrPadded   = RONIN_RECIPIENT.toLowerCase().replace('0x','').padStart(64, '0');
+        var amountPadded   = BigInt(amountWei).toString(16).padStart(64, '0');
+        var data           = '0xa9059cbb' + toAddrPadded + amountPadded;
+        txHash = await provider.request({
+          method: 'eth_sendTransaction',
+          params: [{
+            from: fromAddr,
+            to:   PIXEL_CONTRACT,
+            data: data,
+            gas:  '0x186a0' // 100000 — enough for ERC-20 transfer
+          }]
+        });
+      }
+
+      if (!txHash) {
+        setStatus('⚠️ No transaction hash returned. Please try again.', 'error');
+        sendBtn.disabled = false; sendBtn.textContent = '🔵 Send with Ronin Wallet →';
+        return;
+      }
+
+      setStatus('✅ Transaction sent! Confirming on-chain...', 'info');
+
+      // Save order to server — server verifies tx on Ronin RPC and fulfils to Printful
+      var resp = await fetch('/merch/api/ronin-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tx_hash:         txHash,
+          from_address:    fromAddr,
+          token:           roninToken,
+          token_amount:    tokenAmount,
+          usd_amount:      finalTotal,
+          items:           cart,
+          shipping:        shipping,
+          shipping_rate:   selectedShippingRate ? selectedShippingRate.id : null,
+          shipping_amount: shippingAmount,
+          discount_code:   activeDiscount ? activeDiscount.code : null,
+          discount_amount: discAmt
+        })
+      });
+      var data = await resp.json();
+
+      if (data.success) {
+        localStorage.removeItem('pdCart');
+        window.location.href = '/merch/order-success';
+      } else {
+        setStatus('⚠️ Payment sent but order save failed: ' + (data.error || 'unknown error') + '. Please contact us with tx hash: ' + txHash, 'error');
+        sendBtn.disabled = false; sendBtn.textContent = '🔵 Send with Ronin Wallet →';
+      }
+
+    } catch(err) {
+      if (err.code === 4001 || (err.message && err.message.indexOf('rejected') !== -1)) {
+        setStatus('Transaction cancelled. No funds were sent.', 'info');
+      } else {
+        setStatus('⚠️ Error: ' + (err.message || 'Unknown error'), 'error');
+      }
+      sendBtn.disabled = false; sendBtn.textContent = '🔵 Send with Ronin Wallet →';
+    }
+  }
+
+  function selectPayment(method) {
+    selectedPayment = method;
+    document.querySelectorAll('.payment-option').forEach(function(el){
+      el.classList.remove('selected');
+    });
+    var optEl = document.getElementById('opt-' + method);
+    if (optEl) optEl.classList.add('selected');
+    var helioContainer = document.getElementById('helioCheckoutContainer');
+    var roninPanel     = document.getElementById('roninPayPanel');
+    var placeOrderBtn  = document.getElementById('placeOrderBtn');
+    var secureNote     = document.getElementById('secureNote');
+    // Hide all payment panels first
+    if (helioContainer) helioContainer.style.display = 'none';
+    if (roninPanel)     roninPanel.style.display     = 'none';
+    if (method === 'crypto') {
+      placeOrderBtn.textContent = '⚡ Pay with Crypto →';
+      placeOrderBtn.style.background = 'linear-gradient(135deg, #9945ff, #14f195)';
+      placeOrderBtn.style.color = '#fff';
+      placeOrderBtn.style.display = 'block';
+      secureNote.innerHTML = '⚡ Secured by Helio &amp; blockchain confirmation';
+      if (helioContainer) { helioContainer.style.display = 'none'; helioContainer._helioLoaded = false; }
+    } else if (method === 'ronin') {
+      placeOrderBtn.style.display = 'none'; // Ronin has its own send button
+      secureNote.innerHTML = '🔵 Secured by Ronin blockchain';
+      if (roninPanel) roninPanel.style.display = 'block';
+      updateRoninAmountDisplay();
+      if (!roninRates.RON) fetchRoninRates();
+    } else {
+      placeOrderBtn.textContent = 'Place Order →';
+      placeOrderBtn.style.background = '';
+      placeOrderBtn.style.color = '';
+      placeOrderBtn.style.display = 'block';
+      secureNote.innerHTML = '🔒 Secured by PayFast &amp; SSL encryption';
+    }
+  }
+
+  function getShipping() {
+    return {
+      name:         document.getElementById('fullname').value,
+      email:        document.getElementById('email').value,
+      phone:        document.getElementById('phone').value,
+      address1:     document.getElementById('address1').value,
+      address2:     document.getElementById('address2').value,
+      city:         document.getElementById('city').value,
+      state:        document.getElementById('state').value,
+      zip:          document.getElementById('zip').value,
+      country_code: document.getElementById('country').value
+    };
+  }
+
+  function validate() {
+    var required = ['email','fullname','address1','city','zip'];
+    for (var i = 0; i < required.length; i++) {
+      var el = document.getElementById(required[i]);
+      if (!el || !el.value.trim()) {
+        el.focus();
+        el.style.borderColor = '#ff5555';
+        setTimeout(function(){ el.style.borderColor = ''; }, 2000);
+        return false;
+      }
+    }
+    if (!selectedShippingRate) {
+      // Allow free orders through without shipping rate — admin testing only
+      var subtotalCheck = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+      var discAmtCheck  = (activeDiscount && activeDiscount.discount_amount) ? activeDiscount.discount_amount : 0;
+      var totalCheck    = Math.max(0, subtotalCheck - discAmtCheck);
+      if (totalCheck > 0) {
+        alert('Please select your country so we can calculate shipping.');
+        return false;
+      }
+      // $0 order — shipping not required, fall through
+    }
+    return true;
+  }
+
+  function placeOrder() {
+    if (cart.length === 0) { alert('Your cart is empty!'); return; }
+    if (!validate()) return;
+
+    // Show processing state immediately — Replicate upscale can take 30–90s
+    var placeBtn = document.getElementById('placeOrderBtn');
+    var origText = placeBtn.textContent;
+    placeBtn.disabled = true;
+    placeBtn.textContent = '⏳ Processing your order...';
+    placeBtn.style.opacity = '0.75';
+    placeBtn.style.cursor = 'not-allowed';
+
+    function resetBtn() {
+      placeBtn.disabled = false;
+      placeBtn.textContent = origText;
+      placeBtn.style.opacity = '';
+      placeBtn.style.cursor = '';
+    }
+
+    var subtotal       = cart.reduce(function(s,i){ return s + parseFloat(i.price)*i.qty; }, 0);
+    var discAmt        = (activeDiscount && activeDiscount.discount_amount) ? activeDiscount.discount_amount : 0;
+    var finalTotal     = Math.max(0, subtotal - discAmt + shippingAmount);
+    var shipping       = getShipping();
+    var shippingRateId = selectedShippingRate ? selectedShippingRate.id : null;
+
+    if (selectedPayment === 'crypto') {
+      resetBtn(); // crypto widget manages its own UI from here
+      var helioContainer = document.getElementById('helioCheckoutContainer');
+      helioContainer.style.display = 'block';
+      helioContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (!helioContainer._helioLoaded) {
+        helioContainer.innerHTML = '<p style="color:rgba(255,255,255,0.4);padding:1rem;font-size:0.8rem;text-align:center;">⏳ Loading payment widget...</p>';
+      }
+      var attempts = 0;
+      function tryLaunchHelio() {
+        attempts++;
+        if (typeof window.helioCheckout !== 'function') {
+          if (attempts < 30) { setTimeout(tryLaunchHelio, 200); }
+          else { helioContainer.innerHTML = '<p style="color:#ff5555;padding:1rem;font-size:0.85rem;">⚠️ Helio widget failed to load. Please refresh or use Card/EFT.</p>'; }
+          return;
+        }
+        if (helioContainer._helioLoaded) return;
+        helioContainer._helioLoaded = true;
+        helioContainer.innerHTML = '';
+        try {
+          window.helioCheckout(helioContainer, {
+            paylinkId:    '699de0658bd25dd626ada189',
+            display:      'inline',
+            theme:        { themeMode: 'dark' },
+            primaryColor: '#edff84',
+            neutralColor: '#5A6578',
+            amount:       finalTotal.toFixed(2),
+            onSuccess: function(event) {
+              fetch('/merch/api/save-order-intent', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  items:           cart,
+                  shipping:        shipping,
+                  shipping_rate:   shippingRateId,
+                  shipping_amount: shippingAmount,
+                  total:           finalTotal.toFixed(2),
+                  payment:         'crypto',
+                  discount_code:   activeDiscount ? activeDiscount.code : null,
+                  discount_amount: discAmt,
+                  helio_tx:        event && event.transaction ? event.transaction : null
+                })
+              }).finally(function() {
+                localStorage.removeItem('pdCart');
+                window.location.href = '/merch/order-success';
+              });
+            },
+            onError: function(event) {
+              console.error('Helio payment error', event);
+              alert('Payment error — please try again or use Card/EFT.');
+            },
+            onCancel: function() {
+              helioContainer.style.display = 'none';
+              helioContainer._helioLoaded = false;
+            }
+          });
+        } catch(e) {
+          helioContainer.innerHTML = '<p style="color:#ff5555;padding:1rem;font-size:0.85rem;">⚠️ Could not launch Helio: ' + e.message + '</p>';
+        }
+      }
+      tryLaunchHelio();
+      return;
+    }
+
+    /* ── Free order bypass ($0 total or 100% discount code) ── */
+    var isFreeOrder = finalTotal === 0 || (activeDiscount && activeDiscount.type === 'free');
+    if (isFreeOrder) {
+      var nftItems = cart.filter(function(i){ return i._nft; });
+      if (!nftItems.length && cart.length > 0) nftItems.push(cart[0]);
+      var orderPromises = nftItems.map(function(nftItem) {
+        return fetch('/merch/api/save-order-intent', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items:           [nftItem],
+            shipping:        shipping,
+            shipping_rate:   shippingRateId,
+            shipping_amount: shippingAmount,
+            total:           '0.00',
+            payment:         'free',
+            discount_code:   activeDiscount ? activeDiscount.code : null,
+            discount_amount: discAmt,
+            nft_item:        nftItem
+          })
+        });
+      });
+      Promise.all(orderPromises).then(function() {
+        localStorage.removeItem('pdCart');
+        window.location.href = '/merch/order-success';
+      }).catch(function() {
+        resetBtn();
+        alert('Something went wrong processing your order. Please try again.');
+      });
+      return;
+    }
+
+    /* ── PayFast path ── */
+    document.getElementById('pf_merchant_id').value  = '<%= process.env.PAYFAST_MERCHANT_ID || "10000100" %>';
+    document.getElementById('pf_merchant_key').value = '<%= process.env.PAYFAST_MERCHANT_KEY || "46f0cd694581a" %>';
+    document.getElementById('pf_name_first').value   = shipping.name;
+    document.getElementById('pf_email').value        = shipping.email;
+    document.getElementById('pf_amount').value       = finalTotal.toFixed(2);
+    document.getElementById('pf_item_name').value    = 'Pixels Dojo Merch — ' + cart.length + ' item(s)';
+
+    fetch('/merch/api/save-order-intent', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items:           cart,
+        shipping:        shipping,
+        shipping_rate:   shippingRateId,
+        shipping_amount: shippingAmount,
+        total:           finalTotal.toFixed(2),
+        discount_code:   activeDiscount ? activeDiscount.code : null,
+        discount_amount: discAmt
+      })
+    })
+    .then(function(){ document.getElementById('payfastForm').submit(); })
+    .catch(function(){
+      resetBtn();
+      document.getElementById('payfastForm').submit();
+    });
+  }
+
+  /* Init */
+  renderSummary();
+</script>
+
+</body>
+</html>
