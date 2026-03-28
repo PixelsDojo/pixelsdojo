@@ -1494,9 +1494,43 @@ app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, re
     [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, req.session.user.id],
     (err) => {
       if (err) return res.status(500).send('Error saving page: ' + err.message);
+      try {
+        discordBot.announceNewArticle({
+          title: title,
+          slug: cleanSlug,
+          category: category || 'General',
+          difficulty: difficulty || 'Beginner',
+          summary: summary || null,
+          author: req.session.user.display_name || req.session.user.username
+        });
+      } catch (discordErr) {
+        console.error('Discord announcement error (admin):', discordErr);
+      }
       res.redirect('/admin');
     }
   );
+});
+
+// ─── POST /admin/pages/:id/push-discord — manually push any post to Discord ──
+app.post('/admin/pages/:id/push-discord', requireAdmin, (req, res) => {
+  db.get('SELECT * FROM pages WHERE id = ?', [req.params.id], function(err, page) {
+    if (err || !page) return res.status(404).json({ error: 'Page not found' });
+    try {
+      discordBot.announceNewArticle({
+        title:      page.title,
+        slug:       page.slug,
+        category:   page.category || 'General',
+        difficulty: page.difficulty || 'Beginner',
+        summary:    page.summary || null,
+        author:     'Pixels Dojo'
+      });
+      console.log('Manual Discord push for page:', page.slug);
+      res.json({ success: true, message: 'Pushed to Discord!' });
+    } catch (discordErr) {
+      console.error('Manual Discord push error:', discordErr);
+      res.status(500).json({ error: 'Discord push failed: ' + discordErr.message });
+    }
+  });
 });
 
 // Get page data as JSON (for modal)
@@ -1985,6 +2019,26 @@ app.get('/test-ama-scraper', requireAdmin, async (req, res) => {
     `);
   }
 });
+
+// ─── site_settings table — announcement bar + other site-wide settings ───────
+db.run(
+  'CREATE TABLE IF NOT EXISTS site_settings (' +
+  '  key        TEXT PRIMARY KEY,' +
+  '  value      TEXT NOT NULL,' +
+  '  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP' +
+  ')',
+  function(err) {
+    if (err) console.error('site_settings table error:', err.message);
+    else {
+      console.log('site_settings table ready');
+      db.run(
+        'INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)',
+        ['announcement', JSON.stringify({ message: '', link: '', enabled: false })],
+        function(e) { if (!e) console.log('announcement setting ready'); }
+      );
+    }
+  }
+);
 
 // ═══════════════════════════════════════════════════════════════════
 // 🐦 FEATURED TWEETS — Weekly community spotlight
