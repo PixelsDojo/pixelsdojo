@@ -16,7 +16,7 @@
       width: 100%;
       height: 100%;
       background: rgba(0,0,0,0.9);
-      overflow-y: auto; /* modal itself scrolls — required for sticky toolbar to work */
+      /* NO overflow — page scrolls, sticky toolbar works */
     }
     .modal-content {
       background: rgba(20,20,40,0.98);
@@ -26,7 +26,7 @@
       border-radius: 12px;
       width: 90%;
       max-width: 900px;
-      /* NO max-height, NO overflow-y — content grows naturally, modal scrolls */
+      /* NO overflow — content grows, page scrolls */
     }
     .close {
       color: var(--yellow);
@@ -302,8 +302,8 @@
       }
     }
 
-    // Quill lazy-init — identical to admin pattern.
-    // Modal MUST be visible before Quill is created, otherwise sticky never works.
+    // Quill lazy-init — modal shown FIRST, then Quill created.
+    // page has no overflow so sticky toolbar works exactly like admin.
     function initQuillIfNeeded() {
       if (quill) return;
       quill = new Quill('#quill-editor', {
@@ -332,6 +332,7 @@
       document.getElementById('mainImagePreview').style.display = 'none';
       document.getElementById('slug').disabled = false;
       document.getElementById('pageModal').style.display = 'block';
+      document.body.style.overflow = 'hidden';
       initQuillIfNeeded();
       quill.setContents([]);
       toggleEventFields();
@@ -339,6 +340,7 @@
 
     function closePageModal() {
       document.getElementById('pageModal').style.display = 'none';
+      document.body.style.overflow = '';
     }
 
     async function editPage(id) {
@@ -372,8 +374,8 @@
           document.getElementById('eventLocation').value = page.event_location;
         }
         
-        // Show modal first, then init Quill — modal must be visible for sticky to work
         document.getElementById('pageModal').style.display = 'block';
+        document.body.style.overflow = 'hidden';
         initQuillIfNeeded();
 
         // Set Quill content
