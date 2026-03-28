@@ -44,7 +44,7 @@
     }
     .nft-hero-left {}
     .nft-hero-eyebrow {
-      font-family:'Press Start 2P',monospace;font-size:0.6rem;letter-spacing:0.12em;
+      font-family:'Press Start 2P',monospace;font-size:0.72rem;letter-spacing:0.12em;
       text-transform:uppercase;color:var(--cyan);margin-bottom:1.2rem;
     }
     .nft-hero-title {
@@ -83,7 +83,7 @@
     .wallet-connect-area { margin-bottom:1rem; }
     .btn-connect {
       background:var(--yellow);color:var(--dark-bg);font-family:'Press Start 2P',monospace;
-      font-size:0.7rem;padding:1rem 2.5rem;border-radius:50px;border:none;cursor:pointer;
+      font-size:0.82rem;padding:1rem 2.5rem;border-radius:50px;border:none;cursor:pointer;
       transition:all 0.2s;display:inline-flex;align-items:center;gap:0.6rem;
       box-shadow:0 4px 20px rgba(237,255,132,0.35);
     }
@@ -113,7 +113,7 @@
     .step-indicator { display:flex;align-items:center;gap:0;margin-bottom:3rem;justify-content:center; }
     .step {
       display:flex;align-items:center;gap:0.5rem;font-family:'Press Start 2P',monospace;
-      font-size:0.6rem;font-weight:600;color:rgba(255,255,255,0.35);
+      font-size:0.72rem;font-weight:600;color:rgba(255,255,255,0.35);
     }
     .step.active { color:var(--cyan); }
     .step.done { color:var(--cyan-light); }
@@ -129,7 +129,7 @@
 
     .interface-section { margin-bottom:2.5rem; }
     .section-label {
-      font-family:'Press Start 2P',monospace;font-size:0.58rem;letter-spacing:0.12em;
+      font-family:'Press Start 2P',monospace;font-size:0.72rem;letter-spacing:0.12em;
       text-transform:uppercase;color:var(--yellow);margin-bottom:1.2rem;
       display:flex;align-items:center;gap:0.75rem;
     }
@@ -196,7 +196,7 @@
     .product-option:hover { border-color:var(--cyan);transform:translateY(-3px); }
     .product-option.selected { border-color:var(--cyan);background:#ede8ff;box-shadow:0 0 0 3px rgba(65,225,20,0.2); }
     .product-option-icon { font-size:2.5rem;margin-bottom:0.5rem;display:block; }
-    .product-option-name { font-family:'Press Start 2P',monospace;font-size:0.6rem;color:#1a0533;margin-bottom:0.3rem;line-height:1.5; }
+    .product-option-name { font-family:'Press Start 2P',monospace;font-size:0.72rem;color:#1a0533;margin-bottom:0.3rem;line-height:1.5; }
     .product-option-sub { font-size:0.72rem;color:#5a4a7a; }
     .product-option-price { margin-top:0.5rem;font-family:'Press Start 2P',monospace;font-size:0.75rem;color:var(--purple); }
 
@@ -386,7 +386,7 @@
       z-index: 1000;
       pointer-events: none;
     }
-    .canvas-hint { font-size:0.8rem;color:rgba(200,210,240,0.8);text-align:center;margin-top:0.6rem;line-height:1.6; }
+    .canvas-hint { font-size:0.92rem;color:rgba(200,210,240,0.8);text-align:center;margin-top:0.6rem;line-height:1.6; }
     @keyframes pulse-next {
       0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(65,225,20,0.5); }
       50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(65,225,20,0); }
@@ -1917,7 +1917,14 @@ function exportCanvasClean() {
     clipartObjects.forEach(function(c) {
       ctx.save();
       ctx.font = (c.size * scaleY) + 'px serif'; ctx.textAlign = 'left';
-      ctx.fillText(c.emoji, c.x * scaleX, (c.y + c.size) * scaleY);
+      var cW = c._w || c.size, cH = c._h || c.size;
+      if (c.rotation) {
+        ctx.translate((c.x + cW / 2) * scaleX, (c.y + cH / 2) * scaleY);
+        ctx.rotate(c.rotation);
+        ctx.fillText(c.emoji, (-cW / 2) * scaleX, (cH / 2) * scaleY);
+      } else {
+        ctx.fillText(c.emoji, c.x * scaleX, (c.y + c.size) * scaleY);
+      }
       ctx.restore();
     });
     return offscreen.toDataURL('image/png');
@@ -2129,7 +2136,14 @@ function exportCanvasClean() {
     ctx.textAlign = 'left';
     ctx.translate(-paX * scaleX, -paY * scaleY);
     ctx.scale(scaleX, scaleY);
-    ctx.fillText(c.emoji, c.x, c.y + c.size);
+    var cW = c._w || c.size, cH = c._h || c.size;
+    if (c.rotation) {
+      ctx.translate(c.x + cW / 2, c.y + cH / 2);
+      ctx.rotate(c.rotation);
+      ctx.fillText(c.emoji, -cW / 2, cH / 2);
+    } else {
+      ctx.fillText(c.emoji, c.x, c.y + c.size);
+    }
     ctx.restore();
   });
   // Lines
