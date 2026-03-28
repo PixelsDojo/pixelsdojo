@@ -274,6 +274,7 @@
                 <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                   <button onclick="window.open('/pages/<%= page.slug %>','_blank')" class="btn-action btn-view">👁️</button>
                   <button onclick="editPage(<%= page.id %>)" class="btn-action btn-edit">✏️ Edit</button>
+                  <button onclick="pushToDiscord(<%= page.id %>, <%- JSON.stringify(page.title||'') %>)" class="btn-action" style="background:rgba(88,101,242,0.2);border:1px solid rgba(88,101,242,0.5);color:#7289da;" title="Push to Discord">📣</button>
                   <button onclick="deletePage(<%= page.id %>, <%- JSON.stringify(page.title||'') %>)" class="btn-action btn-delete">🗑️</button>
                 </td>
               </tr>
@@ -843,6 +844,17 @@ function filterNPCs() {
 }
 
 // ── Delete page ────────────────────────────────────────────────
+function pushToDiscord(id, title) {
+  if (!confirm('Push "' + title + '" to Discord?')) return;
+  fetch('/admin/pages/' + id + '/push-discord', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) showToast('📣 Pushed to Discord!');
+    else showToast('❌ ' + (d.error || 'Discord push failed'), false);
+  })
+  .catch(function() { showToast('❌ Discord push failed', false); });
+}
+
 function deletePage(id, title) {
   if (!confirm('Delete "' + title + '"?')) return;
   fetch('/admin/pages/' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' } })
