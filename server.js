@@ -20,7 +20,9 @@ const bcrypt = require('bcrypt');
 const multer = require('multer');
 const fs = require('fs');
 const db = require('./database.js');
-const chatRoutes = require('./routes/chat');
+const chatRoutes   = require('./routes/chat');
+const merchRoutes  = require('./routes/merch');
+const rentalRoutes = require('./routes/rental');
 
 // Security imports
 const helmet = require('helmet');
@@ -119,15 +121,55 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://widgets.coingecko.com", "https://translate.google.com", "https://translate.googleapis.com", "https://translate-pa.googleapis.com", "https://platform.twitter.com", "https://syndication.twitter.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'",
+                  "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com",
+                  "https://widgets.coingecko.com",
+                  "https://translate.google.com", "https://translate.googleapis.com",
+                  "https://translate-pa.googleapis.com",
+                  "https://platform.twitter.com", "https://syndication.twitter.com",
+                  // Helio crypto payments
+                  "https://embed.hel.io", "https://*.hel.io"],
       scriptSrcAttr: ["'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://translate.googleapis.com", "https://www.gstatic.com"],
+      styleSrc: ["'self'", "'unsafe-inline'",
+                 "https://cdn.jsdelivr.net", "https://fonts.googleapis.com",
+                 "https://translate.googleapis.com", "https://www.gstatic.com",
+                 // Helio crypto payments
+                 "https://embed.hel.io", "https://*.hel.io"],
       imgSrc: ["'self'", "data:", "https:", "http:"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdnjs.cloudflare.com"],
-      connectSrc: ["'self'", "https://widgets.coingecko.com", "https://api.coingecko.com", "https://cdn.jsdelivr.net", "https://translate.googleapis.com", "https://translate-pa.googleapis.com", "https://*.googleapis.com", "https://platform.twitter.com", "https://syndication.twitter.com", "https://api.twitter.com"],
-      frameSrc: ["'self'", "https://translate.google.com", "https://translate.googleapis.com", "https://*.google.com", "https://platform.twitter.com", "https://syndication.twitter.com", "https://twitter.com"],
+      connectSrc: ["'self'",
+                   "https://widgets.coingecko.com", "https://api.coingecko.com",
+                   "https://cdn.jsdelivr.net",
+                   "https://translate.googleapis.com", "https://translate-pa.googleapis.com",
+                   "https://*.googleapis.com",
+                   "https://platform.twitter.com", "https://syndication.twitter.com",
+                   "https://api.twitter.com",
+                   // Ronin wallet + RPC
+                   "https://api.roninchain.com", "https://api-gateway.skymavis.com",
+                   "wss://api.roninchain.com", "wss://api-gateway.skymavis.com",
+                   "https://*.roninchain.com", "wss://*.roninchain.com",
+                   // Moralis NFT API
+                   "https://deep-index.moralis.io",
+                   // Printful
+                   "https://api.printful.com",
+                   // Helio crypto payments
+                   "https://embed.hel.io", "https://*.hel.io", "wss://*.hel.io",
+                   // Currency exchange rates
+                   "https://open.er-api.com",
+                   // NFT image CDNs
+                   "https://axiecdn.axieinfinity.com", "https://*.axieinfinity.com",
+                   "https://storage.googleapis.com", "https://*.skymavis.com",
+                   "https://wenmint.art", "https://*.wenmint.art"],
+      frameSrc: ["'self'",
+                 "https://translate.google.com", "https://translate.googleapis.com",
+                 "https://*.google.com",
+                 "https://platform.twitter.com", "https://syndication.twitter.com",
+                 "https://twitter.com",
+                 // Helio crypto payments
+                 "https://embed.hel.io", "https://*.hel.io"],
       workerSrc: ["'self'", "blob:"],
-      objectSrc: ["'none'"]
+      objectSrc: ["'none'"],
+      formAction: ["'self'", "https://www.payfast.co.za"]
     }
   },
   hsts: {
@@ -215,6 +257,29 @@ app.use(session({
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
   next();
+});
+
+// ─── Announcement Bar Middleware ──────────────────────────────────────────────
+// Fetches the announcement setting from DB on every request and makes it
+// available as res.locals.announcement in all EJS templates (including header).
+// Falls back to disabled silently if DB read fails — never breaks page load.
+app.use((req, res, next) => {
+  db.get(
+    'SELECT value FROM site_settings WHERE key = ?',
+    ['announcement'],
+    function(err, row) {
+      if (err || !row) {
+        res.locals.announcement = { message: '', link: '', enabled: false };
+        return next();
+      }
+      try {
+        res.locals.announcement = JSON.parse(row.value);
+      } catch (e) {
+        res.locals.announcement = { message: '', link: '', enabled: false };
+      }
+      next();
+    }
+  );
 });
 
 // Analytics: Track page views
@@ -1243,6 +1308,42 @@ app.get('/admin/maintenance-status', requireAdmin, (req, res) => {
   res.json({ enabled: isMaintenanceOn() });
 });
 
+// ─── Announcement Bar API ─────────────────────────────────────────────────────
+
+// GET /admin/api/announcement — returns current announcement setting
+app.get('/admin/api/announcement', requireAdmin, (req, res) => {
+  db.get('SELECT value FROM site_settings WHERE key = ?', ['announcement'], (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!row) return res.json({ message: '', link: '/merch-nft', enabled: false });
+    try {
+      res.json(JSON.parse(row.value));
+    } catch (e) {
+      res.json({ message: '', link: '/merch-nft', enabled: false });
+    }
+  });
+});
+
+// POST /admin/api/announcement — saves announcement setting
+app.post('/admin/api/announcement', requireAdmin, (req, res) => {
+  var message = (req.body.message || '').trim();
+  var link    = (req.body.link || '').trim();
+  var enabled = req.body.enabled === true || req.body.enabled === 'true';
+
+  var value = JSON.stringify({ message: message, link: link, enabled: enabled });
+
+  db.run(
+    'INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ' +
+    'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP',
+    ['announcement', value],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ success: true, message: message, link: link, enabled: enabled });
+    }
+  );
+});
+
+// keep the following line below (do not delete this comment — marker for str_replace safety);
+
 
 app.get('/admin/analytics', requireAdmin, (req, res) => {
   // All-time stats
@@ -1331,15 +1432,16 @@ app.get('/admin/analytics', requireAdmin, (req, res) => {
 app.get('/admin', requireAdmin, (req, res) => {
   db.all('SELECT * FROM npcs ORDER BY display_order ASC', [], (err, npcRows) => {
     if (err) return res.status(500).send('Error loading NPCs');
-
     db.all('SELECT * FROM pages ORDER BY created_at DESC', [], (err, pageRows) => {
       if (err) return res.status(500).send('Error loading pages');
-
-      res.render('admin', {
-        user: req.session.user,
-        npcs: npcRows,
-        pages: pageRows,
-        maintenanceOn: isMaintenanceOn()
+      db.all('SELECT * FROM featured_tweets ORDER BY week_number DESC, display_order ASC', [], (err, tweetRows) => {
+        res.render('admin', {
+          user: req.session.user,
+          npcs: npcRows,
+          pages: pageRows,
+          tweets: tweetRows || [],
+          maintenanceOn: isMaintenanceOn()
+        });
       });
     });
   });
@@ -1636,7 +1738,9 @@ app.get('/search', (req, res) => {
 });
 
 // Chatbot 
-app.use('/chat', chatRoutes);
+app.use('/chat',   chatRoutes);
+app.use('/merch',  merchRoutes);
+app.use('/rental', rentalRoutes);
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
 
