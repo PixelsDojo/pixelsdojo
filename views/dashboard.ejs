@@ -302,8 +302,10 @@
       }
     }
 
-    // Initialize Quill editor
-    document.addEventListener('DOMContentLoaded', function() {
+    // Quill lazy-init — identical to admin pattern.
+    // Modal MUST be visible before Quill is created, otherwise sticky never works.
+    function initQuillIfNeeded() {
+      if (quill) return;
       quill = new Quill('#quill-editor', {
         theme: 'snow',
         modules: {
@@ -319,30 +321,7 @@
           clipboard: { matchVisual: false }
         }
       });
-
-      // Force sticky toolbar via JS — CSS !important is not enough because
-      // Quill's own bundled stylesheet loads last and sets ql-container to
-      // overflow-y:auto, creating a scroll context that breaks position:sticky.
-      // Inline styles set via JS always win over any stylesheet.
-      var qlContainer = document.querySelector('#quill-editor .ql-container');
-      var qlToolbar   = document.querySelector('#quill-editor .ql-toolbar');
-      var qlEditor    = document.querySelector('#quill-editor .ql-editor');
-      if (qlContainer) qlContainer.style.cssText += ';overflow:visible';
-      if (qlToolbar) {
-        qlToolbar.style.position   = 'sticky';
-        qlToolbar.style.top        = '0';
-        qlToolbar.style.zIndex     = '10';
-        qlToolbar.style.background = '#f0f0f0';
-        qlToolbar.style.borderBottom = '2px solid #ccc';
-      }
-      if (qlEditor) {
-        qlEditor.style.background  = '#ffffff';
-        qlEditor.style.color       = '#000000';
-        qlEditor.style.minHeight   = '400px';
-        qlEditor.style.fontSize    = '1rem';
-        qlEditor.style.lineHeight  = '1.7';
-      }
-    });
+    }
 
     function showCreateModal() {
       isEditMode = false;
@@ -351,10 +330,11 @@
       document.getElementById('pageForm').reset();
       document.getElementById('pageId').value = '';
       document.getElementById('mainImagePreview').style.display = 'none';
-      quill.setContents([]);
       document.getElementById('slug').disabled = false;
       document.getElementById('pageModal').style.display = 'block';
-      toggleEventFields(); // Reset event fields visibility
+      initQuillIfNeeded();
+      quill.setContents([]);
+      toggleEventFields();
     }
 
     function closePageModal() {
@@ -392,6 +372,10 @@
           document.getElementById('eventLocation').value = page.event_location;
         }
         
+        // Show modal first, then init Quill — modal must be visible for sticky to work
+        document.getElementById('pageModal').style.display = 'block';
+        initQuillIfNeeded();
+
         // Set Quill content
         if (page.content) {
           quill.root.innerHTML = page.content;
@@ -399,8 +383,6 @@
 
         // Show/hide event fields based on category
         toggleEventFields();
-
-        document.getElementById('pageModal').style.display = 'block';
       } catch (error) {
         console.error('Error loading page:', error);
         alert('Failed to load page data');
