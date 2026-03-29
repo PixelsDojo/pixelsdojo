@@ -141,7 +141,7 @@
       gap:0.6rem;margin-bottom:1rem;
     }
     .nft-card {
-      background:#f7f4ff;border:2px solid rgba(101,0,255,0.15);border-radius:12px;
+      background:#111827;border:2px solid rgba(101,0,255,0.25);border-radius:12px;
       overflow:hidden;cursor:pointer;transition:all 0.2s;position:relative;
       box-shadow:0 2px 8px rgba(0,0,0,0.25);
     }
@@ -158,8 +158,8 @@
       display:flex;align-items:center;justify-content:center;font-size:2rem;
     }
     .nft-name {
-      padding:0.4rem 0.5rem;font-size:0.65rem;color:#5a4a7a;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f7f4ff;
+      padding:0.4rem 0.5rem;font-size:0.65rem;color:rgba(255,255,255,0.75);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#111827;
     }
     .nft-select-count { font-size:0.82rem;color:var(--cyan-light);margin-top:0.5rem; }
     .nft-select-count span { color:var(--yellow);font-weight:700; }
@@ -189,15 +189,15 @@
     }
     .currency-rate-note { font-size:0.6rem;color:rgba(255,255,255,0.2);margin-left:auto; }
     .product-option {
-      background:#f7f4ff;border:2px solid rgba(101,0,255,0.15);border-radius:14px;
+      background:#111827;border:2px solid rgba(101,0,255,0.25);border-radius:14px;
       padding:1.25rem;text-align:center;cursor:pointer;transition:all 0.2s;
       box-shadow:0 2px 8px rgba(0,0,0,0.25);
     }
     .product-option:hover { border-color:var(--cyan);transform:translateY(-3px); }
-    .product-option.selected { border-color:var(--cyan);background:#ede8ff;box-shadow:0 0 0 3px rgba(65,225,20,0.2); }
+    .product-option.selected { border-color:var(--cyan);background:rgba(0,255,255,0.08);box-shadow:0 0 0 3px rgba(65,225,20,0.2); }
     .product-option-icon { font-size:2.5rem;margin-bottom:0.5rem;display:block; }
-    .product-option-name { font-family:'Press Start 2P',monospace;font-size:0.72rem;color:#1a0533;margin-bottom:0.3rem;line-height:1.5; }
-    .product-option-sub { font-size:0.72rem;color:#5a4a7a; }
+    .product-option-name { font-family:'Press Start 2P',monospace;font-size:0.72rem;color:#ffffff;margin-bottom:0.3rem;line-height:1.5; }
+    .product-option-sub { font-size:0.72rem;color:rgba(255,255,255,0.55); }
     .product-option-price { margin-top:0.5rem;font-family:'Press Start 2P',monospace;font-size:0.75rem;color:var(--purple); }
 
     /* ── PRODUCT CATEGORIES ── */
@@ -398,7 +398,7 @@
     .form-group.full { grid-column:1/-1; }
     .form-group label { font-size:0.75rem;font-weight:600;color:var(--cyan-light);text-transform:uppercase;letter-spacing:0.06em; }
     .form-group input,.form-group select {
-      background:#f7f4ff;border:1.5px solid rgba(101,0,255,0.2);border-radius:8px;
+      background:#111827;border:1.5px solid rgba(101,0,255,0.2);border-radius:8px;
       padding:0.7rem 0.9rem;font-size:0.9rem;color:#1a0533;transition:border-color 0.2s;
       width:100%;font-family:inherit;
     }
@@ -1177,7 +1177,7 @@
             <div class="ctb-panel-row">
               <span class="ctb-label">Add sticker</span>
               <div class="clipart-grid" id="clipartGrid">
-                <button class="clipart-btn" onclick="addClipart('sunglasses')" title="Sunglasses">&#128526;</button>
+                <button class="clipart-btn" onclick="addClipart('sunglasses')" title="Sunglasses">&#128374;</button>
                 <button class="clipart-btn" onclick="addClipart('heart')" title="Heart">&#10084;</button>
                 <button class="clipart-btn" onclick="addClipart('star')" title="Star">&#11088;</button>
                 <button class="clipart-btn" onclick="addClipart('crown')" title="Crown">&#128081;</button>
@@ -1855,6 +1855,7 @@ var clipartRotateCX = 0, clipartRotateCY = 0;
 // ── LINE OBJECTS ──
 // Each line: {x1, y1, x2, y2, color, width}
 var lineObjects = [];
+var zCounter = 0; // increments each time any text/clipart/line is added — drives draw order
 var selectedLineIdx = -1;
 var draggingLineBody = false;
 var draggingLineEnd  = -1;  // 1 = start endpoint, 2 = end endpoint
@@ -1891,41 +1892,44 @@ function exportCanvasClean() {
         ctx.drawImage(obj.img, obj.x * scaleX, obj.y * scaleY, obj.w * scaleX, obj.h * scaleY);
       }
     });
-    // Text objects scaled to print size
-    textObjects.forEach(function(t) {
-      ctx.save();
-      ctx.font = (t.fontSize * scaleY) + 'px ' + t.fontFamily;
-      ctx.fillStyle = t.color; ctx.textAlign = 'left';
-      var hasOutlineE = t.outlineWidth && t.outlineWidth > 0;
-      if (hasOutlineE) { ctx.strokeStyle = t.outlineColor || '#000000'; ctx.lineWidth = t.outlineWidth * 2 * scaleY; ctx.lineJoin = 'round'; }
-      var lines = (t.text||'').split('\n');
-      var lineH = t.fontSize * 1.25;
-      var tH = lineH * lines.length;
-      if (t.rotation) {
-        var tW = t._w || 0;
-        ctx.translate(t.x * scaleX, (t.y + tH/2) * scaleY);
-        ctx.rotate(t.rotation);
-        if (hasOutlineE) lines.forEach(function(line, li) { ctx.strokeText(line, (-tW/2)*scaleX, (-tH/2 + (li+1)*lineH - lineH*0.25)*scaleY); });
-        lines.forEach(function(line, li) { ctx.fillText(line, (-tW/2)*scaleX, (-tH/2 + (li+1)*lineH - lineH*0.25)*scaleY); });
-      } else {
-        if (hasOutlineE) lines.forEach(function(line, li) { ctx.strokeText(line, t.x * scaleX, (t.y + (li+1)*lineH - lineH*0.25) * scaleY); });
-        lines.forEach(function(line, li) { ctx.fillText(line, t.x * scaleX, (t.y + (li+1)*lineH - lineH*0.25) * scaleY); });
+    // Text, Clipart — drawn in creation order (z)
+    var stkItems = [];
+    textObjects.forEach(function(t,i)    { stkItems.push({ type:'text',    idx:i, z: t.z || 0 }); });
+    clipartObjects.forEach(function(c,i) { stkItems.push({ type:'clipart', idx:i, z: c.z || 0 }); });
+    stkItems.sort(function(a,b){ return a.z - b.z; });
+    stkItems.forEach(function(item) {
+      if (item.type === 'text') {
+        var t = textObjects[item.idx]; if (!t) return;
+        ctx.save();
+        ctx.font = (t.fontSize * scaleY) + 'px ' + t.fontFamily;
+        ctx.fillStyle = t.color; ctx.textAlign = 'left';
+        var hasOutlineE = t.outlineWidth && t.outlineWidth > 0;
+        if (hasOutlineE) { ctx.strokeStyle=t.outlineColor||'#000000'; ctx.lineWidth=t.outlineWidth*2*scaleY; ctx.lineJoin='round'; }
+        var lines = (t.text||'').split('\n');
+        var lineH = t.fontSize * 1.25, tH = lineH * lines.length;
+        if (t.rotation) {
+          var tW = t._w || 0;
+          ctx.translate(t.x * scaleX, (t.y + tH/2) * scaleY); ctx.rotate(t.rotation);
+          if (hasOutlineE) lines.forEach(function(line,li){ ctx.strokeText(line,(-tW/2)*scaleX,(-tH/2+(li+1)*lineH-lineH*0.25)*scaleY); });
+          lines.forEach(function(line,li){ ctx.fillText(line,(-tW/2)*scaleX,(-tH/2+(li+1)*lineH-lineH*0.25)*scaleY); });
+        } else {
+          if (hasOutlineE) lines.forEach(function(line,li){ ctx.strokeText(line,t.x*scaleX,(t.y+(li+1)*lineH-lineH*0.25)*scaleY); });
+          lines.forEach(function(line,li){ ctx.fillText(line,t.x*scaleX,(t.y+(li+1)*lineH-lineH*0.25)*scaleY); });
+        }
+        ctx.restore();
+      } else if (item.type === 'clipart') {
+        var c = clipartObjects[item.idx]; if (!c) return;
+        ctx.save();
+        ctx.font = (c.size * scaleY) + 'px serif'; ctx.textAlign = 'left';
+        var cW2 = c._w || c.size, cH2 = c._h || c.size;
+        if (c.rotation) {
+          ctx.translate((c.x + cW2/2) * scaleX, (c.y + cH2/2) * scaleY); ctx.rotate(c.rotation);
+          ctx.fillText(c.emoji, (-cW2/2)*scaleX, (cH2/2)*scaleY);
+        } else {
+          ctx.fillText(c.emoji, c.x * scaleX, (c.y + c.size) * scaleY);
+        }
+        ctx.restore();
       }
-      ctx.restore();
-    });
-    // Clipart scaled to print size
-    clipartObjects.forEach(function(c) {
-      ctx.save();
-      ctx.font = (c.size * scaleY) + 'px serif'; ctx.textAlign = 'left';
-      var cW = c._w || c.size, cH = c._h || c.size;
-      if (c.rotation) {
-        ctx.translate((c.x + cW / 2) * scaleX, (c.y + cH / 2) * scaleY);
-        ctx.rotate(c.rotation);
-        ctx.fillText(c.emoji, (-cW / 2) * scaleX, (cH / 2) * scaleY);
-      } else {
-        ctx.fillText(c.emoji, c.x * scaleX, (c.y + c.size) * scaleY);
-      }
-      ctx.restore();
     });
     return offscreen.toDataURL('image/png');
   }
@@ -2104,61 +2108,58 @@ function exportCanvasClean() {
 
   ctx.restore(); // end translate+scale
 
-  // Text — positions are already in canvas coordinates (scale handles mapping)
-  textObjects.forEach(function(t) {
-    ctx.save();
-    ctx.font = t.fontSize + 'px ' + t.fontFamily;
-    ctx.fillStyle = t.color;
-    ctx.textAlign = 'left';
-    ctx.translate(-paX * scaleX, -paY * scaleY);
-    ctx.scale(scaleX, scaleY);
-    var hasOutlineR = t.outlineWidth && t.outlineWidth > 0;
-    if (hasOutlineR) { ctx.strokeStyle = t.outlineColor || '#000000'; ctx.lineWidth = t.outlineWidth * 2; ctx.lineJoin = 'round'; }
-    var lines = (t.text||'').split('\n');
-    var lineH = t.fontSize * 1.25;
-    var tW = t._w || 0;
-    var tH = lineH * lines.length;
-    if (t.rotation) {
-      var tx3 = t.x + tW / 2, ty3 = t.y + tH / 2;
-      ctx.translate(tx3, ty3); ctx.rotate(t.rotation);
-      if (hasOutlineR) lines.forEach(function(line, li) { ctx.strokeText(line, -tW/2, -tH/2 + (li+1)*lineH - lineH*0.25); });
-      lines.forEach(function(line, li) { ctx.fillText(line, -tW/2, -tH/2 + (li+1)*lineH - lineH*0.25); });
-    } else {
-      if (hasOutlineR) lines.forEach(function(line, li) { ctx.strokeText(line, t.x, t.y + (li+1)*lineH - lineH*0.25); });
-      lines.forEach(function(line, li) { ctx.fillText(line, t.x, t.y + (li+1)*lineH - lineH*0.25); });
+  // Text, Clipart, Lines — drawn in creation order (z)
+  var expItems = [];
+  textObjects.forEach(function(t,i)    { expItems.push({ type:'text',    idx:i, z: t.z  || 0 }); });
+  clipartObjects.forEach(function(c,i) { expItems.push({ type:'clipart', idx:i, z: c.z  || 0 }); });
+  lineObjects.forEach(function(ln,i)   { expItems.push({ type:'line',    idx:i, z: ln.z || 0 }); });
+  expItems.sort(function(a,b){ return a.z - b.z; });
+
+  expItems.forEach(function(item) {
+    if (item.type === 'text') {
+      var t = textObjects[item.idx]; if (!t) return;
+      ctx.save();
+      ctx.font = t.fontSize + 'px ' + t.fontFamily;
+      ctx.fillStyle = t.color; ctx.textAlign = 'left';
+      ctx.translate(-paX * scaleX, -paY * scaleY);
+      ctx.scale(scaleX, scaleY);
+      var hasOutlineR = t.outlineWidth && t.outlineWidth > 0;
+      if (hasOutlineR) { ctx.strokeStyle=t.outlineColor||'#000000'; ctx.lineWidth=t.outlineWidth*2; ctx.lineJoin='round'; }
+      var lines = (t.text||'').split('\n');
+      var lineH = t.fontSize * 1.25;
+      var tW = t._w || 0, tH = lineH * lines.length;
+      if (t.rotation) {
+        ctx.translate(t.x + tW/2, t.y + tH/2); ctx.rotate(t.rotation);
+        if (hasOutlineR) lines.forEach(function(line,li){ ctx.strokeText(line,-tW/2,-tH/2+(li+1)*lineH-lineH*0.25); });
+        lines.forEach(function(line,li){ ctx.fillText(line,-tW/2,-tH/2+(li+1)*lineH-lineH*0.25); });
+      } else {
+        if (hasOutlineR) lines.forEach(function(line,li){ ctx.strokeText(line,t.x,t.y+(li+1)*lineH-lineH*0.25); });
+        lines.forEach(function(line,li){ ctx.fillText(line,t.x,t.y+(li+1)*lineH-lineH*0.25); });
+      }
+      ctx.restore();
+    } else if (item.type === 'clipart') {
+      var c = clipartObjects[item.idx]; if (!c) return;
+      ctx.save();
+      ctx.font = c.size + 'px serif'; ctx.textAlign = 'left';
+      ctx.translate(-paX * scaleX, -paY * scaleY);
+      ctx.scale(scaleX, scaleY);
+      var cW = c._w || c.size, cH = c._h || c.size;
+      if (c.rotation) {
+        ctx.translate(c.x + cW/2, c.y + cH/2); ctx.rotate(c.rotation);
+        ctx.fillText(c.emoji, -cW/2, cH/2);
+      } else {
+        ctx.fillText(c.emoji, c.x, c.y + c.size);
+      }
+      ctx.restore();
+    } else if (item.type === 'line') {
+      var ln = lineObjects[item.idx]; if (!ln) return;
+      ctx.save();
+      ctx.translate(-paX * scaleX, -paY * scaleY);
+      ctx.scale(scaleX, scaleY);
+      ctx.strokeStyle=ln.color||'#ffffff'; ctx.lineWidth=ln.width||3; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(ln.x1,ln.y1); ctx.lineTo(ln.x2,ln.y2); ctx.stroke();
+      ctx.restore();
     }
-    ctx.restore();
-  });
-  // Clipart
-  clipartObjects.forEach(function(c) {
-    ctx.save();
-    ctx.font = c.size + 'px serif';
-    ctx.textAlign = 'left';
-    ctx.translate(-paX * scaleX, -paY * scaleY);
-    ctx.scale(scaleX, scaleY);
-    var cW = c._w || c.size, cH = c._h || c.size;
-    if (c.rotation) {
-      ctx.translate(c.x + cW / 2, c.y + cH / 2);
-      ctx.rotate(c.rotation);
-      ctx.fillText(c.emoji, -cW / 2, cH / 2);
-    } else {
-      ctx.fillText(c.emoji, c.x, c.y + c.size);
-    }
-    ctx.restore();
-  });
-  // Lines
-  lineObjects.forEach(function(ln) {
-    ctx.save();
-    ctx.translate(-paX * scaleX, -paY * scaleY);
-    ctx.scale(scaleX, scaleY);
-    ctx.strokeStyle = ln.color || '#ffffff';
-    ctx.lineWidth   = ln.width || 3;
-    ctx.lineCap     = 'round';
-    ctx.beginPath();
-    ctx.moveTo(ln.x1, ln.y1);
-    ctx.lineTo(ln.x2, ln.y2);
-    ctx.stroke();
-    ctx.restore();
   });
   return offscreen.toDataURL('image/png');
 }
@@ -2511,7 +2512,7 @@ function inLineEndpoint(p, ln) {
 }
 
 var CLIPART_MAP = {
-  sunglasses:'😎', heart:'❤️', star:'⭐', crown:'👑', fire:'🔥',
+  sunglasses:'🕶️', heart:'❤️', star:'⭐', crown:'👑', fire:'🔥',
   lightning:'⚡', kiss:'💋', diamond:'💎', rocket:'🚀',
   '100':'💯', money:'💰', alien:'👽', skull:'💀', rainbow:'🌈', wave:'👋',
   emptyspeech:'🗨️', shout:'🗯️', thought:'💭'
@@ -2524,7 +2525,7 @@ function addClipart(key) {
   var cx = preview ? (preview.area.left + preview.area.width  / 2) * cW - 24 : cW / 2 - 24;
   var cy = preview ? (preview.area.top  + preview.area.height / 2) * cH - 24 : cH / 2 - 24;
   pushUndo();
-  clipartObjects.push({ emoji:emoji, x:cx, y:cy, size:48, _w:48, _h:48 });
+  clipartObjects.push({ emoji:emoji, x:cx, y:cy, size:48, _w:48, _h:48, z: ++zCounter });
   selectedClipartIdx = clipartObjects.length - 1;
   document.getElementById('btnDeleteText').style.display = 'inline-flex';
   drawCanvas();
@@ -2980,55 +2981,109 @@ function drawCanvas() {
     }
   });
 
-  // ── LAYER 4: Text objects ──
-  textObjects.forEach(function(t,i) {
+  // ── LAYERS 4-5b: Text, Clipart, Lines — drawn in creation order (z) ──
+  // First pass: measure all text so _w/_h are accurate for selection handles
+  textObjects.forEach(function(t) {
     ctx.save();
-    ctx.font=t.fontSize+'px '+t.fontFamily; ctx.fillStyle=t.color; ctx.textAlign='left';
-    // Multi-line support: split on \n
+    ctx.font = t.fontSize + 'px ' + t.fontFamily;
     var lines = (t.text||'').split('\n');
     var lineH = t.fontSize * 1.25;
     t._w = lines.reduce(function(mx,l){ return Math.max(mx, ctx.measureText(l).width); }, 0);
     t._h = lineH * lines.length;
-    var rot = t.rotation || 0;
-    var tx = t.x + t._w/2, ty = t.y + t._h/2;
-    // Outline: draw stroke before fill so fill sits on top
-    var hasOutline = t.outlineWidth && t.outlineWidth > 0;
-    if (hasOutline) {
-      ctx.strokeStyle = t.outlineColor || '#000000';
-      ctx.lineWidth   = t.outlineWidth * 2; // stroke is centred on path, so double for outer width
-      ctx.lineJoin    = 'round';
-    }
-    if (rot) {
-      ctx.translate(tx, ty); ctx.rotate(rot);
-      if (hasOutline) lines.forEach(function(line, li) { ctx.strokeText(line, -t._w/2, -t._h/2 + (li+1)*lineH - lineH*0.25); });
-      lines.forEach(function(line, li) { ctx.fillText(line, -t._w/2, -t._h/2 + (li+1)*lineH - lineH*0.25); });
-    } else {
-      if (hasOutline) lines.forEach(function(line, li) { ctx.strokeText(line, t.x, t.y + (li+1)*lineH - lineH*0.25); });
-      lines.forEach(function(line, li) { ctx.fillText(line, t.x, t.y + (li+1)*lineH - lineH*0.25); });
-    }
-    if (i===selectedTextIdx) {
-      // Selection box — screen-space (not rotated) for easy hit testing
-      ctx.restore(); ctx.save();
-      ctx.strokeStyle='rgba(237,255,132,0.9)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
-      ctx.strokeRect(t.x-4,t.y-4,t._w+8,t._h+10); ctx.setLineDash([]);
-      // Resize handle — bottom-right
-      ctx.fillStyle='#00ffff'; ctx.fillRect(t.x+t._w+4,t.y+t._h-4,12,12);
-      // Rotate handle — top-right (yellow circle with ↻)
-      ctx.fillStyle='#edff84';
-      ctx.beginPath(); ctx.arc(t.x+t._w+10, t.y-10, 9, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center';
-      ctx.fillText('↻', t.x+t._w+10, t.y-6);
-      ctx.fillStyle='rgba(237,255,132,0.85)'; ctx.font='8px sans-serif'; ctx.textAlign='left';
-      ctx.fillText('double-click to edit', t.x, t.y-22);
-    }
     ctx.restore();
   });
 
-  // ── LAYER 5: Clipart ──
-  drawClipart(ctx);
+  // Build unified scene list sorted by z (objects without z get 0 — render first)
+  var sceneItems = [];
+  textObjects.forEach(function(t,i)    { sceneItems.push({ type:'text',    idx:i, z: t.z || 0 }); });
+  clipartObjects.forEach(function(c,i) { sceneItems.push({ type:'clipart', idx:i, z: c.z || 0 }); });
+  lineObjects.forEach(function(ln,i)   { sceneItems.push({ type:'line',    idx:i, z: ln.z || 0 }); });
+  sceneItems.sort(function(a,b){ return a.z - b.z; });
 
-  // ── LAYER 5b: Lines ──
-  drawLines(ctx);
+  // Draw each item in z order
+  sceneItems.forEach(function(item) {
+    if (item.type === 'text') {
+      var t = textObjects[item.idx];
+      if (!t) return;
+      ctx.save();
+      ctx.font=t.fontSize+'px '+t.fontFamily; ctx.fillStyle=t.color; ctx.textAlign='left';
+      var lines = (t.text||'').split('\n');
+      var lineH = t.fontSize * 1.25;
+      var rot = t.rotation || 0;
+      var tx = t.x + t._w/2, ty = t.y + t._h/2;
+      var hasOutline = t.outlineWidth && t.outlineWidth > 0;
+      if (hasOutline) { ctx.strokeStyle=t.outlineColor||'#000000'; ctx.lineWidth=t.outlineWidth*2; ctx.lineJoin='round'; }
+      if (rot) {
+        ctx.translate(tx,ty); ctx.rotate(rot);
+        if (hasOutline) lines.forEach(function(line,li){ ctx.strokeText(line,-t._w/2,-t._h/2+(li+1)*lineH-lineH*0.25); });
+        lines.forEach(function(line,li){ ctx.fillText(line,-t._w/2,-t._h/2+(li+1)*lineH-lineH*0.25); });
+      } else {
+        if (hasOutline) lines.forEach(function(line,li){ ctx.strokeText(line,t.x,t.y+(li+1)*lineH-lineH*0.25); });
+        lines.forEach(function(line,li){ ctx.fillText(line,t.x,t.y+(li+1)*lineH-lineH*0.25); });
+      }
+      ctx.restore();
+    } else if (item.type === 'clipart') {
+      var c = clipartObjects[item.idx];
+      if (!c) return;
+      ctx.save();
+      ctx.font = c.size + 'px serif'; ctx.textAlign = 'left';
+      c._w = c.size; c._h = c.size;
+      if (c.rotation) {
+        ctx.translate(c.x + c._w/2, c.y + c._h/2);
+        ctx.rotate(c.rotation);
+        ctx.fillText(c.emoji, -c._w/2, c._h/2);
+      } else {
+        ctx.fillText(c.emoji, c.x, c.y + c.size);
+      }
+      ctx.restore();
+    } else if (item.type === 'line') {
+      var ln = lineObjects[item.idx];
+      if (!ln) return;
+      ctx.save();
+      ctx.strokeStyle = ln.color || '#ffffff';
+      ctx.lineWidth   = ln.width || 3;
+      ctx.lineCap     = 'round';
+      ctx.beginPath(); ctx.moveTo(ln.x1, ln.y1); ctx.lineTo(ln.x2, ln.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  // Selection handles — always drawn on top regardless of z order
+  if (selectedTextIdx > -1 && textObjects[selectedTextIdx]) {
+    var t = textObjects[selectedTextIdx];
+    ctx.save();
+    ctx.strokeStyle='rgba(237,255,132,0.9)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+    ctx.strokeRect(t.x-4,t.y-4,t._w+8,t._h+10); ctx.setLineDash([]);
+    ctx.fillStyle='#00ffff'; ctx.fillRect(t.x+t._w+4,t.y+t._h-4,12,12);
+    ctx.fillStyle='#edff84';
+    ctx.beginPath(); ctx.arc(t.x+t._w+10,t.y-10,9,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('↻',t.x+t._w+10,t.y-6);
+    ctx.fillStyle='rgba(237,255,132,0.85)'; ctx.font='8px sans-serif'; ctx.textAlign='left';
+    ctx.fillText('double-click to edit',t.x,t.y-22);
+    ctx.restore();
+  }
+  if (selectedClipartIdx > -1 && clipartObjects[selectedClipartIdx]) {
+    var c = clipartObjects[selectedClipartIdx];
+    ctx.save();
+    ctx.strokeStyle='rgba(237,255,132,0.9)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+    ctx.strokeRect(c.x-4,c.y-4,c._w+8,c._h+10); ctx.setLineDash([]);
+    ctx.fillStyle='#00ffff'; ctx.fillRect(c.x+c._w+4,c.y+c._h-4,12,12);
+    ctx.fillStyle='#edff84';
+    ctx.beginPath(); ctx.arc(c.x+c._w+10,c.y-10,9,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('↻',c.x+c._w+10,c.y-6);
+    ctx.restore();
+  }
+  if (typeof selectedLineIdx !== 'undefined' && selectedLineIdx > -1 && lineObjects[selectedLineIdx]) {
+    var ln = lineObjects[selectedLineIdx];
+    ctx.save();
+    ctx.fillStyle='#00ffff';
+    ctx.beginPath(); ctx.arc(ln.x1,ln.y1,6,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ln.x2,ln.y2,6,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
 
   // LAYER 6: Product image OVERLAY
   // allover (beanie): die-cut guide at high opacity
@@ -3165,7 +3220,7 @@ function addTextToCanvas() {
   var sx = (a.left + a.width  / 2) * cW - 40;
   var sy = (a.top  + a.height / 2) * cH - size / 2;
   pushUndo();
-  textObjects.push({text:txt,x:sx,y:sy,fontSize:size,fontFamily:font,color:color,outlineWidth:outlineWidth,outlineColor:outlineColor,rotation:0,_w:0,_h:size});
+  textObjects.push({text:txt,x:sx,y:sy,fontSize:size,fontFamily:font,color:color,outlineWidth:outlineWidth,outlineColor:outlineColor,rotation:0,_w:0,_h:size,z:++zCounter});
   selectedTextIdx=textObjects.length-1;
   document.getElementById('btnDeleteText').style.display='inline-flex';
   if (state.product==='stickers'){drawStickerCanvas();}else{drawCanvas();}
@@ -3342,7 +3397,7 @@ function cvsClick(e){
       var color = document.getElementById('lineColorPicker') ? document.getElementById('lineColorPicker').value : '#ffffff';
       var width = document.getElementById('lineWidthPicker') ? parseInt(document.getElementById('lineWidthPicker').value) : 3;
       pushUndo();
-      lineObjects.push({ x1: lineDrawStart.x, y1: lineDrawStart.y, x2: p.x, y2: p.y, color: color, width: width });
+      lineObjects.push({ x1: lineDrawStart.x, y1: lineDrawStart.y, x2: p.x, y2: p.y, color: color, width: width, z: ++zCounter });
       selectedLineIdx = lineObjects.length - 1;
       document.getElementById('btnDeleteText').style.display = 'inline-flex';
       cancelLineDraw();
