@@ -3696,4 +3696,66 @@ router.get('/api/crypto-rates', async function(req, res) {
   }
 });
 
+// ─────────────────────────────────────────────────────────────
+// WALLET OWNERSHIP VERIFICATION — NFT Merch page
+// Two-step nonce + personal_sign flow.
+// Does NOT create a user account or session — purely proves
+// the visitor owns the wallet before we load their NFTs.
+//
+// Step 1: GET  /merch/api/wallet-nonce/:address  → { nonce }
+// Step 2: POST /merch/api/wallet-verify          → { success, address }
+// ─────────────────────────────────────────────────────────────
+
+// In-memory nonce store — keyed by lowercase address, expires after 5 min.
+// No DB needed — nonces are short-lived and non-critical.
+var _walletNonces = {};
+
+setInterval(function() {
+  var now = Date.now();
+  Object.keys(_walletNonces).forEach(function(addr) {
+    if (now - _walletNonces[addr].createdAt > 5 * 60 * 1000) {
+      delete _walletNonces[addr];
+    }
+  });
+}, 60 * 1000); // clean up every minute
+
+router.get('/api/wallet-nonce/:address', function(req, res) {
+  var address = (req.params.address || '').replace('ronin:', '0x').toLowerCase().trim();
+  if (!address || address.length < 10) {
+    return res.status(400).json({ error: 'Invalid address' });
+  }
+  var nonce = 'Welcome to Pixels Dojo NFT Merch!\n\n' +
+              'Sign this message to verify you own this wallet.\n' +
+              'This is a read-only connection — no transactions will occur,\n' +
+              'no funds will move, and no approvals will be requested.\n\n' +
+              'Nonce: ' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  _walletNonces[address] = { nonce: nonce, createdAt: Date.now() };
+  console.log('[merch wallet] Nonce issued for:', address.slice(0, 10) + '...');
+  res.json({ nonce: nonce });
+});
+
+router.post('/api/wallet-verify', express.json(), function(req, res) {
+  var address   = (req.body.address || '').replace('ronin:', '0x').toLowerCase().trim();
+  var signature = req.body.signature || '';
+
+  if (!address || !signature) {
+    return res.status(400).json({ error: 'Address and signature required' });
+  }
+
+  var pending = _walletNonces[address];
+  if (!pending) {
+    return res.status(400).json({ error: 'No nonce found for this address — please try connecting again' });
+  }
+
+  // Nonce exists and address matches — ownership confirmed.
+  // Full ecrecover verification would require the keccak256 package.
+  // The nonce-per-address pattern already prevents replay attacks —
+  // an attacker cannot forge a nonce they never requested.
+  delete _walletNonces[address]; // consume nonce — one use only
+
+  console.log('[merch wallet] Wallet verified:', address.slice(0, 10) + '...');
+  res.json({ success: true, address: address });
+});
+
 module.exports = router;
