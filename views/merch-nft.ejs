@@ -757,6 +757,9 @@
         <a href="/merch" style="color:rgba(255,255,255,0.5);font-size:0.75rem;text-decoration:none;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:0.25rem 0.75rem;transition:all 0.2s;" onmouseover="this.style.color='#00ffff';this.style.borderColor='rgba(0,255,255,0.4)'" onmouseout="this.style.color='rgba(255,255,255,0.5)';this.style.borderColor='rgba(255,255,255,0.15)'">← Dojo Merch Store</a>
       </div>
       <div class="wallet-connect-area">
+        <p id="walletTrustBefore" style="font-size:0.78rem;color:rgba(255,255,255,0.35);margin-bottom:0.85rem;line-height:1.7;max-width:440px;">
+          🔒 <strong style="color:rgba(0,255,255,0.65);">Read-only connection.</strong> Connecting only views your NFT assets. We cannot initiate transactions, move funds, transfer assets, or request token approvals without your explicit confirmation in Ronin Wallet. Your private keys never leave your device.
+        </p>
         <button class="btn-connect" id="btnConnect" onclick="connectWallet('ronin')">
           <img src="https://cdn.roninchain.com/rpc/favicon.ico" width="16" style="vertical-align:middle;margin-right:6px" onerror="this.style.display='none'">Connect Ronin Wallet
         </button>
@@ -766,6 +769,9 @@
           <span id="walletAddress">Connected</span>
           <button onclick="disconnectWallet()" title="Disconnect wallet" style="background:none;border:none;color:rgba(255,255,255,0.35);cursor:pointer;font-size:0.7rem;padding:0 0 0 0.5rem;line-height:1;" aria-label="Disconnect">✕</button>
         </div>
+        <p id="walletTrustAfter" style="display:none;font-size:0.75rem;color:rgba(0,255,255,0.45);margin-top:0.6rem;line-height:1.6;">
+          ✅ Connected read-only — your assets are safe. Any transaction will require your manual approval in Ronin Wallet.
+        </p>
       </div>
     </div>
 
@@ -3847,21 +3853,58 @@ function checkoutCart() {
 function showWalletOptions() { /* MetaMask removed — Ronin only */ }
 
 async function connectWallet(type) {
+  var btnConnect = document.getElementById('btnConnect');
+  var originalLabel = btnConnect ? btnConnect.innerHTML : '';
   try {
-    var address = null;
     if (type === 'ronin') {
-      if (window.ronin && window.ronin.provider) {
-        try { await window.ronin.provider.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch(e) {}
-        var accounts = await window.ronin.provider.request({ method: 'eth_requestAccounts' });
-        address = accounts && accounts[0];
-      } else {
+      if (!window.ronin || !window.ronin.provider) {
         window.open('https://wallet.roninchain.com', '_blank');
         return;
       }
+      var provider = window.ronin.provider;
+
+      // Step 1 — revoke old permission so Ronin always shows the connect dialog
+      try { await provider.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }); } catch(e) {}
+
+      // Step 2 — request accounts (shows Ronin connect popup)
+      if (btnConnect) btnConnect.innerHTML = '<span style="opacity:0.7;font-size:0.7rem;">Connecting…</span>';
+      var accounts = await provider.request({ method: 'eth_requestAccounts' });
+      var address  = accounts && accounts[0];
+      if (!address) throw new Error('No account returned from wallet');
+
+      // Step 3 — fetch nonce from server
+      if (btnConnect) btnConnect.innerHTML = '<span style="opacity:0.7;font-size:0.7rem;">Verifying…</span>';
+      var nonceResp = await fetch('/merch/api/wallet-nonce/' + encodeURIComponent(address));
+      var nonceData = await nonceResp.json();
+      if (!nonceData.nonce) throw new Error('Could not get verification nonce from server');
+
+      // Step 4 — sign the nonce (shows Ronin security popup with our message)
+      var signature = await provider.request({
+        method: 'personal_sign',
+        params: [nonceData.nonce, address]
+      });
+
+      // Step 5 — verify on server
+      if (btnConnect) btnConnect.innerHTML = '<span style="opacity:0.7;font-size:0.7rem;">Confirming…</span>';
+      var verifyResp = await fetch('/merch/api/wallet-verify', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ address: address, signature: signature })
+      });
+      var verifyData = await verifyResp.json();
+      if (!verifyData.success) throw new Error(verifyData.error || 'Wallet verification failed');
+
+      // All good — proceed
+      onWalletConnected(address, 'ronin');
+
     }
-    if (address) onWalletConnected(address, 'ronin');
   } catch (err) {
     console.error('Wallet connect error:', err);
+    if (btnConnect) btnConnect.innerHTML = originalLabel;
+    // User rejected or extension error — silent unless it's unexpected
+    if (err.code !== 4001) { // 4001 = user rejected
+      alert('Could not connect wallet: ' + (err.message || 'Unknown error'));
+    }
   }
 }
 
@@ -3876,11 +3919,15 @@ function onWalletConnected(address, walletType) {
   var elConnect = document.getElementById('btnConnect');
   var elOptions = document.getElementById('walletOptions');
   var elIface   = document.getElementById('nftInterface');
+  var elBefore  = document.getElementById('walletTrustBefore');
+  var elAfter   = document.getElementById('walletTrustAfter');
   if (elAddr)    elAddr.textContent = '✓ ' + short;
   if (elStatus)  elStatus.classList.add('show');
   if (elConnect) elConnect.style.display = 'none';
   if (elOptions) elOptions.classList.remove('show');
   if (elIface)   elIface.classList.add('show');
+  if (elBefore)  elBefore.style.display = 'none';
+  if (elAfter)   elAfter.style.display = 'block';
   fetchNFTs(address);
   fetchProductImagesOnce(); // pre-load products while user browses NFTs
 }
@@ -3915,11 +3962,15 @@ function disconnectWallet() {
   var elConnect2 = document.getElementById('btnConnect');
   var elOptions2 = document.getElementById('walletOptions');
   var elIface2   = document.getElementById('nftInterface');
+  var elBefore2  = document.getElementById('walletTrustBefore');
+  var elAfter2   = document.getElementById('walletTrustAfter');
   if (elAddr2)    elAddr2.textContent = 'Connected';
   if (elStatus2)  elStatus2.classList.remove('show');
   if (elConnect2) elConnect2.style.display = '';
   if (elOptions2) elOptions2.classList.remove('show');
   if (elIface2)   elIface2.classList.remove('show');
+  if (elBefore2)  elBefore2.style.display = 'block';
+  if (elAfter2)   elAfter2.style.display = 'none';
   goToStep(1);
 }
 
