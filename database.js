@@ -1,8 +1,21 @@
 const sqlite3 = require('sqlite3').verbose();
-const bcrypt = require('bcrypt');
+const bcrypt  = require('bcrypt');
+const fs      = require('fs');
+const path    = require('path');
 
-// Use persistent file on Railway (/app/data is our mounted volume)
-const dbPath = process.env.NODE_ENV === 'production' ? '/app/data/pixels-dojo.db' : './pixels-dojo.db';
+// Ensure the persistent data directory exists BEFORE opening the DB.
+// On Railway, /app/data is the mounted volume but the directory may not
+// exist on the very first boot — without this, SQLite throws CANTOPEN,
+// Node exits, Railway restarts it, and a brand new empty DB is created
+// wiping all data on every fresh deploy.
+const isProd  = process.env.NODE_ENV === 'production';
+const dataDir = '/app/data';
+if (isProd && !fs.existsSync(dataDir)) {
+  try { fs.mkdirSync(dataDir, { recursive: true }); console.log('Created data dir:', dataDir); }
+  catch(e) { console.warn('Could not create data dir:', e.message); }
+}
+
+const dbPath = isProd ? '/app/data/pixels-dojo.db' : './pixels-dojo.db';
 
 const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
