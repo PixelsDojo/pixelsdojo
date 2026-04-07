@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delegate Rentals — Pixels Dojo</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="preload" href="/rental/api/listings" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    .rental-wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+    .mode-switcher { display: inline-flex; align-items: center; gap: 0; background: rgba(0,0,0,0.3); border: 1px solid rgba(124,58,237,0.3); border-radius: 30px; padding: 3px; margin-bottom: 2rem; }
+    .mode-btn { font-size: 0.82rem; font-weight: 600; padding: 0.45rem 1.25rem; border-radius: 24px; border: none; cursor: pointer; transition: all 0.2s; text-decoration: none; display: inline-block; white-space: nowrap; }
+    .mode-btn.active   { background: #c084fc; color: #0a0e1a; }
+    .mode-btn.inactive { background: transparent; color: rgba(255,255,255,0.45); }
+    .mode-btn.inactive:hover { color: rgba(255,255,255,0.85); }
+
+    .rental-page-header { background: linear-gradient(135deg, var(--dark-bg) 0%, #100a28 50%, var(--card-bg) 100%); border-bottom: 1px solid rgba(124,58,237,0.2); padding: 2.5rem 2rem; }
+    .rental-page-header-inner { max-width: 1100px; margin: 0 auto; }
+    .rental-eyebrow { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; color: #c084fc; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+    .rental-eyebrow::before { content: ''; width: 20px; height: 1px; background: #c084fc; }
+    .rental-page-title { font-family: 'Press Start 2P', monospace; font-size: clamp(0.85rem, 2vw, 1.25rem); color: #fff; line-height: 1.8; margin-bottom: 0.75rem; }
+    .rental-page-title span { color: var(--yellow); }
+    .rental-page-sub { color: rgba(255,255,255,0.65); font-size: 0.95rem; line-height: 1.8; margin-bottom: 1.25rem; max-width: 580px; }
+
+    .advantage-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .adv-pill { font-size: 0.82rem; padding: 0.3rem 0.85rem; border-radius: 20px; }
+    .adv-pill.green  { background: rgba(65,225,20,0.1);  border: 1px solid rgba(65,225,20,0.25);  color: #41e114; }
+    .adv-pill.purple { background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.3);  color: #c084fc; }
+    .adv-pill.cyan   { background: rgba(0,255,255,0.08); border: 1px solid rgba(0,255,255,0.2);   color: var(--cyan); }
+
+    .auth-gate { display: inline-flex; align-items: center; gap: 0.75rem; background: rgba(124,58,237,0.08); border: 1px solid rgba(124,58,237,0.25); border-radius: 12px; padding: 0.85rem 1.25rem; font-size: 0.88rem; color: rgba(255,255,255,0.55); flex-wrap: wrap; }
+    .btn-login-rent { background: #c084fc; color: #0a0e1a; font-family: 'Press Start 2P', monospace; font-size: 0.6rem; padding: 0.75rem 1.5rem; border-radius: 50px; border: none; cursor: pointer; text-decoration: none; display: inline-block; transition: all 0.2s; }
+    .btn-login-rent:hover { background: var(--yellow); color: #0a0e1a; }
+    .wallet-connected-bar { display: none; align-items: center; gap: 0.75rem; background: rgba(124,58,237,0.08); border: 1px solid rgba(124,58,237,0.25); border-radius: 50px; padding: 0.45rem 1rem; font-size: 0.85rem; color: #c084fc; }
+    .wallet-connected-bar.show { display: flex; }
+    .wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: #41e114; animation: pulse-dot 2s infinite; }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    .btn-connect-wallet { background: #c084fc; color: #0a0e1a; font-family: 'Press Start 2P', monospace; font-size: 0.6rem; padding: 0.75rem 1.5rem; border-radius: 50px; border: none; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-connect-wallet:hover { background: var(--yellow); transform: translateY(-2px); }
+    .trust-note { font-size: 0.78rem; color: rgba(255,255,255,0.3); margin-top: 0.5rem; }
+    .trust-note strong { color: rgba(192,132,252,0.6); }
+
+    /* How it works — purple theme */
+    .how-section { background: rgba(124,58,237,0.03); border-top: 1px solid rgba(124,58,237,0.12); border-bottom: 1px solid rgba(124,58,237,0.12); padding: 2rem; }
+    .how-inner { max-width: 1100px; margin: 0 auto; }
+    .section-label { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--yellow); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: rgba(124,58,237,0.2); }
+    .how-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .how-card { background: var(--card-bg, #0f1628); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1.25rem; position: relative; overflow: hidden; }
+    .how-card::before { content: attr(data-step); position: absolute; top: -0.5rem; right: 0.75rem; font-family: 'Press Start 2P', monospace; font-size: 3rem; color: rgba(124,58,237,0.05); line-height: 1; pointer-events: none; }
+    .how-card.highlight { border-color: rgba(65,225,20,0.3); }
+    .how-num { font-family: 'Press Start 2P', monospace; font-size: 0.45rem; color: #c084fc; background: rgba(124,58,237,0.1); border: 1px solid rgba(124,58,237,0.25); border-radius: 4px; padding: 0.2rem 0.5rem; display: inline-block; margin-bottom: 0.65rem; }
+    .how-card.highlight .how-num { color: #41e114; background: rgba(65,225,20,0.1); border-color: rgba(65,225,20,0.25); }
+    .how-title { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; color: #fff; margin-bottom: 0.6rem; line-height: 1.7; }
+    .how-desc { font-size: 0.88rem; color: rgba(255,255,255,0.6); line-height: 1.75; }
+    .how-desc a { color: #c084fc; }
+
+    /* Comparison table */
+    .compare-wrap { background: rgba(0,0,0,0.25); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; overflow-x: auto; }
+    .compare-title { font-family: 'Press Start 2P', monospace; font-size: 0.48rem; color: #c084fc; margin-bottom: 0.85rem; letter-spacing: 0.08em; }
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .compare-table th { text-align: center; padding: 0.4rem 0.75rem; color: rgba(255,255,255,0.4); font-weight: 400; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .compare-table th:first-child { text-align: left; }
+    .compare-table th.cyan   { color: var(--cyan); }
+    .compare-table th.purple { color: #c084fc; }
+    .compare-table td { padding: 0.4rem 0.75rem; color: rgba(255,255,255,0.5); border-bottom: 1px solid rgba(255,255,255,0.04); text-align: center; }
+    .compare-table td:first-child { text-align: left; }
+    .compare-table tr:last-child td { border: none; }
+    .compare-table .yes    { color: #41e114; }
+    .compare-table .no     { color: rgba(255,255,255,0.25); }
+    .compare-table .purple-val { color: #c084fc; }
+
+    /* Listings */
+    .lender-strip { background: rgba(124,58,237,0.05); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .lender-strip-text { flex: 1; font-size: 0.88rem; color: rgba(255,255,255,0.6); min-width: 200px; }
+    .lender-strip-text strong { color: #fff; }
+    .btn-go-profile { background: transparent; border: 1px solid rgba(124,58,237,0.35); color: #c084fc; border-radius: 8px; padding: 0.55rem 1.1rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; transition: all 0.2s; }
+    .btn-go-profile:hover { background: rgba(124,58,237,0.15); color: #c084fc; }
+
+    .listings-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .listings-title { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; color: var(--yellow); letter-spacing: 0.1em; text-transform: uppercase; }
+    .listings-line { flex: 1; height: 1px; background: rgba(124,58,237,0.2); }
+    .listings-count { font-size: 0.82rem; color: rgba(255,255,255,0.3); }
+
+    .filter-bar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding: 0.85rem 1rem; background: rgba(255,255,255,0.02); border: 1px solid rgba(124,58,237,0.15); border-radius: 10px; }
+    .filter-label { font-size: 0.82rem; color: rgba(255,255,255,0.35); white-space: nowrap; }
+    .filter-btn { background: none; border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.5); border-radius: 6px; padding: 0.3rem 0.75rem; font-size: 0.82rem; cursor: pointer; transition: all 0.15s; }
+    .filter-btn:hover  { border-color: #c084fc; color: #c084fc; }
+    .filter-btn.active { background: rgba(124,58,237,0.12); border-color: #c084fc; color: #c084fc; }
+    .filter-search { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #fff; padding: 0.3rem 0.75rem; font-size: 0.85rem; outline: none; transition: border-color 0.15s; flex: 1; min-width: 140px; }
+    .filter-search:focus { border-color: #c084fc; }
+    .filter-search::placeholder { color: rgba(255,255,255,0.2); }
+    .filter-select { background: rgba(255,255,255,0.04); border: 1px solid rgba(124,58,237,0.2); border-radius: 6px; color: #fff; padding: 0.3rem 0.6rem; font-size: 0.82rem; outline: none; cursor: pointer; }
+    .filter-select option { background: #0d1228; }
+
+    .type-section-header { grid-column: 1/-1; display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; margin-bottom: 0.25rem; }
+    .type-section-header span { font-family: 'Press Start 2P', monospace; font-size: 0.48rem; color: var(--yellow); letter-spacing: 0.1em; }
+    .type-section-header hr { flex: 1; border: none; border-top: 1px solid rgba(124,58,237,0.18); margin: 0; }
+    .type-section-header .type-count { font-size: 0.78rem; color: rgba(255,255,255,0.25); }
+
+    .listings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .listing-card { background: var(--card-bg, #0f1628); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; overflow: hidden; transition: all 0.2s; }
+    .listing-card:hover { border-color: rgba(192,132,252,0.45); transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,0.4); }
+    .listing-card.rented { opacity: 0.7; }
+    .listing-card.rented:hover { transform: none; }
+    .card-img { width: 100%; height: 160px; object-fit: cover; display: block; background: #060512; }
+    .card-img-fallback { width: 100%; height: 100px; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #060512; border-bottom: 1px solid rgba(124,58,237,0.1); }
+    .card-header-bar { background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(124,58,237,0.1); padding: 0.55rem 0.85rem; display: flex; align-items: center; justify-content: space-between; }
+    .card-token-id { font-size: 0.85rem; color: #c084fc; font-weight: 600; }
+    .card-status { font-size: 0.72rem; padding: 0.18rem 0.6rem; border-radius: 20px; }
+    .card-status.available { background: rgba(65,225,20,0.1); border: 1px solid rgba(65,225,20,0.3); color: #41e114; }
+    .card-status.rented    { background: rgba(237,255,132,0.08); border: 1px solid rgba(237,255,132,0.2); color: var(--yellow); }
+    .card-body { padding: 0.85rem; }
+    .card-price-row { display: flex; align-items: baseline; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .card-price { font-size: 1.5rem; color: #fff; font-weight: 700; line-height: 1; }
+    .card-price-unit { font-size: 0.82rem; color: rgba(255,255,255,0.4); }
+    .card-token-badge { margin-left: auto; font-size: 0.72rem; padding: 0.2rem 0.6rem; border-radius: 20px; }
+    .card-token-badge.usdc  { background: rgba(39,174,96,0.12); border: 1px solid rgba(39,174,96,0.3); color: #2ecc71; }
+    .card-token-badge.pixel { background: rgba(124,58,237,0.12); border: 1px solid rgba(124,58,237,0.3); color: #a78bfa; }
+    .card-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-meta-item .lbl { font-size: 0.72rem; color: rgba(255,255,255,0.3); margin-bottom: 0.1rem; }
+    .card-meta-item .val { font-size: 0.85rem; color: rgba(255,255,255,0.8); font-weight: 500; }
+    .val.green { color: #41e114; }
+    .card-delegate-badge { font-size: 0.78rem; color: #41e114; background: rgba(65,225,20,0.06); border: 1px solid rgba(65,225,20,0.15); border-radius: 6px; padding: 0.3rem 0.55rem; margin-top: 0.5rem; }
+    .card-lender { font-size: 0.78rem; color: rgba(255,255,255,0.3); padding-top: 0.6rem; border-top: 1px solid rgba(255,255,255,0.05); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-lender span { color: rgba(192,132,252,0.6); }
+    .card-expiry { font-size: 0.78rem; color: var(--yellow); margin-top: 0.5rem; padding: 0.3rem 0.55rem; background: rgba(237,255,132,0.06); border: 1px solid rgba(237,255,132,0.15); border-radius: 6px; text-align: center; }
+    .btn-rent { width: 100%; margin-top: 0.75rem; background: #c084fc; color: #0a0e1a; font-family: 'Press Start 2P', monospace; font-size: 0.55rem; padding: 0.75rem; border: none; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+    .btn-rent:hover { background: var(--yellow); }
+    .btn-rent:disabled { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.2); cursor: not-allowed; }
+
+    .skeleton { background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(124,58,237,0.06) 50%, rgba(255,255,255,0.03) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px; }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    .listings-empty { grid-column: 1/-1; text-align: center; padding: 3rem 2rem; color: rgba(255,255,255,0.25); font-size: 0.88rem; border: 1px dashed rgba(124,58,237,0.15); border-radius: 12px; }
+    .listings-empty .empty-icon { font-size: 2.5rem; display: block; margin-bottom: 1rem; }
+
+    /* Rent modal */
+    .modal-rental .modal-content { background: #0d0a1f; border: 1px solid rgba(124,58,237,0.3); border-radius: 14px; }
+    .modal-rental .modal-header { border-bottom: 1px solid rgba(124,58,237,0.15); padding: 1.1rem 1.4rem; }
+    .modal-rental .modal-title { font-family: 'Press Start 2P', monospace; font-size: 0.6rem; color: #c084fc; }
+    .modal-rental .modal-body { padding: 1.4rem; }
+    .duration-btn { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.6); border-radius: 8px; padding: 0.4rem 0.85rem; font-size: 0.85rem; cursor: pointer; transition: all 0.15s; }
+    .duration-btn:hover { border-color: #c084fc; color: #c084fc; }
+    .duration-btn.active { background: rgba(124,58,237,0.15); border-color: #c084fc; color: #c084fc; }
+    .cost-box { background: rgba(0,0,0,0.3); border: 1px solid rgba(124,58,237,0.15); border-radius: 10px; padding: 1rem; font-size: 0.88rem; }
+    .cost-row { display: flex; justify-content: space-between; padding: 0.3rem 0; color: rgba(255,255,255,0.5); border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .cost-row:last-child { border: none; color: #fff; font-size: 0.95rem; padding-top: 0.5rem; margin-top: 0.2rem; }
+    .cost-row .cv { color: #c084fc; }
+    .cost-row:last-child .cv { color: var(--yellow); font-size: 1rem; font-weight: 700; }
+
+    /* Delegation check */
+    .dck-box { background: rgba(0,0,0,0.25); border: 1px solid rgba(124,58,237,0.18); border-radius: 10px; padding: 0.85rem; margin-bottom: 1.25rem; }
+    .dck-title { font-size: 0.78rem; color: rgba(192,132,252,0.6); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.6rem; }
+    .dck-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0; font-size: 0.85rem; color: rgba(255,255,255,0.4); }
+    .dck-row.active  { color: #41e114; }
+    .dck-row.pending { color: rgba(237,255,132,0.6); }
+    .dck-row.error   { color: rgba(239,68,68,0.7); }
+
+    .btn-confirm { width: 100%; background: #c084fc; color: #0a0e1a; font-family: 'Press Start 2P', monospace; font-size: 0.58rem; padding: 0.85rem; border: none; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
+    .btn-confirm:hover { background: var(--yellow); }
+    .rental-toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #0d0a1f; border: 1px solid rgba(124,58,237,0.3); border-radius: 10px; padding: 0.85rem 1.25rem; font-size: 0.88rem; color: #c084fc; z-index: 9999; transform: translateY(100px); opacity: 0; transition: all 0.3s; max-width: 320px; }
+    .rental-toast.show { transform: translateY(0); opacity: 1; }
+    .rental-toast.error { border-color: rgba(239,68,68,0.4); color: #ff6b6b; }
+
+    @media (max-width: 600px) { .listings-grid { grid-template-columns: 1fr; } .how-grid { grid-template-columns: 1fr; } .lender-strip { flex-direction: column; align-items: flex-start; } }
+  
+    /* ── NFT LIGHTBOX ── */
+    .nft-lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:10000; overflow-y:auto; padding:2rem 1rem; }
+    .nft-lightbox.open { display:flex; align-items:flex-start; justify-content:center; }
+    .nft-lb-inner { max-width:780px; width:100%; background:var(--card-bg,#0f1628); border:1px solid rgba(124,58,237,0.3); border-radius:16px; overflow:hidden; position:relative; margin:auto; }
+    .nft-lb-close { position:absolute; top:1rem; right:1.25rem; background:none; border:none; color:rgba(255,255,255,0.4); font-size:1.4rem; cursor:pointer; z-index:1; line-height:1; padding:0; }
+    .nft-lb-close:hover { color:#fff; }
+    .nft-lb-body { display:grid; grid-template-columns:1fr 1fr; }
+    @media (max-width:640px) { .nft-lb-body { grid-template-columns:1fr; } }
+    .nft-lb-img-wrap { background:#060b18; display:flex; align-items:center; justify-content:center; min-height:280px; }
+    .nft-lb-img { width:100%; height:100%; object-fit:contain; display:block; max-height:380px; }
+    .nft-lb-info { padding:1.5rem; display:flex; flex-direction:column; gap:1rem; }
+    .nft-lb-name { font-family:'Press Start 2P',monospace; font-size:0.75rem; color:#fff; line-height:1.7; margin-bottom:0.25rem; }
+    .nft-lb-type { font-size:0.82rem; color:rgba(255,255,255,0.4); }
+    .nft-lb-price-block { background:rgba(0,0,0,0.25); border:1px solid rgba(124,58,237,0.18); border-radius:10px; padding:0.85rem; }
+    .nft-lb-price { font-size:1.6rem; color:#fff; font-weight:700; line-height:1; }
+    .nft-lb-price-sub { font-size:0.82rem; color:rgba(255,255,255,0.35); margin-top:0.2rem; }
+    .nft-lb-price-est { font-size:0.85rem; color:#41e114; margin-top:0.4rem; }
+    .nft-lb-lender { font-size:0.82rem; color:rgba(255,255,255,0.35); }
+    .nft-lb-lender span { color:rgba(0,255,255,0.6); }
+    .nft-lb-traits { }
+    .nft-lb-traits-title { font-family:'Press Start 2P',monospace; font-size:0.48rem; color:var(--yellow); letter-spacing:0.1em; margin-bottom:0.6rem; display:flex; align-items:center; gap:0.5rem; }
+    .nft-lb-traits-title::after { content:''; flex:1; height:1px; background:rgba(255,255,255,0.06); }
+    .nft-lb-traits-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:0.4rem; max-height:160px; overflow-y:auto; }
+    .nft-lb-trait { background:rgba(0,255,255,0.05); border:1px solid rgba(124,58,237,0.18); border-radius:8px; padding:0.4rem 0.5rem; text-align:center; }
+    .nft-lb-trait .t-type { font-size:0.65rem; color:rgba(192,132,252,0.6); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.15rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .nft-lb-trait .t-val  { font-size:0.82rem; color:#fff; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .nft-lb-btn { width:100%; background:#c084fc; color:#0a0e1a; font-family:'Press Start 2P',monospace; font-size:0.55rem; padding:0.85rem; border:none; border-radius:10px; cursor:pointer; transition:all 0.2s; margin-top:auto; }
+    .nft-lb-btn:hover { background:var(--yellow); }
+
+  </style>
+</head>
+<body>
+<%- include('partials/header') %>
+<%- include('partials/sandbox-banner') %>
+
+<!-- ══ PAGE HEADER ══ -->
+<div class="rental-page-header">
+  <div class="rental-page-header-inner">
+    <div class="rental-eyebrow">Pixels Dojo &mdash; Delegate Rentals</div>
+    <h1 class="rental-page-title">Your NFT <span>Never Moves.</span> Ever.</h1>
+    <p class="rental-page-sub">Powered by <strong style="color:#c084fc;">delegate.xyz</strong> — already live on Ronin. Lenders grant access once. Renters connect and farm instantly. No escrow, no transfers, no risk.</p>
+
+    <div class="advantage-pills">
+      <span class="adv-pill green">✅ NFT stays in your wallet</span>
+      <span class="adv-pill green">✅ No escrow or transfer</span>
+      <span class="adv-pill purple">🔮 Powered by delegate.xyz</span>
+      <span class="adv-pill cyan">⚡ Live on Ronin Mainnet</span>
+    </div>
+
+    <!-- Mode switcher -->
+    <div class="mode-switcher">
+      <a href="/rental" class="mode-btn inactive">📜 Classic Rental</a>
+      <span class="mode-btn active">🔮 Delegate Rental</span>
+    </div>
+
+    <!-- Auth gate -->
+    <% if (!userLoggedIn) { %>
+    <div class="auth-gate">
+      <span>Login to rent or list assets on the marketplace.</span>
+      <a href="/login" class="btn-login-rent">🔑 Login to Rent</a>
+      <a href="/register" style="font-size:0.85rem;color:rgba(192,132,252,0.6);">Register free →</a>
+    </div>
+    <% } else { %>
+    <button class="btn-connect-wallet" id="btnRentalConnect" onclick="connectRentalWallet()">
+      <img src="https://cdn.roninchain.com/rpc/favicon.ico" width="14" onerror="this.style.display='none'">
+      Connect Ronin Wallet
+    </button>
+    <div class="wallet-connected-bar" id="rentalWalletBar">
+      <span class="wallet-dot"></span>
+      <span id="rentalWalletAddr">Connected</span>
+      <button onclick="disconnectRentalWallet()" style="background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:0.85rem;padding:0;margin-left:0.5rem;">✕</button>
+    </div>
+    <div class="trust-note" id="trustConfirmed" style="display:none;">
+      <strong>✅ Connected read-only</strong> &mdash; your assets are safe. Any transaction requires your manual approval in Ronin Wallet.
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<!-- ══ HOW IT WORKS ══ -->
+<div class="how-section">
+  <div class="how-inner">
+    <div class="section-label">🔮 How Delegate Rentals Work</div>
+    <div class="how-grid">
+      <div class="how-card" data-step="1">
+        <div class="how-num">LENDER — STEP 1</div>
+        <div class="how-title">Delegate Once</div>
+        <div class="how-desc">Visit <a href="https://delegate.xyz" target="_blank">delegate.xyz</a> and grant wallet-level access to the Pixels Dojo delegation address. One-time setup. Your NFT never moves.</div>
+      </div>
+      <div class="how-card" data-step="2">
+        <div class="how-num">LENDER — STEP 2</div>
+        <div class="how-title">List on the Marketplace</div>
+        <div class="how-desc">Go to your Profile &rarr; Renting Out and list any delegated asset. Set your daily price and max duration. Your listing goes live instantly.</div>
+      </div>
+      <div class="how-card highlight" data-step="3">
+        <div class="how-num">RENTER — ONE STEP</div>
+        <div class="how-title">Connect &amp; Farm Instantly</div>
+        <div class="how-desc">Login, connect your wallet, pick a listing and pay. Delegation is verified on-chain via delegate.xyz. Your rented asset appears in Pixels game immediately — no secondary wallets needed.</div>
+      </div>
+      <div class="how-card" data-step="4">
+        <div class="how-num">THE VISION</div>
+        <div class="how-title">Native Pixels Integration</div>
+        <div class="how-desc">We are pitching the Pixels team to read delegate.xyz natively — the same way Axie handles scholarships on Ronin. Once live, zero friction for both sides.</div>
+      </div>
+    </div>
+
+    <!-- VS table -->
+    <div class="compare-wrap" style="margin-top:1.5rem;">
+      <div class="compare-title">📊 CLASSIC vs DELEGATE — AT A GLANCE</div>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th class="cyan">Classic</th>
+            <th class="purple">Delegate</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>NFT leaves wallet</td><td class="yes">Escrow</td><td class="yes">Never</td></tr>
+          <tr><td>Lender setup</td><td>Approve + list</td><td class="yes">Delegate once</td></tr>
+          <tr><td>Renter steps</td><td>Pay + add wallet</td><td class="yes">Pay → done</td></tr>
+          <tr><td>Auto-return at expiry</td><td class="yes">✅</td><td class="yes">✅</td></tr>
+          <tr><td>Pixels native support</td><td class="no">No</td><td class="purple-val">Pitching now</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div class="rental-wrap">
+
+  <div class="lender-strip">
+    <div class="lender-strip-text">
+      <strong>List with zero risk to your NFT.</strong> Delegate access once on delegate.xyz, list from your Profile, and earn USDC or $PIXEL every day it's rented. You keep 88% — paid the same day.
+    </div>
+    <a href="/profile?tab=renting-out" class="btn-go-profile">+ List from Profile →</a>
+  </div>
+
+  <div class="listings-header">
+    <span class="listings-title">🌾 Available Listings</span>
+    <div class="listings-line"></div>
+    <span class="listings-count" id="listingsCount">Loading…</span>
+  </div>
+
+  <div class="filter-bar">
+    <span class="filter-label">Filter:</span>
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('available',this)">Available</button>
+    <button class="filter-btn" onclick="setFilter('land',this)">🌾 Lands</button>
+    <button class="filter-btn" onclick="setFilter('pet',this)">🐾 Pets</button>
+    <button class="filter-btn" onclick="setFilter('usdc',this)">USDC</button>
+    <button class="filter-btn" onclick="setFilter('pixel',this)">$PIXEL</button>
+    <input class="filter-search" type="text" id="filterSearch" placeholder="Search name or token ID…" oninput="applyFilter()">
+    <select class="filter-select" id="filterSort" onchange="applyFilter()">
+      <option value="newest">Newest first</option>
+      <option value="price_asc">Price: low → high</option>
+      <option value="price_desc">Price: high → low</option>
+    </select>
+  </div>
+
+  <div class="listings-grid" id="listingsGrid">
+    <div class="listing-card"><div class="card-img-fallback skeleton" style="height:160px;"></div><div class="card-body"><div class="skeleton" style="width:120px;height:20px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:48px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div></div>
+    <div class="listing-card"><div class="card-img-fallback skeleton" style="height:160px;"></div><div class="card-body"><div class="skeleton" style="width:120px;height:20px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:48px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div></div>
+    <div class="listing-card"><div class="card-img-fallback skeleton" style="height:160px;"></div><div class="card-body"><div class="skeleton" style="width:120px;height:20px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:48px;margin-bottom:0.75rem;"></div><div class="skeleton" style="width:100%;height:36px;"></div></div></div>
+  </div>
+
+</div>
+
+<!-- ══ RENT MODAL ══ -->
+<div class="modal fade modal-rental" id="rentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">🔮 Delegate Rent — <span id="modalAssetName" style="color:var(--yellow);"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div style="background:rgba(0,0,0,0.2);border:1px solid rgba(124,58,237,0.15);border-radius:10px;padding:0.85rem;margin-bottom:1.25rem;font-size:0.88rem;">
+          <div style="display:flex;gap:2rem;flex-wrap:wrap;">
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Daily Rate</div><div style="color:#c084fc;font-weight:700;" id="modalDailyRate">—</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Payment</div><div id="modalPayToken">—</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Max Duration</div><div id="modalMaxDuration">—</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Lender</div><div style="font-size:0.78rem;color:rgba(255,255,255,0.35);" id="modalLender">—</div></div>
+          </div>
+        </div>
+
+        <div class="dck-box">
+          <div class="dck-title">Delegation Status</div>
+          <div class="dck-row" id="dckWallet"><span>👛</span><span id="dckWalletLabel">Connect wallet to verify delegation</span></div>
+          <div class="dck-row" id="dckDelegation"><span>🔗</span><span id="dckDelegationLabel">Delegation not yet checked</span></div>
+          <div class="dck-row" id="dckReady"><span>🎮</span><span id="dckReadyLabel">Ready to rent via delegate.xyz</span></div>
+        </div>
+
+        <div style="font-size:0.82rem;color:rgba(255,255,255,0.4);margin-bottom:0.5rem;">Choose duration</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.25rem;" id="durationPicker"></div>
+
+        <div class="cost-box" style="margin-bottom:1.25rem;">
+          <div class="cost-row"><span>Daily rate</span><span class="cv" id="cbDailyRate">—</span></div>
+          <div class="cost-row"><span>Duration</span><span class="cv" id="cbDuration">—</span></div>
+          <div class="cost-row"><span>Platform fee (12%)</span><span class="cv">included</span></div>
+          <div class="cost-row"><span>Total you pay</span><span class="cv" id="cbTotal">—</span></div>
+        </div>
+
+        <div style="font-size:0.85rem;color:rgba(255,255,255,0.45);background:rgba(65,225,20,0.05);border:1px solid rgba(65,225,20,0.12);border-radius:8px;padding:0.65rem 0.85rem;line-height:1.65;margin-bottom:1rem;">
+          <strong style="color:#41e114;">✅ One confirmation only.</strong> Delegation verified on-chain automatically. No escrow, no secondary wallet. Asset available in Pixels immediately after payment confirms.
+        </div>
+
+        <div id="rentMsg" style="display:none;padding:0.6rem 0.85rem;border-radius:8px;font-size:0.85rem;margin-bottom:0.75rem;"></div>
+        <button class="btn-confirm" id="btnConfirmRent" onclick="executeRent()">
+          <span id="btnRentLabel">Connect wallet to rent</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="rental-toast" id="rentalToast"></div>
+
+
+
+<!-- ══ NFT LIGHTBOX ══ -->
+<div class="nft-lightbox" id="nftLightbox" onclick="closeLightbox(event)">
+  <div class="nft-lb-inner">
+    <button class="nft-lb-close" onclick="closeLightboxBtn()">&#x2715;</button>
+    <div class="nft-lb-body">
+      <div class="nft-lb-img-wrap" id="lbImgWrap">
+        <div class="nft-lb-fallback" id="lbImgFallback" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;height:100%;"></div>
+      </div>
+      <div class="nft-lb-info">
+        <div>
+          <div class="nft-lb-name" id="lbName">—</div>
+          <div class="nft-lb-type" id="lbType">—</div>
+        </div>
+        <div class="nft-lb-price-block">
+          <div class="nft-lb-price" id="lbPrice">—</div>
+          <div class="nft-lb-price-sub" id="lbPriceSub">per day</div>
+          <div class="nft-lb-price-est" id="lbEst">—</div>
+        </div>
+        <div class="nft-lb-lender">Lender: <span id="lbLender">—</span></div>
+
+        <!-- Traits grid -->
+        <div class="nft-lb-traits" id="lbTraitsSection" style="display:none;">
+          <div class="nft-lb-traits-title">Traits</div>
+          <div class="nft-lb-traits-grid" id="lbTraitsGrid"></div>
+        </div>
+
+        <!-- Stats table -->
+        <div id="lbStatsSection" style="display:none;margin-top:0.75rem;">
+          <div class="nft-lb-traits-title">Stats</div>
+          <table style="width:100%;border-collapse:collapse;background:rgba(0,0,0,0.2);border-radius:8px;overflow:hidden;">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+                <th style="padding:0.4rem 0.75rem;font-size:0.68rem;color:rgba(255,255,255,0.3);font-weight:400;text-align:left;letter-spacing:0.08em;text-transform:uppercase;">Trait</th>
+                <th style="padding:0.4rem 0.75rem;font-size:0.68rem;color:rgba(255,255,255,0.3);font-weight:400;text-align:right;letter-spacing:0.08em;text-transform:uppercase;">Value</th>
+              </tr>
+            </thead>
+            <tbody id="lbStatsBody"></tbody>
+          </table>
+        </div>
+
+        <button class="nft-lb-btn" id="lbRentBtn" onclick="lbRent()">Rent This →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+var LAND_CONTRACT  = '<%= landContractAddress %>';
+var PETS_CONTRACT  = '<%= petsContractAddress %>';
+var DELEGATE_REG   = '<%= delegateRegistry %>';
+var RONIN_CHAIN_ID = <%= roninChainId %>;
+var USER_LOGGED_IN = <%= userLoggedIn ? 'true' : 'false' %>;
+
+var _listingsMap = {};
+var rentalState  = { wallet: null, listings: [], activeListing: null };
+
+async function connectRentalWallet() {
+  try {
+    if (!window.ronin || !window.ronin.provider) { window.open('https://wallet.roninchain.com','_blank'); return; }
+    var accounts = await window.ronin.provider.request({
+      method: 'eth_requestAccounts',
+      params: [{ message: 'Pixels Dojo \u2014 read-only connection. No transactions without your explicit confirmation.' }]
+    });
+    if (accounts && accounts[0]) onWalletConnected(accounts[0]);
+  } catch(e) { showToast('Wallet connection failed: ' + e.message, true); }
+}
+function onWalletConnected(address) {
+  rentalState.wallet = address;
+  document.getElementById('rentalWalletAddr').textContent = address.slice(0,6) + '...' + address.slice(-4);
+  document.getElementById('rentalWalletBar').classList.add('show');
+  document.getElementById('btnRentalConnect').style.display = 'none';
+  var tc = document.getElementById('trustConfirmed'); if (tc) tc.style.display = 'block';
+  updateRentLabels();
+}
+function disconnectRentalWallet() {
+  rentalState.wallet = null;
+  document.getElementById('rentalWalletBar').classList.remove('show');
+  document.getElementById('btnRentalConnect').style.display = '';
+  var tc = document.getElementById('trustConfirmed'); if (tc) tc.style.display = 'none';
+  updateRentLabels();
+}
+function updateRentLabels() {
+  var el = document.getElementById('btnRentLabel');
+  if (el) el.textContent = rentalState.wallet ? 'Verify Delegation & Pay \u2192' : 'Connect wallet to rent';
+}
+
+async function loadListings() {
+  try {
+    var resp = await fetch('/rental/api/listings');
+    var data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Failed');
+    rentalState.listings = data.listings || [];
+    applyFilter();
+  } catch(e) {
+    document.getElementById('listingsGrid').innerHTML = '<div class="listings-empty"><span class="empty-icon">\u26A0\uFE0F</span>Could not load listings. Please refresh.</div>';
+    document.getElementById('listingsCount').textContent = 'Error';
+  }
+}
+
+var activeFilter = 'all';
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  applyFilter();
+}
+function applyFilter() {
+  var search = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
+  var sort   = document.getElementById('filterSort').value;
+  var list   = rentalState.listings.filter(function(l) {
+    if (activeFilter === 'available' && l.is_rented) return false;
+    if (activeFilter === 'land'  && l.asset_type !== 'land')  return false;
+    if (activeFilter === 'pet'   && l.asset_type !== 'pet')   return false;
+    if (activeFilter === 'usdc'  && l.payment_token !== 'USDC')  return false;
+    if (activeFilter === 'pixel' && l.payment_token !== 'PIXEL') return false;
+    if (search) { var hay = ((l.nft_name||'') + ' ' + (l.token_id||'')).toLowerCase(); if (hay.indexOf(search) === -1) return false; }
+    return true;
+  });
+  list.sort(function(a,b) {
+    if (sort === 'price_asc')  return parseFloat(a.daily_price) - parseFloat(b.daily_price);
+    if (sort === 'price_desc') return parseFloat(b.daily_price) - parseFloat(a.daily_price);
+    return new Date(b.created_at) - new Date(a.created_at);
+  });
+  renderListings(list);
+}
+
+function renderListings(listings) {
+  var grid  = document.getElementById('listingsGrid');
+  var count = document.getElementById('listingsCount');
+  count.textContent = listings.length + ' listing' + (listings.length !== 1 ? 's' : '');
+
+  // Group by asset_type
+  var groups = { land: [], pet: [], pfp: [], other: [] };
+  listings.forEach(function(l) {
+    var t = l.asset_type || 'other';
+    if (!groups[t]) groups[t] = [];
+    groups[t].push(l);
+  });
+
+  var sections = [
+    { key: 'land', icon: '🌾', label: 'Pixels Farm Lands',  placeholder: 'No Farm Lands listed yet. Check back soon or list yours from your Profile.' },
+    { key: 'pet',  icon: '🐾', label: 'Pixels Pets',         placeholder: 'No Pets listed yet. Check back soon or list yours from your Profile.' },
+    { key: 'pfp',  icon: '🖼️',  label: 'Pixels NFT PFPs',    placeholder: 'PFP avatar rentals coming soon — contracts will be added as they launch.' }
+  ];
+
+  var html = '';
+
+  sections.forEach(function(sec) {
+    var items = groups[sec.key] || [];
+
+    // Section header — always shown
+    html += '<div class="type-section-header">'
+      + '<span>' + sec.icon + ' ' + sec.label.toUpperCase() + '</span>'
+      + '<hr>'
+      + (items.length ? '<span class="type-count">' + items.length + '</span>' : '')
+      + '</div>';
+
+    if (!items.length) {
+      // Placeholder
+      html += '<div style="grid-column:1/-1;padding:1rem 1.25rem;background:rgba(124,58,237,0.06);border:1px dashed rgba(124,58,237,0.15);border-radius:10px;margin-bottom:0.5rem;">'
+        + '<span style="font-size:0.85rem;color:rgba(255,255,255,0.3);">' + sec.icon + ' ' + sec.placeholder + '</span>'
+        + '</div>';
+    } else {
+      items.forEach(function(l) { html += buildCard(l); });
+    }
+  });
+
+  // Only show 'other' if there's something in it (no placeholder for misc)
+  if (groups.other && groups.other.length) {
+    html += '<div class="type-section-header"><span>🎮 PIXELS ASSETS</span><hr><span class="type-count">' + groups.other.length + '</span></div>';
+    groups.other.forEach(function(l) { html += buildCard(l); });
+  }
+
+  grid.innerHTML = html;
+}
+
+function buildCard(l) {
+  _listingsMap[String(l.token_id)] = l;
+  var isRented = l.is_rented;
+  var icon = l.asset_type === 'land' ? '\uD83C\uDF3E' : l.asset_type === 'pet' ? '\uD83D\uDC3E' : l.asset_type === 'pfp' ? '\uD83D\uDDBC\uFE0F' : '\uD83C\uDFAE';
+  var label = l.nft_name || (l.asset_type === 'land' ? 'Farm Land' : l.asset_type === 'pet' ? 'Pixels Pet' : 'Asset');
+  var badge = l.payment_token === 'USDC' ? 'usdc' : 'pixel';
+  var lender = l.lender_address ? (l.lender_address.slice(0,6) + '...' + l.lender_address.slice(-4)) : '\u2014';
+  var expiry = isRented && l.end_timestamp ? '<div class="card-expiry">\u23F3 Expires in: ' + fmtCountdown(l.end_timestamp - Math.floor(Date.now()/1000)) + '</div>' : '';
+  var img = l.nft_image
+    ? '<div class="card-img-wrap" onclick="openLightbox(\'' + l.token_id + '\')" style="cursor:pointer;height:160px;overflow:hidden;background:#060512;">'
+      + '<img class="card-img" src="' + l.nft_image + '" alt="' + label + '" style="width:100%;height:100%;object-fit:cover;display:block;" onload="this.nextElementSibling.style.display=\'none\'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">'
+      + '<div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:3rem;">' + icon + '</div>'
+      + '</div>'
+    : '<div class="card-img-fallback" style="cursor:pointer;" onclick="openLightbox(\'' + l.token_id + '\')">' + icon + '</div>';
+
+  var btn = isRented ? '<button class="btn-rent" disabled>Currently Rented</button>' : '<button class="btn-rent" onclick="openRentModal(\'' + l.token_id + '\')">Rent via Delegate \u2192</button>';
+  return '<div class="listing-card' + (isRented ? ' rented' : '') + '">' + img +
+    '<div class="card-header-bar"><span class="card-token-id">' + icon + ' ' + label + ' <span style="opacity:0.45;font-size:0.75rem;">#' + l.token_id + '</span></span><span class="card-status ' + (isRented?'rented':'available') + '">' + (isRented?'Rented':'Available') + '</span></div>' +
+    '<div class="card-body"><div class="card-price-row"><span class="card-price">' + parseFloat(l.daily_price).toFixed(2) + '</span><span class="card-price-unit">/ day</span><span class="card-token-badge ' + badge + '">' + l.payment_token + '</span></div>' +
+    '<div class="card-meta"><div class="card-meta-item"><div class="lbl">Max Duration</div><div class="val">' + l.max_duration_days + ' days</div></div><div class="card-meta-item"><div class="lbl">7-Day Est.</div><div class="val green">' + (parseFloat(l.daily_price)*7).toFixed(2) + ' ' + l.payment_token + '</div></div></div>' +
+    '<div class="card-delegate-badge">\uD83D\uDD17 via delegate.xyz \u2014 NFT stays in lender wallet</div>' +
+    expiry + '<div class="card-lender">Lender: <span>' + lender + '</span></div>' + btn + '</div></div>';
+}
+
+function fmtCountdown(secs) {
+  if (secs <= 0) return 'Expiring\u2026';
+  var d=Math.floor(secs/86400), h=Math.floor((secs%86400)/3600), m=Math.floor((secs%3600)/60);
+  var p=[]; if(d>0)p.push(d+'d'); if(h>0)p.push(h+'h'); if(m>0)p.push(m+'m');
+  return p.join(' ') || '< 1m';
+}
+
+function openRentModal(tokenId) {
+  var l = _listingsMap[tokenId];
+  if (!l) { showToast('Could not find listing \u2014 try refreshing.', true); return; }
+  rentalState.activeListing = l;
+  document.getElementById('modalAssetName').textContent   = l.nft_name || ('Asset #' + l.token_id);
+  document.getElementById('modalDailyRate').textContent   = parseFloat(l.daily_price).toFixed(2) + ' ' + l.payment_token;
+  document.getElementById('modalPayToken').textContent    = l.payment_token;
+  document.getElementById('modalMaxDuration').textContent = l.max_duration_days + ' days';
+  document.getElementById('modalLender').textContent      = l.lender_address ? (l.lender_address.slice(0,10) + '\u2026' + l.lender_address.slice(-6)) : '\u2014';
+
+  setDck('dckWallet',     rentalState.wallet ? 'active' : 'pending', rentalState.wallet ? '\u2705 Wallet connected: ' + rentalState.wallet.slice(0,6) + '...' + rentalState.wallet.slice(-4) : 'Connect wallet to verify delegation');
+  setDck('dckDelegation', 'pending', 'Checking delegation on Ronin\u2026');
+  setDck('dckReady',      'pending', 'Waiting for delegation check');
+
+  var durations = [1,3,7,14,30], picker = document.getElementById('durationPicker');
+  picker.innerHTML = '';
+  durations.forEach(function(d, idx) {
+    if (d > l.max_duration_days) return;
+    var btn = document.createElement('button');
+    btn.className = 'duration-btn' + (idx===0?' active':'');
+    btn.textContent = d + (d===1?' day':' days');
+    btn.onclick = function() { picker.querySelectorAll('.duration-btn').forEach(function(b){b.classList.remove('active');}); btn.classList.add('active'); updateCost(d,l); };
+    picker.appendChild(btn);
+    if (idx===0) updateCost(d,l);
+  });
+
+  document.getElementById('rentMsg').style.display = 'none';
+  updateRentLabels();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('rentModal')).show();
+  if (rentalState.wallet) checkDelegation(l);
+}
+
+function setDck(id, state, label) {
+  var el = document.getElementById(id); var lb = document.getElementById(id+'Label');
+  if (el) el.className = 'dck-row ' + state;
+  if (lb) lb.textContent = label;
+}
+
+async function checkDelegation(l) {
+  try {
+    var url = '/rental/api/delegate/check/' + l.lender_address + '/' + rentalState.wallet + '?contract=' + LAND_CONTRACT + '&token_id=' + l.token_id;
+    var resp = await fetch(url); var data = await resp.json();
+    if (data.success && data.delegated) {
+      setDck('dckDelegation','active','\u2705 Delegation verified (' + data.delegation_type + ')');
+      setDck('dckReady','active','\u2705 Ready to rent \u2014 one payment confirmation required');
+    } else {
+      setDck('dckDelegation','error','\u274C No delegation found. Lender must set up on delegate.xyz first.');
+      setDck('dckReady','error','Cannot rent \u2014 delegation not in place');
+    }
+  } catch(e) {
+    setDck('dckDelegation','pending','Could not check \u2014 demo mode');
+    setDck('dckReady','active','\uD83E\uDDEA Demo: proceeding as if delegation is verified');
+  }
+}
+
+function updateCost(days, l) {
+  var total = parseFloat(l.daily_price) * days;
+  document.getElementById('cbDailyRate').textContent = parseFloat(l.daily_price).toFixed(2) + ' ' + l.payment_token;
+  document.getElementById('cbDuration').textContent  = days + ' day' + (days!==1?'s':'');
+  document.getElementById('cbTotal').textContent     = total.toFixed(2) + ' ' + l.payment_token;
+}
+
+async function executeRent() {
+  if (!rentalState.wallet) { showToast('Connect your Ronin wallet first.', true); return; }
+  var l = rentalState.activeListing; if (!l) return;
+  var daysBtn = document.querySelector('#durationPicker .duration-btn.active');
+  var days = daysBtn ? parseInt(daysBtn.textContent) : 1;
+  var total = parseFloat(l.daily_price) * days;
+  showRentMsg('\u2705 Demo complete! In production: delegation verified on-chain, ' + total.toFixed(2) + ' ' + l.payment_token + ' charged \u2014 ' + (total*0.88).toFixed(2) + ' to lender, ' + (total*0.12).toFixed(2) + ' platform fee. Asset available instantly.', false);
+  document.getElementById('btnRentLabel').textContent = '\u2705 Demo Done';
+}
+
+function showRentMsg(text, isError) {
+  var el = document.getElementById('rentMsg'); el.textContent = text; el.style.display = 'block';
+  el.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(124,58,237,0.08)';
+  el.style.color       = isError ? '#ff6b6b' : '#c084fc';
+  el.style.border      = isError ? '1px solid rgba(239,68,68,0.25)' : '1px solid rgba(124,58,237,0.2)';
+}
+var _toastTimer;
+function showToast(text, isError) {
+  var el = document.getElementById('rentalToast'); el.textContent = text;
+  el.className = 'rental-toast' + (isError?' error':''); el.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){el.classList.remove('show');},4000);
+}
+
+
+
+// ── NFT LIGHTBOX ──
+var _lbTokenId = null;
+
+function openLightbox(tokenId) {
+  var l = _listingsMap[String(tokenId)];
+  if (!l) {
+    // Fallback: try fetching from API directly
+    console.warn('[lightbox] Token ' + tokenId + ' not in map. Map keys:', Object.keys(_listingsMap));
+    fetch('/rental/api/listings')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          (data.listings || []).forEach(function(listing) {
+            _listingsMap[String(listing.token_id)] = listing;
+          });
+          var retryL = _listingsMap[String(tokenId)];
+          if (retryL) openLightbox(tokenId);
+        }
+      });
+    return;
+  }
+  _lbTokenId = String(tokenId);
+
+  var assetIcon  = l.asset_type === 'land' ? '🌾' : l.asset_type === 'pet' ? '🐾' : l.asset_type === 'pfp' ? '🖼️' : '🎮';
+  var assetLabel = l.asset_type === 'land' ? 'Pixels Farm Land' : l.asset_type === 'pet' ? 'Pixels Pet' : l.asset_type === 'pfp' ? 'Pixels NFT PFP' : 'Pixels Asset';
+
+  // ── Image ──
+  var imgWrap  = document.getElementById('lbImgWrap');
+  var fallback = document.getElementById('lbImgFallback');
+  var existingImg = imgWrap.querySelector('img');
+  if (existingImg) existingImg.remove();
+  fallback.innerHTML = '';
+  if (l.nft_image) {
+    var img = document.createElement('img');
+    img.className = 'nft-lb-img';
+    img.src = l.nft_image;
+    img.alt = l.nft_name || 'NFT';
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';
+    img.onerror = function() { this.remove(); fallback.style.display = 'flex'; };
+    fallback.style.display = 'none';
+    imgWrap.insertBefore(img, fallback);
+  } else {
+    fallback.style.display = 'flex';
+    fallback.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;height:100%;';
+    fallback.innerHTML = '<span style="font-size:4rem;">' + assetIcon + '</span>'
+      + '<span style="font-size:0.72rem;color:rgba(255,255,255,0.3);font-family:monospace;">Loading image...</span>';
+  }
+
+  // ── Info ──
+  document.getElementById('lbName').textContent  = l.nft_name || (assetLabel + ' #' + l.token_id);
+  document.getElementById('lbType').textContent  = assetLabel + '  •  Token #' + l.token_id;
+  document.getElementById('lbPrice').textContent = parseFloat(l.daily_price).toFixed(2) + ' ' + l.payment_token;
+  document.getElementById('lbPriceSub').textContent = 'per day  •  max ' + l.max_duration_days + ' days';
+  document.getElementById('lbEst').textContent   = '7-day est: ' + (parseFloat(l.daily_price)*7).toFixed(2) + ' ' + l.payment_token;
+  var lender = l.lender_address ? (l.lender_address.slice(0,8) + '…' + l.lender_address.slice(-6)) : '—';
+  document.getElementById('lbLender').textContent = lender;
+
+  // ── Traits + Stats ──
+  var traits = [];
+  try { if (l.nft_traits) traits = JSON.parse(l.nft_traits); } catch(e) {}
+
+  var traitsSection = document.getElementById('lbTraitsSection');
+  var traitsGrid    = document.getElementById('lbTraitsGrid');
+  var statsSection  = document.getElementById('lbStatsSection');
+  var statsBody     = document.getElementById('lbStatsBody');
+  traitsGrid.innerHTML = '';
+  if (statsBody) statsBody.innerHTML = '';
+
+  if (traits && traits.length) {
+    traitsSection.style.display = 'block';
+
+    // Separate visual traits from numeric stats
+    var visualTraits = [], numericStats = [];
+    traits.forEach(function(t) {
+      var val = t.value !== undefined ? t.value : '';
+      var isNumeric = typeof val === 'number' || (typeof val === 'string' && !isNaN(parseFloat(val)) && val.indexOf('/') === -1 && String(val).toLowerCase() !== 'yes' && String(val).toLowerCase() !== 'no');
+      var isStat = isNumeric || (typeof val === 'string' && val.indexOf('/') !== -1);
+      if (isStat && (t.trait_type || '').length > 0) {
+        numericStats.push(t);
+      } else {
+        visualTraits.push(t);
+      }
+    });
+
+    // Render traits grid
+    if (visualTraits.length) {
+      traitsGrid.innerHTML = '';
+      visualTraits.forEach(function(t) {
+        var traitType  = t.trait_type || t.type || '';
+        var traitValue = t.value !== undefined ? String(t.value) : '';
+        var rarity     = t.rarity_percentage !== undefined ? parseFloat(t.rarity_percentage).toFixed(2) + '%' :
+                         t.prevalence !== undefined ? parseFloat(t.prevalence * 100).toFixed(2) + '%' : '';
+        if (!traitType && !traitValue) return;
+        var div = document.createElement('div');
+        div.className = 'nft-lb-trait';
+        div.innerHTML = '<div class="t-type">' + traitType + '</div>'
+          + '<div class="t-val">' + traitValue + '</div>'
+          + (rarity ? '<div class="t-rarity">' + rarity + '</div>' : '');
+        traitsGrid.appendChild(div);
+      });
+    } else {
+      traitsSection.style.display = 'none';
+    }
+
+    // Render stats table
+    if (numericStats.length && statsSection && statsBody) {
+      statsSection.style.display = 'block';
+      numericStats.forEach(function(t) {
+        var name = t.trait_type || t.type || '';
+        var val  = t.value !== undefined ? String(t.value) : '';
+        // Truncate very long decimals
+        if (!isNaN(parseFloat(val)) && val.indexOf('.') !== -1 && val.length > 10) {
+          val = parseFloat(val).toFixed(2);
+        }
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td style="padding:0.5rem 0.75rem;color:rgba(255,255,255,0.6);font-size:0.85rem;">' + name + '</td>'
+          + '<td style="padding:0.5rem 0.75rem;color:#fff;font-size:0.85rem;font-weight:600;text-align:right;">' + val + '</td>';
+        statsBody.appendChild(tr);
+      });
+    } else if (statsSection) {
+      statsSection.style.display = 'none';
+    }
+
+  } else {
+    traitsSection.style.display = 'none';
+    if (statsSection) statsSection.style.display = 'none';
+  }
+
+  // Rent button
+  var btn = document.getElementById('lbRentBtn');
+  btn.textContent = l.is_rented ? 'Currently Rented' : 'Rent This →';
+  btn.disabled    = !!l.is_rented;
+
+  document.getElementById('nftLightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function lbRent() {
+  closeLightboxBtn();
+  if (_lbTokenId) openRentModal(_lbTokenId);
+}
+function closeLightbox(e) {
+  if (e && e.target !== document.getElementById('nftLightbox')) return;
+  closeLightboxBtn();
+}
+function closeLightboxBtn() {
+  document.getElementById('nftLightbox').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+
+loadListings();
+setInterval(loadListings, 5 * 60 * 1000);
+</script>
+</body>
+</html>

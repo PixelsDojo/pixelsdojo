@@ -1,36 +1,250 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Login - Pixels Dojo</title>
-    <link rel="stylesheet" href="/css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Pixels Dojo</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .auth-wrap { max-width: 480px; margin: 3rem auto; padding: 0 1rem 4rem; }
+    .auth-card {
+      background: rgba(15,22,40,0.97);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+    }
+    .auth-title {
+      color: var(--cyan);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.85rem;
+      text-align: center;
+      margin: 0 0 0.5rem;
+    }
+    .auth-sub { text-align: center; color: rgba(255,255,255,0.4); font-size: 0.82rem; margin-bottom: 2rem; }
+    .auth-divider {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin: 1.5rem 0; color: rgba(255,255,255,0.25);
+      font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.1);
+    }
+    .auth-input {
+      width: 100%; padding: 0.85rem 1rem;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,255,255,0.25);
+      border-radius: 8px; color: white; font-size: 0.95rem;
+      box-sizing: border-box; transition: border-color 0.2s;
+    }
+    .auth-input:focus { outline: none; border-color: var(--cyan); }
+    .pw-wrap { position: relative; }
+    .pw-wrap .auth-input { padding-right: 3rem; }
+    .pw-toggle {
+      position: absolute; right: 0.85rem; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: rgba(255,255,255,0.35); cursor: pointer;
+      font-size: 1.1rem; padding: 0; line-height: 1;
+      transition: color 0.2s;
+    }
+    .pw-toggle:hover { color: var(--cyan); }
+    .auth-label {
+      display: block; font-size: 0.75rem;
+      color: rgba(255,255,255,0.45); margin-bottom: 0.4rem;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .form-group { margin-bottom: 1.2rem; }
+    .btn-auth-submit {
+      width: 100%; padding: 0.9rem;
+      background: var(--cyan); color: #000;
+      border: none; border-radius: 8px;
+      font-weight: 800; font-size: 0.95rem;
+      cursor: pointer; transition: all 0.2s; margin-top: 0.5rem;
+    }
+    .btn-auth-submit:hover { background: var(--yellow); transform: translateY(-1px); }
+    .btn-wallet {
+      width: 100%; padding: 0.85rem 1rem; border-radius: 8px;
+      font-weight: 700; font-size: 0.85rem; cursor: pointer;
+      transition: all 0.2s; display: flex; align-items: center;
+      justify-content: center; gap: 0.6rem; margin-bottom: 0.75rem;
+    }
+    .btn-ronin {
+      background: rgba(0,255,255,0.08);
+      border: 1px solid rgba(0,255,255,0.3); color: var(--cyan);
+    }
+    .btn-ronin:hover { background: rgba(0,255,255,0.18); transform: translateY(-1px); }
+    .btn-metamask {
+      background: rgba(237,140,30,0.1);
+      border: 1px solid rgba(237,140,30,0.35); color: #ed8c1e;
+    }
+    .btn-metamask:hover { background: rgba(237,140,30,0.2); transform: translateY(-1px); }
+    .wallet-status {
+      display: none; align-items: center; gap: 0.5rem;
+      font-size: 0.78rem; color: var(--cyan);
+      background: rgba(0,255,255,0.06);
+      border: 1px solid rgba(0,255,255,0.2);
+      border-radius: 8px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem;
+    }
+    .wallet-status.show { display: flex; }
+    .wallet-dot { width: 7px; height: 7px; border-radius: 50%; background: #41e114; flex-shrink: 0; }
+    .alert-error {
+      background: rgba(255,85,85,0.12); border: 1px solid rgba(255,85,85,0.3);
+      color: #ff6b6b; padding: 0.75rem 1rem; border-radius: 8px;
+      font-size: 0.85rem; margin-bottom: 1.25rem;
+    }
+    .auth-footer { text-align: center; margin-top: 1.5rem; font-size: 0.83rem; color: rgba(255,255,255,0.4); }
+    .auth-footer a { color: var(--cyan); text-decoration: none; }
+    .auth-footer a:hover { text-decoration: underline; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      color: var(--cyan); text-decoration: none; font-size: 0.83rem; margin-bottom: 1.5rem;
+    }
+    .back-link:hover { text-decoration: underline; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .wallet-spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,255,255,0.2); border-top-color: var(--cyan);
+      border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0;
+    }
+  </style>
 </head>
 <body>
-    <header>
-        <div class="header-container">
-            <div class="logo-section">
-                <a href="/"><img src="/images/pixeldojo_logo_round_.png" alt="Pixels Dojo"></a>
-                <h1><a href="/" style="color:white;text-decoration:none">PIXELS DOJO</a></h1>
-            </div>
-        </div>
-    </header>
+<%- include('partials/header') %>
 
-    <div class="container">
-        <div class="content-section" style="max-width:600px;margin:3rem auto">
-            <div style="margin-bottom: 1rem;">
-                <a href="/" style="color: var(--cyan); text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
-                    ← Back to Home
-                </a>
-            </div>
-            <h2>Login</h2>
-            <% if (error) { %>
-                <div class="alert alert-error"><%= error %></div>
-            <% } %>
-            <form method="POST">
-    <input type="text" name="username" placeholder="Username" required style="width:100%;padding:1rem;margin-bottom:1rem;background:var(--dark-bg);border:2px solid var(--cyan);border-radius:5px;color:white;box-sizing:border-box;">
-    <input type="password" name="password" placeholder="Password" required style="width:100%;padding:1rem;margin-bottom:1rem;background:var(--dark-bg);border:2px solid var(--cyan);border-radius:5px;color:white;box-sizing:border-box;">
-    <button type="submit" class="btn btn-purple" style="width:100%">Login</button>
-</form>
-        </div>
+<div class="auth-wrap">
+  <a href="/" class="back-link">← Back to Home</a>
+
+  <div class="auth-card">
+    <h1 class="auth-title">Welcome Back</h1>
+    <p class="auth-sub">Sign in to Pixels Dojo</p>
+
+    <% if (error) { %>
+      <div class="alert-error"><%= error %></div>
+    <% } %>
+
+    <!-- Wallet status bar -->
+    <div id="walletStatus" class="wallet-status">
+      <span class="wallet-dot"></span>
+      <span id="walletStatusText">Connected</span>
     </div>
+
+    <!-- Ronin wallet button -->
+    <button class="btn-wallet btn-ronin" onclick="connectWallet('ronin')" id="btnRonin">
+      ⚡ Sign in with Ronin Wallet
+    </button>
+
+    <!-- MetaMask button -->
+    <button class="btn-wallet btn-metamask" onclick="connectWallet('metamask')" id="btnMetaMask">
+      🦊 Sign in with MetaMask
+    </button>
+
+    <div class="auth-divider">or sign in with email</div>
+
+    <!-- Email / password form -->
+    <form method="POST" action="/login">
+      <div class="form-group">
+        <label class="auth-label" for="username">Username</label>
+        <input class="auth-input" type="text" id="username" name="username"
+          placeholder="Your username" required autocomplete="username">
+      </div>
+
+      <div class="form-group">
+        <label class="auth-label" for="password">Password</label>
+        <div class="pw-wrap">
+          <input class="auth-input" type="password" id="password" name="password"
+            placeholder="Your password" required autocomplete="current-password">
+          <button type="button" class="pw-toggle" onclick="togglePw('password', this)" title="Show / hide password">👁</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-auth-submit">Login</button>
+    </form>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="/register">Register here</a>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+function togglePw(id, btn) {
+  var inp = document.getElementById(id);
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    btn.style.color = 'var(--cyan)';
+  } else {
+    inp.type = 'password';
+    btn.style.color = '';
+  }
+}
+
+async function connectWallet(type) {
+  var btnId = type === 'ronin' ? 'btnRonin' : 'btnMetaMask';
+  var btn = document.getElementById(btnId);
+  var statusEl  = document.getElementById('walletStatus');
+  var statusTxt = document.getElementById('walletStatusText');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="wallet-spinner"></span> Connecting…';
+
+  try {
+    var provider, accounts, address;
+
+    if (type === 'ronin') {
+      if (!window.ronin || !window.ronin.provider) {
+        throw new Error('Ronin Wallet extension not found. Please install it first.');
+      }
+      provider = window.ronin.provider;
+    } else {
+      if (!window.ethereum) {
+        throw new Error('MetaMask extension not found. Please install it first.');
+      }
+      provider = window.ethereum;
+    }
+
+    accounts = await provider.request({ method: 'eth_requestAccounts' });
+    address  = accounts[0].toLowerCase();
+
+    // Get nonce
+    var nonceResp = await fetch('/auth/nonce/' + address);
+    var nonceData = await nonceResp.json();
+    if (!nonceData.nonce) throw new Error('Could not get nonce from server');
+
+    // Sign nonce
+    var signature = await provider.request({
+      method: 'personal_sign',
+      params: [nonceData.nonce, address]
+    });
+
+    statusEl.classList.add('show');
+    statusTxt.textContent = 'Verifying ' + address.slice(0,6) + '...' + address.slice(-4);
+
+    // Verify on server
+    var authResp = await fetch('/auth/wallet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: address, signature: signature, wallet_type: type })
+    });
+    var authData = await authResp.json();
+
+    if (authData.success) {
+      statusTxt.textContent = '✅ Signed in! Redirecting…';
+      window.location.href = authData.redirect || '/';
+    } else {
+      throw new Error(authData.error || 'Sign-in failed');
+    }
+
+  } catch(e) {
+    statusEl.classList.remove('show');
+    btn.disabled = false;
+    btn.innerHTML = type === 'ronin'
+      ? '⚡ Sign in with Ronin Wallet'
+      : '🦊 Sign in with MetaMask';
+    alert(e.message || 'Wallet connection failed');
+  }
+}
+</script>
 </body>
 </html>
