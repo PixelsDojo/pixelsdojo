@@ -388,23 +388,23 @@ function requireAdminOrOwner(req, res, next) {
     }
   );
 }
-// Homepage – enhanced with categories, upvoted, viewed, etc.
+// Homepage – enhanced with categories, upvoted, viewed, topics, etc.
 app.get('/', (req, res) => {
-  // Recent posts (top 6)
+  // Recent posts (top 8 for the grid)
   db.all(`
     SELECT p.*, u.display_name as author_display_name
     FROM pages p 
     LEFT JOIN users u ON p.author_id = u.id
     WHERE p.status = 'published' OR p.status IS NULL
     ORDER BY p.created_at DESC 
-    LIMIT 6
+    LIMIT 8
   `, [], (err, recentPages) => {
     if (err) {
       console.error('Recent pages error:', err);
       recentPages = [];
     }
 
-    // Most upvoted (assuming you have an 'upvotes' column – add if missing)
+    // Most upvoted
     db.get(`
       SELECT p.*, u.display_name as author_display_name
       FROM pages p 
@@ -415,7 +415,7 @@ app.get('/', (req, res) => {
     `, [], (err, mostUpvoted) => {
       if (err || !mostUpvoted) mostUpvoted = null;
 
-      // Most viewed (assuming 'views' column – add if missing)
+      // Most viewed
       db.get(`
         SELECT p.*, u.display_name as author_display_name
         FROM pages p 
@@ -426,7 +426,7 @@ app.get('/', (req, res) => {
       `, [], (err, mostViewed) => {
         if (err || !mostViewed) mostViewed = null;
 
-        // Category teasers – 3–4 posts per category for snippets
+        // Category teasers
         const categories = ['startup', 'earn', 'mastery'];
         const categoryData = {};
 
@@ -441,7 +441,7 @@ app.get('/', (req, res) => {
             LIMIT 4
           `, [cat], (err, posts) => {
             if (err) {
-              console.error(`Category ${cat} error:`, err);
+              console.error('Category ' + cat + ' error:', err);
               categoryData[cat] = [];
             } else {
               categoryData[cat] = posts;
@@ -449,34 +449,52 @@ app.get('/', (req, res) => {
 
             completed++;
             if (completed === categories.length) {
-              // Fetch the latest week's Dojo Picks for the homepage block
-              // Uses MAX(week_number) — always shows most recent week
+              // Fetch the latest week's Dojo Picks
               db.get('SELECT MAX(week_number) as latest FROM featured_tweets', [], function(err, wRow) {
                 var latestWeek = (wRow && wRow.latest) ? wRow.latest : null;
-                if (!latestWeek) {
-                  return res.render('index', {
-                    user: req.session.user || null,
-                    recentPages,
-                    mostUpvoted,
-                    mostViewed,
-                    categoryData,
-                    currentWeekTweets: []
-                  });
-                }
-                db.all(
-                  'SELECT * FROM featured_tweets WHERE week_number = ? ORDER BY is_winner DESC, display_order ASC, id ASC',
-                  [latestWeek],
-                  function(err2, currentWeekTweets) {
-                    res.render('index', {
-                      user: req.session.user || null,
-                      recentPages,
-                      mostUpvoted,
-                      mostViewed,
-                      categoryData,
-                      currentWeekTweets: currentWeekTweets || []
-                    });
-                  }
-                );
+
+                var fetchTweets = function(cb) {
+                  if (!latestWeek) return cb([]);
+                  db.all(
+                    'SELECT * FROM featured_tweets WHERE week_number = ? ORDER BY is_winner DESC, display_order ASC, id ASC',
+                    [latestWeek],
+                    function(err2, rows) { cb(rows || []); }
+                  );
+                };
+
+                fetchTweets(function(currentWeekTweets) {
+                  // Fetch all published pages for topics matching (reuse TOPICS array)
+                  db.all(
+                    'SELECT p.slug, p.title, p.content, p.summary, u.display_name as author_display_name FROM pages p LEFT JOIN users u ON p.author_id = u.id WHERE p.status = \'published\' OR p.status IS NULL ORDER BY p.title ASC',
+                    [],
+                    function(err3, allPages) {
+                      if (err3) allPages = [];
+                      var homeTopics = TOPICS.map(function(topic) {
+                        var articles = allPages.filter(function(page) {
+                          var searchText = [
+                            page.title || '',
+                            page.summary || '',
+                            (page.content || '').replace(/<[^>]*>/g, '')
+                          ].join(' ').toLowerCase();
+                          return topic.keywords.some(function(kw) {
+                            return searchText.includes(kw.toLowerCase());
+                          });
+                        });
+                        return { slug: topic.slug, label: topic.label, icon: topic.icon, articles: articles };
+                      });
+
+                      res.render('index', {
+                        user: req.session.user || null,
+                        recentPages,
+                        mostUpvoted,
+                        mostViewed,
+                        categoryData,
+                        currentWeekTweets: currentWeekTweets,
+                        homeTopics: homeTopics
+                      });
+                    }
+                  );
+                });
               });
             }
           });
