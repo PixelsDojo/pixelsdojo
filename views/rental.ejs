@@ -289,8 +289,18 @@
 
     <!-- Mode switcher -->
     <div class="mode-switcher">
-      <span class="mode-btn active">📜 Classic Rental</span>
-      <a href="/rental/delegate" class="mode-btn inactive">🔮 Delegate Rental</a>
+      <span class="mode-btn inactive" style="cursor:default;">📜 Classic Rental</span>
+      <a href="/rental/delegate" class="mode-btn active">🔮 Delegate Rental</a>
+    </div>
+
+    <!-- Coming soon notice — Classic requires smart contract deployment -->
+    <div style="display:flex;align-items:flex-start;gap:0.75rem;background:rgba(237,255,132,0.05);border:1px solid rgba(237,255,132,0.18);border-radius:10px;padding:0.85rem 1.1rem;margin-top:1.25rem;max-width:580px;">
+      <span style="font-size:1.1rem;flex-shrink:0;line-height:1.4;">⚠️</span>
+      <div style="font-size:0.85rem;color:rgba(255,255,255,0.55);line-height:1.7;">
+        <strong style="color:var(--yellow);">Classic Rental</strong> uses on-chain escrow and is pending smart contract deployment — listings here are in demo mode.
+        For live, zero-risk rentals today: <a href="/rental/delegate" style="color:var(--cyan);font-weight:600;">use Delegate Rental →</a>
+        NFT never leaves your wallet.
+      </div>
     </div>
 
     <!-- Auth gate -->

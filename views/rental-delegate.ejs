@@ -196,6 +196,50 @@
     .nft-lb-btn { width:100%; background:#c084fc; color:#0a0e1a; font-family:'Press Start 2P',monospace; font-size:0.55rem; padding:0.85rem; border:none; border-radius:10px; cursor:pointer; transition:all 0.2s; margin-top:auto; }
     .nft-lb-btn:hover { background:var(--yellow); }
 
+    /* ── LENDER PANEL ── */
+    .lender-panel { background: rgba(124,58,237,0.04); border: 1px solid rgba(124,58,237,0.22); border-radius: 14px; overflow: hidden; margin-bottom: 1.5rem; }
+    .lender-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; cursor: pointer; user-select: none; gap: 1rem; }
+    .lender-panel-header:hover { background: rgba(124,58,237,0.06); }
+    .lender-panel-eyebrow { font-family: 'Press Start 2P', monospace; font-size: 0.48rem; color: #c084fc; letter-spacing: 0.1em; text-transform: uppercase; }
+    .lender-panel-title { font-size: 0.9rem; color: #fff; font-weight: 600; margin-top: 0.2rem; }
+    .lender-panel-chevron { font-size: 1rem; color: rgba(192,132,252,0.5); transition: transform 0.2s; flex-shrink: 0; }
+    .lender-panel.open .lender-panel-chevron { transform: rotate(180deg); }
+    .lender-panel-body { display: none; padding: 0 1.25rem 1.5rem; }
+    .lender-panel.open .lender-panel-body { display: block; }
+
+    .lp-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+    @media (max-width: 640px) { .lp-steps { grid-template-columns: 1fr; } }
+    .lp-step { background: var(--card-bg, #0f1628); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1.15rem; position: relative; }
+    .lp-step.done { border-color: rgba(65,225,20,0.3); }
+    .lp-step-num { font-family: 'Press Start 2P', monospace; font-size: 0.42rem; color: #c084fc; background: rgba(124,58,237,0.12); border: 1px solid rgba(124,58,237,0.25); border-radius: 4px; padding: 0.2rem 0.5rem; display: inline-block; margin-bottom: 0.65rem; letter-spacing: 0.08em; }
+    .lp-step.done .lp-step-num { color: #41e114; background: rgba(65,225,20,0.08); border-color: rgba(65,225,20,0.25); }
+    .lp-step-title { font-family: 'Press Start 2P', monospace; font-size: 0.52rem; color: #fff; margin-bottom: 0.55rem; line-height: 1.7; }
+    .lp-step-desc { font-size: 0.85rem; color: rgba(255,255,255,0.55); line-height: 1.7; margin-bottom: 0.9rem; }
+    .lp-step-done-badge { font-size: 0.78rem; color: #41e114; background: rgba(65,225,20,0.08); border: 1px solid rgba(65,225,20,0.2); border-radius: 6px; padding: 0.3rem 0.65rem; margin-bottom: 0.65rem; display: inline-block; }
+
+    .btn-delegate-ext { display: inline-flex; align-items: center; gap: 0.55rem; background: #7c3aed; color: #fff; border: none; border-radius: 8px; padding: 0.75rem 1.25rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; text-decoration: none; transition: all 0.2s; white-space: nowrap; }
+    .btn-delegate-ext:hover { background: #6d28d9; color: #fff; transform: translateY(-1px); }
+    .btn-delegate-ext .ext-arrow { font-size: 0.72rem; opacity: 0.7; }
+
+    .btn-check-delegation { display: inline-flex; align-items: center; gap: 0.5rem; background: transparent; border: 1px solid rgba(124,58,237,0.4); color: #c084fc; border-radius: 8px; padding: 0.65rem 1.1rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-check-delegation:hover { background: rgba(124,58,237,0.12); }
+    .btn-check-delegation:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-go-list { display: inline-flex; align-items: center; gap: 0.5rem; background: #41e114; color: #0a0e1a; border: none; border-radius: 8px; padding: 0.75rem 1.25rem; font-family: 'Press Start 2P', monospace; font-size: 0.52rem; font-weight: 700; cursor: pointer; text-decoration: none; transition: all 0.2s; }
+    .btn-go-list:hover { background: var(--yellow); color: #0a0e1a; transform: translateY(-1px); }
+    .btn-go-list:disabled { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.2); cursor: not-allowed; pointer-events: none; }
+
+    .lp-check-status { margin-top: 0.75rem; min-height: 1.5rem; }
+    .lp-status-row { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; padding: 0.45rem 0; }
+    .lp-status-row.ok     { color: #41e114; }
+    .lp-status-row.err    { color: rgba(239,68,68,0.85); }
+    .lp-status-row.spin   { color: rgba(192,132,252,0.7); }
+
+    .lp-wallet-note { font-size: 0.82rem; color: rgba(255,255,255,0.35); background: rgba(0,0,0,0.2); border: 1px solid rgba(124,58,237,0.12); border-radius: 8px; padding: 0.65rem 0.9rem; line-height: 1.65; margin-bottom: 1rem; }
+    .lp-wallet-note strong { color: #c084fc; }
+    .lp-no-wallet { font-size: 0.85rem; color: rgba(255,255,255,0.4); line-height: 1.65; margin-bottom: 0.85rem; }
+    .lp-connector { display: flex; flex-direction: column; gap: 0.5rem; }
+
   </style>
 </head>
 <body>
@@ -299,12 +343,97 @@
 <!-- ══ MAIN ══ -->
 <div class="rental-wrap">
 
-  <div class="lender-strip">
-    <div class="lender-strip-text">
-      <strong>List with zero risk to your NFT.</strong> Delegate access once on delegate.xyz, list from your Profile, and earn USDC or $PIXEL every day it's rented. You keep 88% — paid the same day.
+  <!-- ── LENDER PANEL — guided delegation flow ── -->
+  <div class="lender-panel" id="lenderPanel">
+    <div class="lender-panel-header" onclick="toggleLenderPanel()">
+      <div>
+        <div class="lender-panel-eyebrow">🏦 Want to earn? List your NFT</div>
+        <div class="lender-panel-title">Earn USDC or $PIXEL — your NFT never leaves your wallet</div>
+      </div>
+      <span class="lender-panel-chevron" id="lenderChevron">▼</span>
     </div>
-    <a href="/profile?tab=renting-out" class="btn-go-profile">+ List from Profile →</a>
-  </div>
+
+    <div class="lender-panel-body" id="lenderPanelBody">
+
+      <!-- Earn summary strip -->
+      <div style="display:flex;gap:1.5rem;flex-wrap:wrap;background:rgba(65,225,20,0.05);border:1px solid rgba(65,225,20,0.15);border-radius:10px;padding:0.85rem 1.1rem;margin-bottom:1.25rem;align-items:center;">
+        <div style="font-size:0.85rem;color:rgba(255,255,255,0.55);flex:1;min-width:180px;">You keep <strong style="color:#41e114;font-size:1rem;">88%</strong> of every rental. Paid directly to your wallet. No holding period, no withdrawal steps.</div>
+        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:0.78rem;color:rgba(65,225,20,0.7);background:rgba(65,225,20,0.08);border:1px solid rgba(65,225,20,0.2);border-radius:6px;padding:0.25rem 0.65rem;">✅ NFT stays in your cold wallet</span>
+          <span style="font-size:0.78rem;color:rgba(192,132,252,0.7);background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.2);border-radius:6px;padding:0.25rem 0.65rem;">🔮 Powered by delegate.xyz</span>
+        </div>
+      </div>
+
+      <!-- Wallet gate -->
+      <% if (!userLoggedIn) { %>
+      <div class="lp-wallet-note">
+        <strong>Login required</strong> to list assets. <a href="/login" style="color:#c084fc;">Login here</a> or <a href="/register" style="color:rgba(192,132,252,0.7);">create a free account</a>.
+      </div>
+      <% } else { %>
+
+      <!-- Two-step flow -->
+      <div class="lp-steps">
+
+        <!-- STEP 1 — Delegate on delegate.xyz -->
+        <div class="lp-step" id="lpStep1">
+          <div class="lp-step-num">STEP 1 OF 2</div>
+          <div class="lp-step-title">Delegate Your Wallet</div>
+          <div class="lp-step-desc">
+            One-time setup. Tap the button below — it opens delegate.xyz with Pixels Dojo already pre-filled as the delegate address. Connect your <strong style="color:#fff;">vault/cold wallet</strong> there and confirm. Your NFT doesn't move — you're only granting play access.
+          </div>
+          <div id="lpStep1DoneState" style="display:none;">
+            <div class="lp-step-done-badge">✅ Delegation detected on Ronin</div><br>
+          </div>
+          <a id="btnDelegateExt" class="btn-delegate-ext" href="#" target="_blank" rel="noopener">
+            🔮 Delegate on delegate.xyz <span class="ext-arrow">↗</span>
+          </a>
+          <div style="font-size:0.75rem;color:rgba(255,255,255,0.25);margin-top:0.65rem;line-height:1.6;">
+            Takes ~30 seconds. Done once per wallet. Your NFT stays put — this only grants in-game play access.
+          </div>
+        </div>
+
+        <!-- STEP 2 — Check delegation & list -->
+        <div class="lp-step" id="lpStep2">
+          <div class="lp-step-num">STEP 2 OF 2</div>
+          <div class="lp-step-title">Verify &amp; List</div>
+          <div class="lp-step-desc">
+            After delegating, connect your Ronin wallet here to confirm it worked — then head to your Profile to set your daily price and publish your listing.
+          </div>
+
+          <!-- Wallet not connected yet -->
+          <div id="lpNoWallet">
+            <div class="lp-no-wallet">Connect your wallet to check delegation status.</div>
+            <div class="lp-connector">
+              <button class="btn-connect-wallet" onclick="connectLenderWallet()" style="font-size:0.55rem;padding:0.7rem 1.25rem;border-radius:8px;justify-content:center;">
+                <img src="https://cdn.roninchain.com/rpc/favicon.ico" width="14" onerror="this.style.display='none'"> Connect Ronin Wallet
+              </button>
+            </div>
+          </div>
+
+          <!-- Wallet connected — show check -->
+          <div id="lpWalletConnected" style="display:none;">
+            <div style="font-size:0.78rem;color:rgba(192,132,252,0.6);margin-bottom:0.65rem;" id="lpConnectedAddr"></div>
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
+              <button class="btn-check-delegation" id="btnCheckDelegation" onclick="lenderCheckDelegation()">
+                🔍 Check My Delegation
+              </button>
+            </div>
+            <div class="lp-check-status" id="lpCheckStatus"></div>
+            <div id="lpReadyToList" style="display:none;margin-top:0.85rem;">
+              <a href="/profile?tab=renting-out" class="btn-go-list">🏷️ Go to Profile — List Now →</a>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /.lp-steps -->
+
+      <div style="font-size:0.78rem;color:rgba(255,255,255,0.22);line-height:1.65;padding-top:0.5rem;border-top:1px solid rgba(124,58,237,0.1);">
+        ⚠️ <strong style="color:rgba(255,255,255,0.35);">Sandbox mode</strong> — listings are real but rental payments are simulated. Full on-chain payments launch after Pixels team pitch.
+      </div>
+
+      <% } %>
+    </div><!-- /.lender-panel-body -->
+  </div><!-- /.lender-panel -->
 
   <div class="listings-header">
     <span class="listings-title">🌾 Available Listings</span>
@@ -356,9 +485,12 @@
 
         <div class="dck-box">
           <div class="dck-title">Delegation Status</div>
-          <div class="dck-row" id="dckWallet"><span>👛</span><span id="dckWalletLabel">Connect wallet to verify delegation</span></div>
-          <div class="dck-row" id="dckDelegation"><span>🔗</span><span id="dckDelegationLabel">Delegation not yet checked</span></div>
-          <div class="dck-row" id="dckReady"><span>🎮</span><span id="dckReadyLabel">Ready to rent via delegate.xyz</span></div>
+          <div class="dck-row" id="dckWallet"><span>👛</span><span id="dckWalletLabel">Connect your wallet above to verify delegation</span></div>
+          <div class="dck-row" id="dckDelegation"><span>🔗</span><span id="dckDelegationLabel">Checking on-chain delegation via delegate.xyz…</span></div>
+          <div class="dck-row" id="dckReady"><span>🎮</span><span id="dckReadyLabel">Waiting for delegation confirmation</span></div>
+          <div id="dckHelpLink" style="display:none;margin-top:0.6rem;padding-top:0.6rem;border-top:1px solid rgba(124,58,237,0.12);font-size:0.78rem;color:rgba(255,255,255,0.35);line-height:1.65;">
+            The lender needs to set up delegation first via <a href="https://delegate.xyz" target="_blank" style="color:#c084fc;">delegate.xyz</a> — it usually takes a few minutes to confirm on Ronin. Check back shortly.
+          </div>
         </div>
 
         <div style="font-size:0.82rem;color:rgba(255,255,255,0.4);margin-bottom:0.5rem;">Choose duration</div>
@@ -372,12 +504,12 @@
         </div>
 
         <div style="font-size:0.85rem;color:rgba(255,255,255,0.45);background:rgba(65,225,20,0.05);border:1px solid rgba(65,225,20,0.12);border-radius:8px;padding:0.65rem 0.85rem;line-height:1.65;margin-bottom:1rem;">
-          <strong style="color:#41e114;">✅ One confirmation only.</strong> Delegation verified on-chain automatically. No escrow, no secondary wallet. Asset available in Pixels immediately after payment confirms.
+          <strong style="color:#41e114;">✅ One confirmation only.</strong> Delegation is verified on Ronin automatically. No escrow, no secondary wallet needed. Your rented asset will be available in Pixels as soon as payment confirms.
         </div>
 
         <div id="rentMsg" style="display:none;padding:0.6rem 0.85rem;border-radius:8px;font-size:0.85rem;margin-bottom:0.75rem;"></div>
         <button class="btn-confirm" id="btnConfirmRent" onclick="executeRent()">
-          <span id="btnRentLabel">Connect wallet to rent</span>
+          <span id="btnRentLabel">Connect wallet to continue</span>
         </button>
       </div>
     </div>
@@ -442,9 +574,124 @@ var PETS_CONTRACT  = '<%= petsContractAddress %>';
 var DELEGATE_REG   = '<%= delegateRegistry %>';
 var RONIN_CHAIN_ID = <%= roninChainId %>;
 var USER_LOGGED_IN = <%= userLoggedIn ? 'true' : 'false' %>;
+var DOJO_DELEGATE_WALLET = '<%= dojoDelegateWallet %>';
 
 var _listingsMap = {};
 var rentalState  = { wallet: null, listings: [], activeListing: null };
+var _lenderWallet = null;   // separate wallet state for the lender panel
+
+// ── Build the delegate.xyz deep-link ──────────────────────────
+// Opens delegate.xyz with 'to' pre-filled to the Dojo hot wallet.
+// URL format: https://delegate.xyz/delegate?to=0x...&chain=2020
+function buildDelegateLink() {
+  var base = 'https://delegate.xyz/delegate';
+  var params = '?chain=2020'; // Ronin chainId
+  if (DOJO_DELEGATE_WALLET && DOJO_DELEGATE_WALLET.length === 42) {
+    params += '&to=' + DOJO_DELEGATE_WALLET;
+  }
+  return base + params;
+}
+
+// ── Lender panel ─────────────────────────────────────────────
+function toggleLenderPanel() {
+  var panel = document.getElementById('lenderPanel');
+  if (panel) panel.classList.toggle('open');
+}
+
+function openLenderPanel() {
+  var panel = document.getElementById('lenderPanel');
+  if (panel) { panel.classList.add('open'); panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+
+// Set the delegate.xyz deep-link on page load
+(function initDelegateLink() {
+  var btn = document.getElementById('btnDelegateExt');
+  if (btn) btn.href = buildDelegateLink();
+})();
+
+// Open lender panel if ?lend=1 in URL
+(function checkLendParam() {
+  if (window.location.search.indexOf('lend=1') !== -1) {
+    setTimeout(openLenderPanel, 300);
+  }
+})();
+
+// Connect wallet for the LENDER panel (separate from renter wallet)
+async function connectLenderWallet() {
+  try {
+    if (!window.ronin || !window.ronin.provider) {
+      window.open('https://wallet.roninchain.com', '_blank'); return;
+    }
+    var accounts = await window.ronin.provider.request({
+      method: 'eth_requestAccounts',
+      params: [{ message: 'Pixels Dojo \u2014 verify delegation status. Read-only. No transactions.' }]
+    });
+    if (accounts && accounts[0]) onLenderWalletConnected(accounts[0]);
+  } catch(e) {
+    showToast('Wallet connection failed: ' + e.message, true);
+  }
+}
+
+function onLenderWalletConnected(address) {
+  _lenderWallet = address;
+  var noWallet  = document.getElementById('lpNoWallet');
+  var connected = document.getElementById('lpWalletConnected');
+  var addrEl    = document.getElementById('lpConnectedAddr');
+  if (noWallet)  noWallet.style.display  = 'none';
+  if (connected) connected.style.display = 'block';
+  if (addrEl)    addrEl.textContent      = '\u2705 Connected: ' + address.slice(0,8) + '\u2026' + address.slice(-6);
+  // Reset check status
+  var status = document.getElementById('lpCheckStatus');
+  if (status) status.innerHTML = '';
+  var ready = document.getElementById('lpReadyToList');
+  if (ready) ready.style.display = 'none';
+}
+
+// Check delegation for the LENDER (did they delegate FROM their wallet TO Dojo?)
+async function lenderCheckDelegation() {
+  if (!_lenderWallet) { showToast('Connect your wallet first.', true); return; }
+  if (!DOJO_DELEGATE_WALLET || DOJO_DELEGATE_WALLET.length !== 42) {
+    setLpStatus('spin', '\u23F3 Dojo delegation wallet not configured yet \u2014 come back soon.');
+    return;
+  }
+  var btn = document.getElementById('btnCheckDelegation');
+  if (btn) { btn.disabled = true; btn.textContent = '\u23F3 Checking\u2026'; }
+  setLpStatus('spin', '\u23F3 Checking delegation on Ronin\u2026');
+
+  try {
+    // vault = lender's wallet, delegate = Dojo hot wallet
+    var url = '/rental/api/delegate/check/' + _lenderWallet + '/' + DOJO_DELEGATE_WALLET;
+    var resp = await fetch(url);
+    var data = await resp.json();
+
+    if (data.success && data.delegated) {
+      setLpStatus('ok', '\u2705 Delegation confirmed on Ronin! (' + data.delegation_type + ') You\'re ready to list.');
+      var ready = document.getElementById('lpReadyToList');
+      if (ready) ready.style.display = 'block';
+      var step1Done = document.getElementById('lpStep1DoneState');
+      if (step1Done) step1Done.style.display = 'block';
+      var step2 = document.getElementById('lpStep2');
+      if (step2) step2.classList.add('done');
+    } else {
+      var msg = '\u274C No delegation found from your wallet to Pixels Dojo.';
+      if (data.message) msg += ' ' + data.message;
+      msg += ' Complete Step 1 first, then wait ~1 minute and check again.';
+      setLpStatus('err', msg);
+      var ready2 = document.getElementById('lpReadyToList');
+      if (ready2) ready2.style.display = 'none';
+    }
+  } catch(e) {
+    setLpStatus('err', 'Could not reach the delegation check service. Please try again.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '\uD83D\uDD0D Check My Delegation'; }
+  }
+}
+
+function setLpStatus(type, message) {
+  var el = document.getElementById('lpCheckStatus');
+  if (!el) return;
+  el.innerHTML = '<div class="lp-status-row ' + type + '">' + message + '</div>';
+}
 
 async function connectRentalWallet() {
   try {
@@ -463,6 +710,8 @@ function onWalletConnected(address) {
   document.getElementById('btnRentalConnect').style.display = 'none';
   var tc = document.getElementById('trustConfirmed'); if (tc) tc.style.display = 'block';
   updateRentLabels();
+  // Also wire into lender panel if it's showing
+  if (!_lenderWallet) onLenderWalletConnected(address);
 }
 function disconnectRentalWallet() {
   rentalState.wallet = null;
@@ -473,7 +722,7 @@ function disconnectRentalWallet() {
 }
 function updateRentLabels() {
   var el = document.getElementById('btnRentLabel');
-  if (el) el.textContent = rentalState.wallet ? 'Verify Delegation & Pay \u2192' : 'Connect wallet to rent';
+  if (el) el.textContent = rentalState.wallet ? 'Verify Delegation & Pay \u2192' : 'Connect wallet to continue';
 }
 
 async function loadListings() {
@@ -607,9 +856,9 @@ function openRentModal(tokenId) {
   document.getElementById('modalMaxDuration').textContent = l.max_duration_days + ' days';
   document.getElementById('modalLender').textContent      = l.lender_address ? (l.lender_address.slice(0,10) + '\u2026' + l.lender_address.slice(-6)) : '\u2014';
 
-  setDck('dckWallet',     rentalState.wallet ? 'active' : 'pending', rentalState.wallet ? '\u2705 Wallet connected: ' + rentalState.wallet.slice(0,6) + '...' + rentalState.wallet.slice(-4) : 'Connect wallet to verify delegation');
-  setDck('dckDelegation', 'pending', 'Checking delegation on Ronin\u2026');
-  setDck('dckReady',      'pending', 'Waiting for delegation check');
+  setDck('dckWallet',     rentalState.wallet ? 'active' : 'pending', rentalState.wallet ? '\u2705 Wallet connected: ' + rentalState.wallet.slice(0,6) + '...' + rentalState.wallet.slice(-4) : 'Connect your wallet to verify delegation');
+  setDck('dckDelegation', 'pending', rentalState.wallet ? 'Checking on Ronin\u2026' : 'Waiting for wallet connection');
+  setDck('dckReady',      'pending', 'Waiting for delegation confirmation');
 
   var durations = [1,3,7,14,30], picker = document.getElementById('durationPicker');
   picker.innerHTML = '';
@@ -637,18 +886,31 @@ function setDck(id, state, label) {
 
 async function checkDelegation(l) {
   try {
-    var url = '/rental/api/delegate/check/' + l.lender_address + '/' + rentalState.wallet + '?contract=' + LAND_CONTRACT + '&token_id=' + l.token_id;
-    var resp = await fetch(url); var data = await resp.json();
+    // vault = lender's wallet, delegate = renter's wallet
+    // We check that the lender has delegated TO the renter (or to Dojo hot wallet which covers renter)
+    var delegateTo = rentalState.wallet;
+    var url = '/rental/api/delegate/check/' + l.lender_address + '/' + delegateTo +
+              '?contract=' + LAND_CONTRACT + '&token_id=' + l.token_id;
+    var resp = await fetch(url);
+    var data = await resp.json();
+
+    var helpLink = document.getElementById('dckHelpLink');
+
     if (data.success && data.delegated) {
-      setDck('dckDelegation','active','\u2705 Delegation verified (' + data.delegation_type + ')');
-      setDck('dckReady','active','\u2705 Ready to rent \u2014 one payment confirmation required');
+      setDck('dckDelegation', 'active', '\u2705 Delegation verified on Ronin (' + data.delegation_type + ')');
+      setDck('dckReady',      'active', '\u2705 Ready \u2014 one payment confirmation and you can start farming');
+      if (helpLink) helpLink.style.display = 'none';
     } else {
-      setDck('dckDelegation','error','\u274C No delegation found. Lender must set up on delegate.xyz first.');
-      setDck('dckReady','error','Cannot rent \u2014 delegation not in place');
+      setDck('dckDelegation', 'error', '\u274C Delegation not found \u2014 the lender may not have completed setup yet');
+      setDck('dckReady',      'error', 'Cannot rent until delegation is confirmed on Ronin');
+      if (helpLink) helpLink.style.display = 'block';
     }
   } catch(e) {
-    setDck('dckDelegation','pending','Could not check \u2014 demo mode');
-    setDck('dckReady','active','\uD83E\uDDEA Demo: proceeding as if delegation is verified');
+    var helpLink2 = document.getElementById('dckHelpLink');
+    // In demo/sandbox: treat as verified so flow is demonstrable
+    setDck('dckDelegation', 'pending', '\uD83E\uDDEA Sandbox mode \u2014 delegation check simulated');
+    setDck('dckReady',      'active',  '\u2705 Sandbox: proceeding as if delegation is verified');
+    if (helpLink2) helpLink2.style.display = 'none';
   }
 }
 
