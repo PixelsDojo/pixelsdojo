@@ -38,6 +38,11 @@ var PLATFORM_FEE_PERCENT   = 12;
 // ── Deployed contract address — set after deployment ──
 var RENTAL_CONTRACT_ADDRESS = process.env.RENTAL_CONTRACT_ADDRESS || null;
 
+// ── Dojo delegation hot wallet — lenders delegate TO this address on delegate.xyz ──
+// Set DOJO_DELEGATE_WALLET in Railway env vars when you have a dedicated hot wallet.
+// Until then, leave it unset and the frontend will show a placeholder prompt.
+var DOJO_DELEGATE_WALLET = process.env.DOJO_DELEGATE_WALLET || '';
+
 // ── Ronin RPC for on-chain reads ──
 var RONIN_RPC = 'https://api.roninchain.com/rpc';
 
@@ -1317,6 +1322,7 @@ router.get('/delegate', function(req, res) {
     delegateRegistry:    DELEGATE_REGISTRY,
     roninChainId:        RONIN_CHAIN_ID,
     platformFeePercent:  PLATFORM_FEE_PERCENT,
+    dojoDelegateWallet:  DOJO_DELEGATE_WALLET,
     userLoggedIn:        !!(req.session && req.session.user)
   });
 });
