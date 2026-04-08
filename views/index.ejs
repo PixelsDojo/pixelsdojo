@@ -1,296 +1,706 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pixels Dojo Wiki - Master Pixels Online</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <link rel="stylesheet" href="/css/chat-widget.css">
-<meta name='impact-site-verification' value='13ed5673-e80e-48c7-a9f1-b006ebfe0221'>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixels Dojo Wiki — Master Pixels Online</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/chat-widget.css">
+  <meta name='impact-site-verification' value='13ed5673-e80e-48c7-a9f1-b006ebfe0221'>
+  <style>
+    /* ── Homepage-specific styles ────────────────────────────────── */
+
+    /* Search hero — top of page, above sidebar layout */
+    .home-search-hero {
+      background: linear-gradient(180deg, #0d1228 0%, #0a0e1a 100%);
+      border-bottom: 1px solid rgba(0,255,255,0.1);
+      padding: 2rem 2rem 1.5rem;
+      text-align: center;
+    }
+    .home-search-hero h1 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 1rem;
+      color: var(--cyan);
+      letter-spacing: 0.15em;
+      margin-bottom: 0.4rem;
+    }
+    .home-search-tagline {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.45);
+      margin-bottom: 1.2rem;
+    }
+    .home-search-bar {
+      display: flex;
+      gap: 0.5rem;
+      max-width: 520px;
+      margin: 0 auto 1.1rem;
+    }
+    .home-search-bar input {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      background: #111827;
+      border: 1px solid rgba(0,255,255,0.3);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .home-search-bar input:focus {
+      border-color: var(--cyan);
+    }
+    .home-search-bar button {
+      padding: 0.65rem 1.2rem;
+      background: #41e114;
+      border: none;
+      border-radius: 6px;
+      color: #000;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .home-search-bar button:hover { opacity: 0.88; }
+
+    /* Category pills */
+    .home-cat-pills {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .home-cat-pill {
+      padding: 0.35rem 1rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid;
+      transition: opacity 0.2s;
+    }
+    .home-cat-pill:hover { opacity: 0.8; }
+    .home-cat-pill.start  { background: rgba(65,225,20,0.1);  border-color: rgba(65,225,20,0.4);  color: #41e114; }
+    .home-cat-pill.earn   { background: rgba(237,255,132,0.08); border-color: rgba(237,255,132,0.35); color: #edff84; }
+    .home-cat-pill.mastery { background: rgba(124,58,237,0.12); border-color: rgba(124,58,237,0.45); color: #c084fc; }
+    .home-cat-pill.community { background: rgba(0,255,255,0.08); border-color: rgba(0,255,255,0.3); color: var(--cyan); }
+
+    /* Section label */
+    .home-section-label {
+      font-size: 0.72rem;
+      font-family: 'Press Start 2P', monospace;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .home-section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255,255,255,0.07);
+    }
+
+    /* ── Topics grid ─────────────────────────────────────────────── */
+    .home-topics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 1.8rem;
+    }
+    .home-topic-card {
+      background: var(--card-bg, #111827);
+      border: 1px solid rgba(101,0,255,0.25);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      transition: border-color 0.2s;
+      text-decoration: none;
+      display: block;
+    }
+    .home-topic-card:hover {
+      border-color: rgba(65,225,20,0.4);
+    }
+    .home-topic-head {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .home-topic-icon { font-size: 1rem; }
+    .home-topic-name {
+      font-size: 0.78rem;
+      font-family: 'Press Start 2P', monospace;
+      color: var(--yellow);
+      flex: 1;
+      margin: 0;
+    }
+    .home-topic-count {
+      font-size: 0.68rem;
+      padding: 1px 7px;
+      border-radius: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .home-topic-count.has {
+      background: rgba(65,225,20,0.12);
+      color: #41e114;
+      border: 1px solid rgba(65,225,20,0.25);
+    }
+    .home-topic-count.zero {
+      background: rgba(255,255,255,0.04);
+      color: rgba(255,255,255,0.28);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .home-topic-links {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .home-topic-links li a {
+      font-size: 0.82rem;
+      color: var(--cyan);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: block;
+      transition: color 0.15s;
+    }
+    .home-topic-links li a:hover { color: var(--yellow); }
+    .home-topic-empty {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.28);
+      font-style: italic;
+      margin: 0;
+    }
+    .home-topics-viewall {
+      text-align: right;
+      margin-top: -0.4rem;
+      margin-bottom: 1.6rem;
+    }
+    .home-topics-viewall a {
+      font-size: 0.8rem;
+      color: var(--cyan);
+      text-decoration: none;
+    }
+    .home-topics-viewall a:hover { color: var(--yellow); }
+
+    /* ── Dojo Picks ──────────────────────────────────────────────── */
+    .home-picks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 0.6rem;
+    }
+    .home-pick-card {
+      background: var(--card-bg, #111827);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      text-decoration: none;
+      display: block;
+      transition: border-color 0.2s;
+    }
+    .home-pick-card:hover { border-color: rgba(0,255,255,0.3); }
+    .home-pick-card.winner {
+      border-color: rgba(237,255,132,0.4);
+      background: rgba(237,255,132,0.03);
+    }
+    .home-pick-winner-badge {
+      font-size: 0.7rem;
+      background: rgba(237,255,132,0.15);
+      color: var(--yellow);
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-bottom: 0.45rem;
+      display: inline-block;
+    }
+    .home-pick-handle {
+      font-size: 0.8rem;
+      color: #41e114;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    .home-pick-snippet {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.55);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin: 0 0 0.5rem;
+    }
+    .home-pick-cta {
+      font-size: 0.75rem;
+      color: var(--cyan);
+    }
+    .home-picks-footer {
+      text-align: right;
+      margin-bottom: 1.8rem;
+    }
+    .home-picks-footer a {
+      font-size: 0.8rem;
+      color: var(--cyan);
+      text-decoration: none;
+    }
+
+    /* ── Recent guides grid ──────────────────────────────────────── */
+    .home-recent-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 0.6rem;
+    }
+    .home-recent-card {
+      background: var(--card-bg, #111827);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      overflow: hidden;
+      text-decoration: none;
+      display: block;
+      transition: border-color 0.2s;
+    }
+    .home-recent-card:hover { border-color: rgba(0,255,255,0.3); }
+    .home-recent-img {
+      height: 72px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1a2240, #0f1628);
+    }
+    .home-recent-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .home-recent-body {
+      padding: 0.65rem 0.75rem;
+    }
+    .home-recent-title {
+      font-size: 0.82rem;
+      color: #e8e8e8;
+      font-weight: 600;
+      line-height: 1.35;
+      margin-bottom: 0.25rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .home-recent-meta {
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.38);
+    }
+    .home-recent-footer {
+      text-align: right;
+      margin-bottom: 1.8rem;
+    }
+    .home-recent-footer a {
+      font-size: 0.8rem;
+      color: var(--cyan);
+      text-decoration: none;
+    }
+
+    /* ── Most upvoted / viewed row ───────────────────────────────── */
+    .home-featured-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.7rem;
+      margin-bottom: 1.8rem;
+    }
+    .home-feat-card {
+      display: flex;
+      gap: 0.75rem;
+      background: var(--card-bg, #111827);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      padding: 0.85rem;
+      text-decoration: none;
+      align-items: flex-start;
+      transition: border-color 0.2s;
+    }
+    .home-feat-card:hover { border-color: rgba(0,255,255,0.3); }
+    .home-feat-thumb {
+      width: 52px;
+      height: 52px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #1a2240, #0f1628);
+    }
+    .home-feat-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .home-feat-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #e8e8e8;
+      margin-bottom: 0.25rem;
+      line-height: 1.35;
+    }
+    .home-feat-meta {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.4);
+    }
+
+    /* ── Quick access grid ───────────────────────────────────────── */
+    .home-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 1.8rem;
+    }
+    .home-quick-block {
+      background: var(--card-bg, #111827);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      text-decoration: none;
+      display: block;
+      transition: border-color 0.2s;
+    }
+    .home-quick-block:hover { border-color: rgba(0,255,255,0.3); }
+    .home-quick-block h3 {
+      font-size: 0.78rem;
+      font-family: 'Press Start 2P', monospace;
+      color: var(--cyan);
+      margin-bottom: 0.35rem;
+      line-height: 1.4;
+    }
+    .home-quick-block p {
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.45);
+      margin: 0;
+    }
+
+    /* ── Hero bottom (merch/NFT/rentals CTA) ────────────────────── */
+    .home-hero-bottom {
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0d1228 0%, #1a0a2e 50%, #0d2010 100%);
+      border: 1px solid rgba(0,255,255,0.12);
+      padding: 2.2rem 1.5rem 2rem;
+      text-align: center;
+      position: relative;
+      margin-bottom: 0.5rem;
+    }
+    .home-hero-bottom::before {
+      content: 'PIXELS DOJO';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 3rem;
+      color: rgba(0,255,255,0.035);
+      letter-spacing: 0.2em;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+    }
+    .home-hero-bottom h2 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.9rem;
+      color: var(--cyan);
+      letter-spacing: 0.15em;
+      margin-bottom: 0.4rem;
+      position: relative;
+    }
+    .home-hero-bottom p {
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.4);
+      margin-bottom: 1.4rem;
+      position: relative;
+    }
+    .home-hero-cta-row {
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      position: relative;
+    }
+    .home-hero-btn {
+      padding: 0.7rem 1.3rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      border: none;
+      transition: opacity 0.2s, transform 0.15s;
+      display: inline-block;
+    }
+    .home-hero-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .home-hero-btn.merch   { background: #41e114; color: #000; }
+    .home-hero-btn.nft     { background: var(--yellow); color: #000; }
+    .home-hero-btn.rentals { background: #7c3aed; color: #fff; }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 700px) {
+      .home-search-hero { padding: 1.2rem 1rem 1rem; }
+      .home-search-hero h1 { font-size: 0.7rem; }
+      .home-topics-grid { grid-template-columns: 1fr; }
+      .home-picks-grid  { grid-template-columns: 1fr; }
+      .home-recent-grid { grid-template-columns: 1fr 1fr; }
+      .home-featured-row { grid-template-columns: 1fr; }
+      .home-quick-grid  { grid-template-columns: 1fr 1fr; }
+      .home-hero-bottom::before { display: none; }
+      .home-hero-btn { font-size: 0.72rem; padding: 0.6rem 0.9rem; }
+    }
+  </style>
 </head>
 <body>
-    <%- include('partials/header') %>
+  <%- include('partials/header') %>
 
-    
+  <!-- ── Search hero — full width above sidebar layout ── -->
+  <div class="home-search-hero">
+    <h1>PIXELS DOJO WIKI</h1>
+    <p class="home-search-tagline">Find any guide instantly — search or browse by topic below</p>
+    <form action="/search" method="GET" class="home-search-bar">
+      <input type="text" name="q" placeholder="Search the wiki..." required>
+      <button type="submit">Search</button>
+    </form>
+    <div class="home-cat-pills">
+      <a href="/category/startup"   class="home-cat-pill start">🌱 Start Here</a>
+      <a href="/category/earn"      class="home-cat-pill earn">💰 Earn $PIXEL</a>
+      <a href="/category/mastery"   class="home-cat-pill mastery">👑 Mastery</a>
+      <a href="/category/community" class="home-cat-pill community">👥 Community</a>
+    </div>
+  </div>
 
-    <div class="main-wrapper">
+  <div class="main-wrapper">
 
-      <!-- Sidebar -->
-      <aside class="sidebar">
-        <h4>Library</h4>
-        <a href="/all-posts">📚 All Articles</a>
-        <a href="/npcs-map">🗺️ NPCs & Map</a>
-        <a href="/events">⚡ Events</a>
-        <a href="/amas">💬 AMAs</a>
-        <hr>
-        <h5>Categories</h5>
-        <a href="/category/startup">Start Here</a>
-        <a href="/category/earn">Earn $PIXEL</a>
-        <a href="/category/mastery">Mastery</a>
-        <a href="/category/community">Community</a>
-        <hr>
-        <a href="https://forms.gle/Ea4doC8FbfnJ7DGv8" target="_blank" rel="noopener noreferrer"
-           style="display:block; margin-top:0.5rem; margin-bottom:1.5rem; padding:0.7rem 1rem; background:linear-gradient(135deg,#edff84,#ffd700); color:#000; font-weight:bold; text-decoration:none; border-radius:8px; text-align:center; transition:all 0.2s;"
-           onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-          💡 Suggestions or Corrections — Submit Here
-        </a>
-        <div class="sidebar-logo">
-          <img src="/images/pixeldojo_logo_portrait.png" alt="Pixels Dojo Logo" class="sidebar-logo-img">
-        </div>
-      </aside>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <h4>Library</h4>
+      <a href="/all-posts">📚 All Articles</a>
+      <a href="/npcs-map">🗺️ NPCs & Map</a>
+      <a href="/events">⚡ Events</a>
+      <a href="/amas">💬 AMAs</a>
+      <hr>
+      <h5>Categories</h5>
+      <a href="/category/startup">Start Here</a>
+      <a href="/category/earn">Earn $PIXEL</a>
+      <a href="/category/mastery">Mastery</a>
+      <a href="/category/community">Community</a>
+      <hr>
+      <h5>Jump to Topic</h5>
+      <% if (homeTopics && homeTopics.length > 0) { %>
+        <% homeTopics.slice(0, 10).forEach(function(t) { %>
+          <a href="/topics#topic-<%= t.slug %>">
+            <%= t.icon %> <%= t.label %>
+            <span style="float:right; font-size:0.7rem; opacity:0.5;">(<%= t.articles.length %>)</span>
+          </a>
+        <% }) %>
+      <% } %>
+      <a href="/topics" style="margin-top:0.5rem; color: var(--cyan); font-size:0.78rem;">View all topics →</a>
+      <hr>
+      <a href="https://forms.gle/Ea4doC8FbfnJ7DGv8" target="_blank" rel="noopener noreferrer"
+         style="display:block; margin-top:0.5rem; margin-bottom:1.5rem; padding:0.7rem 1rem; background:linear-gradient(135deg,#edff84,#ffd700); color:#000; font-weight:bold; text-decoration:none; border-radius:8px; text-align:center; transition:all 0.2s;"
+         onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+        💡 Suggest a Guide
+      </a>
+      <div class="sidebar-logo">
+        <img src="/images/pixeldojo_logo_portrait.png" alt="Pixels Dojo Logo" class="sidebar-logo-img">
+      </div>
+    </aside>
 
-      <div class="main-content-area">
-        
-        <!-- Hero Section - SMALLER -->
-        <section class="hero-full" id="top">
-          <div class="hero-bg">
-            <img 
-              src="/images/banner with pixels dojo in white.png" 
-              alt="Pixels Dojo Banner" 
-              class="hero-bg-image"
-              onerror="this.src='/images/defaults/default1.jpg';" 
-              loading="lazy"
-            >
-            <div class="hero-overlay"></div>
-          </div>
+    <div class="main-content-area">
 
-          <div class="hero-content">
-            <h1 class="hero-title">PIXELS DOJO</h1>
-            <p class="hero-tagline">Master TerraVilla • Earn $PIXEL • Join the Community</p>
+      <!-- ── TOPICS GRID — first thing they see ── -->
+      <div class="home-section-label">📖 Browse by topic</div>
 
-            <div class="hero-pill-buttons">
-              <a href="/category/startup" class="hero-pill">🌱 Start Here</a>
-              <a href="/category/earn" class="hero-pill">💰 Earn $PIXEL</a>
-              <a href="/category/mastery" class="hero-pill">👑 Mastery</a>
-            </div>
-          </div>
-        </section>
-
-        <!-- Search Bar -->
-        <div class="search-bar-container">
-          <form action="/search" method="GET" class="search-form">
-            <input type="text" name="q" placeholder="Search the wiki..." required>
-            <button type="submit" class="btn btn-cyan">Search</button>
-          </form>
-        </div>
-
-        <!-- ── DOJO PICKS — This Week's Best Posts ─────────────────── -->
-        <% if (currentWeekTweets && currentWeekTweets.length > 0) { %>
-        <section class="dojo-picks-block">
-          <div class="dojo-picks-header">
-            <div class="dojo-picks-eyebrow">✦ Community Spotlight ✦</div>
-            <h2 class="dojo-picks-title">This Week's Dojo Picks</h2>
-            <a href="/tweets" class="dojo-picks-viewall">See all picks →</a>
-          </div>
-          <div class="dojo-picks-grid">
-            <% currentWeekTweets.slice(0,3).forEach(function(tweet) { %>
-              <a href="<%= tweet.tweet_url %>" target="_blank" rel="noopener noreferrer" class="dojo-pick-card <%= tweet.is_winner ? 'pick-winner' : '' %>">
-                <% if (tweet.is_winner) { %><div class="pick-winner-badge">🏆 Winner</div><% } %>
-                <div class="pick-handle">@<%= (tweet.tweet_username && tweet.tweet_username.length > 0) ? tweet.tweet_username : 'community' %></div>
-                <p class="pick-snippet"><%= (tweet.tweet_snippet && tweet.tweet_snippet.length > 0) ? tweet.tweet_snippet : 'Click to view this week\'s featured post →' %></p>
-                <div class="pick-cta">Read on X →</div>
-              </a>
-            <% }); %>
-          </div>
-          <div class="dojo-picks-footer">
-            <a href="/tweets" class="dojo-picks-cta">View All Dojo Picks →</a>
-          </div>
-        </section>
-        <% } %>
-
-        <!-- Category Grid -->
-        <section class="category-grid">
-          
-          <!-- Start Here -->
-          <div class="category-block">
-            <h2>🌱 Start Here</h2>
-            <p><strong>New to Pixels?</strong> Learn the basics of TerraVilla, meet the NPCs, and get your first $PIXEL!</p>
-            <ul>
-              <li>🗺️ Navigate TerraVilla</li>
-              <li>👥 Meet the NPCs</li>
-              <li>🌾 Start farming</li>
-              <li>⚡ Your first quest</li>
-            </ul>
-            <a href="/category/startup" class="btn btn-outline">View Guides →</a>
-          </div>
-
-          <!-- Earn $PIXEL -->
-          <div class="category-block">
-            <h2>💰 Earn $PIXEL</h2>
-            <p><strong>Make money playing!</strong> Discover all the ways to earn $PIXEL tokens in the game.</p>
-            <ul>
-              <li>🌾 Farming strategies</li>
-              <li>🎮 Arcade competitions</li>
-              <li>📦 Shipping contracts</li>
-              <li>🏆 Hearth Hall rewards</li>
-            </ul>
-            <a href="/category/earn" class="btn btn-outline">View Strategies →</a>
-          </div>
-
-          <!-- Mastery -->
-          <div class="category-block">
-            <h2>👑 Mastery</h2>
-            <p><strong>Level up your game!</strong> Advanced tactics, VIP perks, NFT lands, and pro strategies.</p>
-            <ul>
-              <li>💎 VIP membership</li>
-              <li>🏝️ NFT lands</li>
-              <li>🎨 UGC creation</li>
-              <li>📈 Advanced farming</li>
-            </ul>
-            <a href="/category/mastery" class="btn btn-outline">View Advanced →</a>
-          </div>
-
-          <!-- Recent Guides -->
-          <div class="category-block recent wide-block">
-            <h2>📚 Recent Guides</h2>
-            <div class="recent-grid">
-              <% if (recentPages && recentPages.length > 0) { %>
-                <% recentPages.slice(0, 16).forEach(page => { %>
-                  <a href="/pages/<%= page.slug %>" class="recent-card">
-                    <% 
-                      let thumbnail = '/images/ama-placeholder.webp';
-                      try {
-                        const shots = JSON.parse(page.screenshots || '[]');
-                        if (shots.length > 0) thumbnail = shots[0];
-                      } catch (e) {}
-                    %>
-                    <div class="card-image">
-                      <img 
-                        src="<%= thumbnail %>" 
-                        alt="<%= page.title %>" 
-                        loading="lazy"
-                        onerror="this.src='/images/ama-placeholder.webp'"
-                      >
-                    </div>
-                    <div class="card-content">
-                      <h3><%= page.title %></h3>
-                      <p class="snippet">
-                        <%= (page.summary || page.content.substring(0, 150) + '...') %>
-                      </p>
-                      <small>By <%= page.author_display_name || 'Community' %></small>
-                    </div>
-                  </a>
-                <% }) %>
+      <% if (homeTopics && homeTopics.length > 0) { %>
+        <div class="home-topics-grid">
+          <% homeTopics.forEach(function(t) { %>
+            <a href="/topics#topic-<%= t.slug %>" class="home-topic-card">
+              <div class="home-topic-head">
+                <span class="home-topic-icon"><%= t.icon %></span>
+                <span class="home-topic-name"><%= t.label %></span>
+                <span class="home-topic-count <%= t.articles.length > 0 ? 'has' : 'zero' %>">
+                  <%= t.articles.length %> article<%= t.articles.length !== 1 ? 's' : '' %>
+                </span>
+              </div>
+              <% if (t.articles.length > 0) { %>
+                <ul class="home-topic-links">
+                  <% t.articles.slice(0, 3).forEach(function(a) { %>
+                    <li><a href="/pages/<%= a.slug %>"><%= a.title %></a></li>
+                  <% }) %>
+                </ul>
               <% } else { %>
-                <p class="no-content">No guides yet - be the first to contribute!</p>
+                <p class="home-topic-empty">No articles yet — this topic needs a guide! 🥷</p>
               <% } %>
-            </div>
-            <a href="/all-posts" class="btn btn-outline">View All Guides →</a>
-          </div>
-        </section>
+            </a>
+          <% }) %>
+        </div>
+        <div class="home-topics-viewall">
+          <a href="/topics">Browse all topics →</a>
+        </div>
+      <% } %>
 
-        <!-- Most Upvoted - COMPACT VERSION -->
-        <section class="featured-compact">
-          <h2>⭐ Most Upvoted Guide</h2>
+      <!-- ── DOJO PICKS ── -->
+      <% if (currentWeekTweets && currentWeekTweets.length > 0) { %>
+        <div class="home-section-label">✦ This week's dojo picks</div>
+        <div class="home-picks-grid">
+          <% currentWeekTweets.slice(0, 3).forEach(function(tweet) { %>
+            <a href="<%= tweet.tweet_url %>" target="_blank" rel="noopener noreferrer"
+               class="home-pick-card <%= tweet.is_winner ? 'winner' : '' %>">
+              <% if (tweet.is_winner) { %>
+                <div class="home-pick-winner-badge">🏆 Winner</div>
+              <% } %>
+              <div class="home-pick-handle">
+                @<%= (tweet.tweet_username && tweet.tweet_username.length > 0) ? tweet.tweet_username : 'community' %>
+              </div>
+              <p class="home-pick-snippet">
+                <%= (tweet.tweet_snippet && tweet.tweet_snippet.length > 0) ? tweet.tweet_snippet : 'Click to view this week\'s featured post →' %>
+              </p>
+              <div class="home-pick-cta">Read on X →</div>
+            </a>
+          <% }) %>
+        </div>
+        <div class="home-picks-footer">
+          <a href="/tweets">View all Dojo Picks →</a>
+        </div>
+      <% } %>
+
+      <!-- ── RECENT GUIDES ── -->
+      <% if (recentPages && recentPages.length > 0) { %>
+        <div class="home-section-label">📚 Recent guides</div>
+        <div class="home-recent-grid">
+          <% recentPages.slice(0, 8).forEach(function(page) { %>
+            <%
+              var thumbnail = '/images/ama-placeholder.webp';
+              try {
+                var shots = JSON.parse(page.screenshots || '[]');
+                if (shots.length > 0) thumbnail = shots[0];
+              } catch(e) {}
+            %>
+            <a href="/pages/<%= page.slug %>" class="home-recent-card">
+              <div class="home-recent-img">
+                <img src="<%= thumbnail %>" alt="<%= page.title %>" loading="lazy"
+                     onerror="this.src='/images/ama-placeholder.webp'">
+              </div>
+              <div class="home-recent-body">
+                <div class="home-recent-title"><%= page.title %></div>
+                <div class="home-recent-meta">
+                  <% if (page.author_display_name) { %>by <%= page.author_display_name %><% } %>
+                  <% if (page.upvotes) { %> · ⭐ <%= page.upvotes %><% } %>
+                </div>
+              </div>
+            </a>
+          <% }) %>
+        </div>
+        <div class="home-recent-footer">
+          <a href="/all-posts">View all guides →</a>
+        </div>
+      <% } %>
+
+      <!-- ── MOST UPVOTED + MOST VIEWED ── -->
+      <% if (mostUpvoted || mostViewed) { %>
+        <div class="home-featured-row">
           <% if (mostUpvoted) { %>
-            <% 
-              let upvotedThumb = '/images/ama-placeholder.webp';
+            <%
+              var upvotedThumb = '/images/ama-placeholder.webp';
               try {
                 if (mostUpvoted.screenshots) {
-                  const shots = typeof mostUpvoted.screenshots === 'string' 
-                    ? JSON.parse(mostUpvoted.screenshots) 
-                    : mostUpvoted.screenshots;
-                  if (shots && shots.length > 0) upvotedThumb = shots[0];
+                  var ushots = typeof mostUpvoted.screenshots === 'string' ? JSON.parse(mostUpvoted.screenshots) : mostUpvoted.screenshots;
+                  if (ushots && ushots.length > 0) upvotedThumb = ushots[0];
                 }
-              } catch (e) {}
+              } catch(e) {}
             %>
-            <a href="/pages/<%= mostUpvoted.slug %>" class="compact-card">
-              <img src="<%= upvotedThumb %>" alt="<%= mostUpvoted.title %>" class="compact-thumb" onerror="this.src='/images/ama-placeholder.webp'">
-              <div class="compact-info">
-                <h3><%= mostUpvoted.title %></h3>
-                <p class="compact-meta">
-                  ⭐ <%= mostUpvoted.upvotes || 0 %> upvotes &nbsp;•&nbsp; 
-                  <%= new Date(mostUpvoted.created_at).toLocaleDateString() %>
-                  <% if (mostUpvoted.author_display_name) { %> &nbsp;•&nbsp; By <%= mostUpvoted.author_display_name %><% } %>
-                </p>
-                <% if (mostUpvoted.summary || mostUpvoted.content) { %>
-                  <p class="compact-snippet"><%= mostUpvoted.summary || mostUpvoted.content.replace(/<[^>]*>/g, '').substring(0, 200) %>...</p>
-                <% } %>
+            <a href="/pages/<%= mostUpvoted.slug %>" class="home-feat-card">
+              <div class="home-feat-thumb">
+                <img src="<%= upvotedThumb %>" alt="<%= mostUpvoted.title %>" onerror="this.src='/images/ama-placeholder.webp'">
+              </div>
+              <div>
+                <div class="home-feat-title">⭐ Most Upvoted — <%= mostUpvoted.title %></div>
+                <div class="home-feat-meta">
+                  <%= mostUpvoted.upvotes || 0 %> upvotes
+                  <% if (mostUpvoted.author_display_name) { %> · by <%= mostUpvoted.author_display_name %><% } %>
+                </div>
               </div>
             </a>
-          <% } else { %>
-            <p class="no-content">No guides yet - start creating content!</p>
           <% } %>
-        </section>
-
-        <!-- Most Viewed - COMPACT VERSION -->
-        <section class="featured-compact">
-          <h2>🔥 Most Viewed Guide</h2>
           <% if (mostViewed) { %>
-            <% 
-              let viewedThumb = '/images/ama-placeholder.webp';
+            <%
+              var viewedThumb = '/images/ama-placeholder.webp';
               try {
                 if (mostViewed.screenshots) {
-                  const shots = typeof mostViewed.screenshots === 'string' 
-                    ? JSON.parse(mostViewed.screenshots) 
-                    : mostViewed.screenshots;
-                  if (shots && shots.length > 0) viewedThumb = shots[0];
+                  var vshots = typeof mostViewed.screenshots === 'string' ? JSON.parse(mostViewed.screenshots) : mostViewed.screenshots;
+                  if (vshots && vshots.length > 0) viewedThumb = vshots[0];
                 }
-              } catch (e) {}
+              } catch(e) {}
             %>
-            <a href="/pages/<%= mostViewed.slug %>" class="compact-card">
-              <img src="<%= viewedThumb %>" alt="<%= mostViewed.title %>" class="compact-thumb" onerror="this.src='/images/ama-placeholder.webp'">
-              <div class="compact-info">
-                <h3><%= mostViewed.title %></h3>
-                <p class="compact-meta">
-                  👁️ <%= mostViewed.views || 0 %> views &nbsp;•&nbsp; 
-                  <%= new Date(mostViewed.created_at).toLocaleDateString() %>
-                  <% if (mostViewed.author_display_name) { %> &nbsp;•&nbsp; By <%= mostViewed.author_display_name %><% } %>
-                </p>
-                <% if (mostViewed.summary || mostViewed.content) { %>
-                  <p class="compact-snippet"><%= mostViewed.summary || mostViewed.content.replace(/<[^>]*>/g, '').substring(0, 200) %>...</p>
-                <% } %>
+            <a href="/pages/<%= mostViewed.slug %>" class="home-feat-card">
+              <div class="home-feat-thumb">
+                <img src="<%= viewedThumb %>" alt="<%= mostViewed.title %>" onerror="this.src='/images/ama-placeholder.webp'">
+              </div>
+              <div>
+                <div class="home-feat-title">🔥 Most Viewed — <%= mostViewed.title %></div>
+                <div class="home-feat-meta">
+                  <%= mostViewed.views || 0 %> views
+                  <% if (mostViewed.author_display_name) { %> · by <%= mostViewed.author_display_name %><% } %>
+                </div>
               </div>
             </a>
-          <% } else { %>
-            <p class="no-content">No guides yet - your article could be first!</p>
           <% } %>
-        </section>
+        </div>
+      <% } %>
 
-        <!-- Quick Access - 6 BLOCKS (3x2 grid) -->
-        <section class="content-section quick-access">
-          <h2>⚡ Quick Access</h2>
-          <div class="quick-grid">
-            
-            <a href="/events" class="quick-block">
-              <h3>⚡ Active Events</h3>
-              <p>Limited-time competitions & quests</p>
-            </a>
-            
-            <a href="/npcs-map" class="quick-block">
-              <h3>🗺️ TerraVilla Map</h3>
-              <p>Complete location guide & NPCs</p>
-            </a>
-            
-            <a href="/amas" class="quick-block">
-              <h3>💬 Weekly AMAs</h3>
-              <p>Developer Q&As & updates</p>
-            </a>
-            
-            <a href="/category/community" class="quick-block">
-              <h3>👥 Community</h3>
-              <p>Discord, socials & resources</p>
-            </a>
-
-            <a href="https://forms.gle/6dzJP8v5JYzvgmV99" target="_blank" rel="noopener noreferrer" class="quick-block contributor-block">
-              <h3>✍️ Become a Contributor</h3>
-              <p>Share your knowledge • Earn recognition</p>
-            </a>
-
-            <a href="#" class="quick-block merch-block">
-              <h3>🛍️ Pixels Dojo Merch</h3>
-              <p>Gear up in style • Coming soon!</p>
-            </a>
-
-          </div>
-        </section>
-
-        <%- include('partials/footer') %>
+      <!-- ── QUICK ACCESS ── -->
+      <div class="home-section-label">⚡ Quick access</div>
+      <div class="home-quick-grid">
+        <a href="/events" class="home-quick-block">
+          <h3>⚡ Active Events</h3>
+          <p>Limited-time competitions & quests</p>
+        </a>
+        <a href="/npcs-map" class="home-quick-block">
+          <h3>🗺️ TerraVilla Map</h3>
+          <p>Complete location guide & NPCs</p>
+        </a>
+        <a href="/amas" class="home-quick-block">
+          <h3>💬 Weekly AMAs</h3>
+          <p>Developer Q&As & updates</p>
+        </a>
+        <a href="/category/community" class="home-quick-block">
+          <h3>👥 Community</h3>
+          <p>Discord, socials & resources</p>
+        </a>
+        <a href="https://forms.gle/6dzJP8v5JYzvgmV99" target="_blank" rel="noopener noreferrer" class="home-quick-block">
+          <h3>✍️ Become a Contributor</h3>
+          <p>Share your knowledge · earn recognition</p>
+        </a>
+        <a href="/topics" class="home-quick-block">
+          <h3>📖 All Topics</h3>
+          <p>Full breakdown by in-game activity</p>
+        </a>
       </div>
-    </div>
 
-    <script src="/js/chat-widget.js"></script>
-    <script src="/js/main.js"></script>
-    <%- include('partials/back-to-top') %>
+      <!-- ── HERO BOTTOM — merch / NFT / rental CTAs ── -->
+      <div class="home-hero-bottom">
+        <h2>PIXELS DOJO</h2>
+        <p>Master TerraVilla · Earn $PIXEL · Join the Community</p>
+        <div class="home-hero-cta-row">
+          <a href="/merch" class="home-hero-btn merch">🛍️ Shop Our Merch</a>
+          <a href="/merch/nft-merch" class="home-hero-btn nft">🎨 Put Your NFT on Merch</a>
+          <a href="/rental" class="home-hero-btn rentals">🏝️ Rent or List NFTs</a>
+        </div>
+      </div>
+
+      <%- include('partials/footer') %>
+    </div><!-- end main-content-area -->
+  </div><!-- end main-wrapper -->
+
+  <script src="/js/chat-widget.js"></script>
+  <script src="/js/main.js"></script>
+  <%- include('partials/back-to-top') %>
 </body>
 </html>
