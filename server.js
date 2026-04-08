@@ -465,7 +465,7 @@ app.get('/', (req, res) => {
                 fetchTweets(function(currentWeekTweets) {
                   // Fetch all published pages for topics matching (reuse TOPICS array)
                   db.all(
-                    'SELECT p.slug, p.title, p.content, p.summary, u.display_name as author_display_name FROM pages p LEFT JOIN users u ON p.author_id = u.id WHERE p.status = \'published\' OR p.status IS NULL ORDER BY p.title ASC',
+                    'SELECT p.slug, p.title, p.content, p.summary, u.display_name as author_display_name FROM pages p LEFT JOIN users u ON p.author_id = u.id WHERE (p.status = \'published\' OR p.status IS NULL) AND p.category != \'amas\' ORDER BY p.title ASC',
                     [],
                     function(err3, allPages) {
                       if (err3) allPages = [];
@@ -669,7 +669,7 @@ app.get('/topics', (req, res) => {
     `SELECT p.slug, p.title, p.content, p.summary, u.display_name as author_display_name
      FROM pages p
      LEFT JOIN users u ON p.author_id = u.id
-     WHERE p.status = 'published' OR p.status IS NULL
+     WHERE (p.status = 'published' OR p.status IS NULL) AND p.category != 'amas'
      ORDER BY p.title ASC`,
     [],
     (err, allPages) => {
