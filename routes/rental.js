@@ -632,7 +632,6 @@ router.post('/api/admin/whitelist', function(req, res) {
   }
 
   var contractAddress = (req.body.contract_address || '').toLowerCase().trim();
-  var payoutWallet    = (req.body.payout_wallet    || '').toLowerCase().trim() || lenderAddress;
   var name            = (req.body.name || '').trim();
   var assetType       = (req.body.asset_type || 'other').toLowerCase().trim();
   var description     = (req.body.description || '').trim();
