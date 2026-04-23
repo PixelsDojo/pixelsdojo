@@ -482,7 +482,7 @@
            onclick="openModalFromCard(this)">
         <div class="product-img-area">
           <% if (product.thumbnail_url) { %>
-            <img src="<%= product.thumbnail_url %>" alt="<%= product.name %>">
+            <img src="<%= product.thumbnail_url %>" alt="<%= product.name %>" loading="lazy" decoding="async" width="200" height="200">
           <% } else { %>
             🛍️
           <% } %>

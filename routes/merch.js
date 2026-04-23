@@ -261,6 +261,13 @@ var productCache = null;
 var cacheTime    = 0;
 var CACHE_TTL    = 10 * 60 * 1000;
 
+// ─── NFT products cache (reuses CACHE_TTL above) ─────────────
+// Only the Printful-derived array is cached. The per-request
+// DB merge (admin config / visibility / catalog overrides) still
+// runs every call, so admin edits are always live.
+var nftProductCache = null;
+var nftCacheTime    = 0;
+
 // Serve temp canvas export files (used as design image URL for Printful)
 router.get('/api/temp-file/:filename', function(req, res) {
   var fname = path.basename(req.params.filename); // sanitise
@@ -627,6 +634,16 @@ router.get('/api/products', async function(req, res) {
 // Returns NFT products with saved admin config merged in.
 router.get('/api/nft-products', async function(req, res) {
   try {
+    // ── Cache check: if fresh, skip the Printful fetch entirely ──
+    // DB merge below still runs every request so admin config stays live.
+    var nftProducts;
+    var nftNow      = Date.now();
+    var nftCacheHit = !!(nftProductCache && (nftNow - nftCacheTime) < CACHE_TTL);
+
+    if (nftCacheHit) {
+      nftProducts = nftProductCache;
+      console.log('NFT products served from cache:', nftProducts.length, 'items');
+    } else {
     var listResp = await axios.get('https://api.printful.com/store/products', {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY },
       params: { limit: 100 }
@@ -643,7 +660,7 @@ router.get('/api/nft-products', async function(req, res) {
 
     // Batch NFT product detail fetches to avoid Printful rate-limiting
     var NFT_BATCH_SIZE = 4;
-    var nftProducts    = [];
+    nftProducts        = [];
     for (var nbi = 0; nbi < nftList.length; nbi += NFT_BATCH_SIZE) {
       var nftBatch = nftList.slice(nbi, nbi + NFT_BATCH_SIZE);
       var nftBatchResults = await Promise.all(nftBatch.map(async function(p) {
@@ -808,6 +825,12 @@ router.get('/api/nft-products', async function(req, res) {
       }
     }
 
+      // ── Save fresh Printful fetch to cache for next 10 minutes ──
+      nftProductCache = nftProducts;
+      nftCacheTime    = nftNow;
+      console.log('NFT products cached:', nftProducts.length, 'items');
+    }
+
     // Merge saved admin config for each product.
     // Two lookups needed:
     //   1. Products where Printful gave us a catalog_product_id → match by that
@@ -871,6 +894,13 @@ router.get('/api/nft-products', async function(req, res) {
 
   } catch(err) {
     console.error('NFT products fetch failed:', err.message);
+    // Stale-cache fallback: if Printful is down but we have a previous
+    // cache, return it rather than 500ing the page. Matches the behaviour
+    // of fetchPrintfulProducts() above.
+    if (nftProductCache) {
+      console.log('Returning stale NFT cache after fetch failure —', nftProductCache.length, 'products');
+      return res.json({ success: true, products: nftProductCache, stale: true });
+    }
     return res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -1542,12 +1572,14 @@ router.post('/api/admin/clear-cache', function(req, res) {
   if (!req.session || !req.session.user || !req.session.user.is_admin) {
     return res.status(403).json({ error: 'Admin only' });
   }
-  productCache = null;
-  cacheTime    = 0;
+  productCache    = null;
+  cacheTime       = 0;
+  nftProductCache = null;
+  nftCacheTime    = 0;
   // Clear template cache too
   Object.keys(templateCache).forEach(function(k) { delete templateCache[k]; });
   Object.keys(templateTimes).forEach(function(k) { delete templateTimes[k]; });
-  console.log('Admin cleared product + template cache');
+  console.log('Admin cleared product + NFT + template cache');
   res.json({ success: true, message: 'Cache cleared — next product fetch will be live from Printful' });
 });
 
