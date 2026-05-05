@@ -495,17 +495,9 @@ function normaliseRentalItem(item, whitelist) {
 // ROUTES
 // ─────────────────────────────────────────────────────────────
 
-// ── GET /rental — main marketplace page ──────────────────────
+// ── GET /rental — redirect to delegate marketplace (classic rental retired) ──
 router.get('/', function(req, res) {
-  res.render('rental', {
-    title:                   'Pixels Land Rentals — Pixels Dojo',
-    rentalContractAddress:   RENTAL_CONTRACT_ADDRESS || '',
-    landContractAddress:     LAND_CONTRACT_ADDRESS,
-    usdcAddress:             USDC_ADDRESS,
-    pixelAddress:            PIXEL_ADDRESS,
-    platformFeePercent:      PLATFORM_FEE_PERCENT,
-    userLoggedIn:            !!(req.session && req.session.user)
-  });
+  res.redirect(301, '/rental/delegate');
 });
 
 // ─────────────────────────────────────────────────────────────
