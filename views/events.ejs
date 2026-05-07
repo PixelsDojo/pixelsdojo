@@ -210,8 +210,16 @@
       <% } else { %>
         <div class="all-posts-list" id="postsList">
           <% events.forEach(event => { 
+            // Parse date safely — handles DD/MM/YYYY and YYYY-MM-DD
+            function parseDateSafe(str) {
+              if (!str) return new Date(0);
+              var s = String(str).trim();
+              var dmyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+              if (dmyMatch) return new Date(parseInt(dmyMatch[3]), parseInt(dmyMatch[2]) - 1, parseInt(dmyMatch[1]));
+              return new Date(s);
+            }
             // Calculate if expired (day AFTER expiry in UTC-12 timezone)
-            const expiryDate = new Date(event.expires_on);
+            const expiryDate = parseDateSafe(event.expires_on);
             const gracePeriod = new Date(expiryDate);
             gracePeriod.setDate(gracePeriod.getDate() + 1); // Add 1 day
             gracePeriod.setHours(gracePeriod.getHours() + 12); // Add 12 hours for UTC-12
