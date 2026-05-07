@@ -99,6 +99,7 @@
     .form-group label { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.5); margin-bottom: 0.35rem; text-transform: uppercase; letter-spacing: 0.06em; }
     .form-group input[type="text"],
     .form-group input[type="number"],
+    .form-group input[type="date"],
     .form-group input[type="datetime-local"],
     .form-group textarea,
     .form-group select {
@@ -723,7 +724,7 @@
       </div>
       <div id="eventFields" style="display:none;">
         <div class="form-row">
-          <div class="form-group"><label>Event Expiry *</label><input type="datetime-local" name="event_expiry" id="eventExpiry"></div>
+          <div class="form-group"><label>Event Expiry *</label><input type="date" name="event_expiry" id="eventExpiry"></div>
           <div class="form-group"><label>Event Location</label><input type="text" name="event_location" id="eventLocation" placeholder="e.g., Discord"></div>
         </div>
       </div>
@@ -775,7 +776,7 @@
       </div>
       <div id="editEventFields" style="display:none;">
         <div class="form-row">
-          <div class="form-group"><label>Event Expiry</label><input type="datetime-local" id="editEventExpiry" name="event_expiry"></div>
+          <div class="form-group"><label>Event Expiry</label><input type="date" id="editEventExpiry" name="event_expiry"></div>
           <div class="form-group"><label>Event Location</label><input type="text" id="editEventLocation" name="event_location" placeholder="e.g., Discord"></div>
         </div>
       </div>
@@ -1065,7 +1066,20 @@ function editPage(id) {
     document.getElementById('editProTips').value    = page.pro_tips || '';
     var exEl = document.getElementById('editEventExpiry');
     var loEl = document.getElementById('editEventLocation');
-    if (exEl && page.event_expiry)    exEl.value = page.event_expiry;
+    if (exEl && page.event_expiry) {
+      // Convert any stored format to YYYY-MM-DD for the date input
+      var raw = String(page.event_expiry).trim();
+      var ymd = '';
+      var dmyMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (dmyMatch) {
+        // DD/MM/YYYY → YYYY-MM-DD
+        ymd = dmyMatch[3] + '-' + ('0' + dmyMatch[2]).slice(-2) + '-' + ('0' + dmyMatch[1]).slice(-2);
+      } else {
+        // ISO string or YYYY-MM-DD — just take the date part
+        ymd = raw.substring(0, 10);
+      }
+      exEl.value = ymd;
+    }
     if (loEl && page.event_location)  loEl.value = page.event_location;
     toggleEventFields('edit');
     document.getElementById('editPageForm').action = '/admin/pages/' + id + '/update';
