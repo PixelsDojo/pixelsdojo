@@ -32,7 +32,7 @@
     .companion-hero-banner {
       display: block;
       width: 100%;
-      max-width: 100%;
+      max-width: 900px;
       height: auto;
       border-radius: 16px;
       margin: 0 auto 2rem;
@@ -128,8 +128,8 @@
       border-color: var(--cyan);
     }
     .avatar-img {
-      width: 140px;
-      height: 140px;
+      width: 110px;
+      height: 110px;
       border-radius: 50%;
       object-fit: cover;
       background: rgba(0,0,0,0.3);
@@ -161,21 +161,32 @@
 
     /* ── FEATURE ROWS ────────────────────────────────── */
     .feature-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2.5rem;
+      display: flex;
       align-items: center;
+      gap: 2.5rem;
       margin-bottom: 3rem;
     }
-    .feature-row.reversed .feature-shot { order: 2; }
+    .feature-row.reversed { flex-direction: row-reverse; }
+    .feature-shot {
+      flex: 0 0 auto;
+      width: 42%;
+      max-width: 420px;
+    }
+    .feature-text {
+      flex: 1 1 0;
+      min-width: 0;
+    }
     @media (max-width: 820px) {
       .feature-row,
       .feature-row.reversed {
-        grid-template-columns: 1fr;
+        flex-direction: column;
         gap: 1.25rem;
         margin-bottom: 2rem;
       }
-      .feature-row.reversed .feature-shot { order: 0; }
+      .feature-shot {
+        width: 100%;
+        max-width: 100%;
+      }
     }
     .feature-shot img {
       width: 100%;
@@ -200,10 +211,25 @@
       margin: 0 0 0.9rem;
     }
     .feature-text p {
-      color: rgba(255,255,255,0.75);
+      color: rgba(255,255,255,0.78);
       font-size: 0.95rem;
       line-height: 1.75;
       margin: 0;
+    }
+    .feature-text .try-line {
+      display: block;
+      margin-top: 0.9rem;
+      color: var(--cyan-light, #a9fe75);
+      font-size: 0.88rem;
+      font-style: italic;
+    }
+    .feature-text .try-line strong {
+      color: var(--cyan);
+      font-style: normal;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 0.72rem;
+      margin-right: 0.35rem;
     }
 
     /* ── INSTALL ─────────────────────────────────────── */
@@ -413,12 +439,12 @@
       <div class="avatar-grid">
 
         <div class="avatar-card">
-          <img src="/images/ninja_head_no_background.webp"
+          <img src="/images/companion/pixin.jpg"
                alt="Pixin avatar"
                class="avatar-img"
                loading="lazy"
                decoding="async"
-               width="140" height="140">
+               width="110" height="110">
           <h3 class="avatar-name">Pixin</h3>
           <span class="avatar-tag free">Free</span>
           <p class="avatar-desc">Great for learning the game. Ask Pixin anything — recipes, tools, energy, offers — and get straight answers.</p>
@@ -430,7 +456,7 @@
                class="avatar-img"
                loading="lazy"
                decoding="async"
-               width="140" height="140">
+               width="110" height="110">
           <h3 class="avatar-name">Nyanko</h3>
           <span class="avatar-tag">Strategy companion</span>
           <p class="avatar-desc">Plans your day around what pays. Reads live market prices and helps you pick what to craft next.</p>
@@ -442,7 +468,7 @@
                class="avatar-img"
                loading="lazy"
                decoding="async"
-               width="140" height="140">
+               width="110" height="110">
           <h3 class="avatar-name">Royagi</h3>
           <span class="avatar-tag">Strategy companion</span>
           <p class="avatar-desc">A second voice for hard calls. Compares options, flags risks, and remembers what you're working toward.</p>
@@ -465,7 +491,8 @@
         </div>
         <div class="feature-text">
           <h3>Where to get any item</h3>
-          <p>Ask about any item and get a checked answer — against your current levels, your tools, and what it's used in. No more guessing whether you can actually make it.</p>
+          <p>Ask where anything comes from and get a checked answer: mined, chopped, farmed, fished or crafted — plus the tier, the level you need, and whether your current tools are good enough. It also tells you what the item is used in, and which land type it needs (like Salt on water land).</p>
+          <span class="try-line"><strong>Try:</strong> "where do I get salt?" or "can I farm butterberry?"</span>
         </div>
       </div>
 
@@ -478,7 +505,8 @@
         </div>
         <div class="feature-text">
           <h3>Crafting maths</h3>
-          <p>Exactly how much wood, feed or fish you need. Companion does the multiplication and the ingredient-of-ingredient chains for you.</p>
+          <p>Stop doing sums on your phone. Tell it what you want to make and how many, and it works out exactly how much of every ingredient you need — including ingredients of ingredients — and checks what you already have in your backpack. Add the results to your shopping list in one message.</p>
+          <span class="try-line"><strong>Try:</strong> "how many clayum matrix do I need to make 51 clayum powder?"</span>
         </div>
       </div>
 
@@ -491,7 +519,8 @@
         </div>
         <div class="feature-text">
           <h3>Knows your inventory and taskboard</h3>
-          <p>Reads what you already have and what's still missing from your taskboard, so answers are personal — not generic wiki dumps.</p>
+          <p>It reads your backpack and your Taskboard, so it can tell you which orders you can already fill, what you're still missing, and the bonus skill XP each order gives.</p>
+          <span class="try-line"><strong>Try:</strong> "do I have any items for my taskboard?" or "how many cooking mix do I have?"</span>
         </div>
       </div>
 
@@ -503,8 +532,9 @@
                decoding="async">
         </div>
         <div class="feature-text">
-          <h3>Guides for the things people ask about most</h3>
-          <p>Hearth Hall, Animal Care, hatching eggs, feeding, the Neon Zone, energy, fishing, tools — plus quick tips whenever a question needs one.</p>
+          <h3>Guides and tips</h3>
+          <p>The confusing parts, explained simply: Hearth Hall, Animal Care, hatching eggs and baby animals, feeding, Neon Zone games, energy, fishing and tools — plus tips from experienced players, like storing nearly-worn tools to craft the next tier.</p>
+          <span class="try-line"><strong>Try:</strong> "how do I hatch an egg?" or "any tips?"</span>
         </div>
       </div>
 
@@ -516,8 +546,9 @@
                decoding="async">
         </div>
         <div class="feature-text">
-          <h3>Offers, coins and land</h3>
-          <p>Stacked offers with time left, coin ideas priced from the live market, and a land finder that points you at the mines or ponds you need.</p>
+          <h3>Earn more</h3>
+          <p>See your Stacked offers with time left, get coin ideas from live market prices (starting with stock you already own), and find public lands with the mines or ponds you need.</p>
+          <span class="try-line"><strong>Try:</strong> "how can I earn more pixels?", "how can I earn coins quickly?" or "where can I mine tier 3 on water land?"</span>
         </div>
       </div>
     </section>
