@@ -1507,18 +1507,29 @@ app.post('/admin/users/:id/toggle-contributor', requireAdmin, (req, res) => {
 
 // Create new page
 app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, res) => {
-  const { title, slug, content, category, difficulty, summary, pro_tips } = req.body;
+  const { title, slug, content, category, difficulty, summary, pro_tips, event_expiry, event_location } = req.body;
   if (!title || !slug || !content) return res.status(400).send('Missing required fields');
 
   const cleanSlug = slug.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 
-  let screenshots = req.files?.length > 0 ? req.files.map(f => '/images/pages/' + f.filename) : [];
+  let screenshots = req.files && req.files.length > 0 ? req.files.map(f => '/images/pages/' + f.filename) : [];
   const screenshotsJson = JSON.stringify(screenshots);
 
+  var expiryToSave = null;
+  if (event_expiry && event_expiry.trim()) {
+    var rawExp = event_expiry.trim();
+    var dmyMatchExp = rawExp.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (dmyMatchExp) {
+      expiryToSave = dmyMatchExp[3] + '-' + ('0' + dmyMatchExp[2]).slice(-2) + '-' + ('0' + dmyMatchExp[1]).slice(-2);
+    } else {
+      expiryToSave = rawExp.substring(0, 10);
+    }
+  }
+
   db.run(
-    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, author_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, req.session.user.id],
+    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, expires_on, event_location, author_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, expiryToSave, event_location || null, req.session.user.id],
     (err) => {
       if (err) return res.status(500).send('Error saving page: ' + err.message);
       res.redirect('/admin');
@@ -1540,7 +1551,7 @@ app.get('/admin/pages/:id/edit', requireAdmin, (req, res) => {
 // Update page – ignore submitted slug, always keep original
 app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15), (req, res) => {
   const id = req.params.id;
-  const { title, content, category, difficulty, summary, pro_tips } = req.body;
+  const { title, content, category, difficulty, summary, pro_tips, event_expiry, event_location } = req.body;
   console.log('Submitted slug (should be ignored):', req.body.slug);
   // Note: slug is intentionally NOT destructured – we ignore it
 
@@ -1560,14 +1571,27 @@ app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15
 
     const cleanSlug = current.slug; // ← always use original slug
 
+    // Normalise event_expiry to YYYY-MM-DD regardless of input format
+    var expiryToSave = null;
+    if (event_expiry && event_expiry.trim()) {
+      var raw = event_expiry.trim();
+      var dmyMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (dmyMatch) {
+        expiryToSave = dmyMatch[3] + '-' + ('0' + dmyMatch[2]).slice(-2) + '-' + ('0' + dmyMatch[1]).slice(-2);
+      } else {
+        expiryToSave = raw.substring(0, 10); // take YYYY-MM-DD portion of any ISO string
+      }
+    }
+
     const save = (screenshotsJson) => {
       db.run(
         `UPDATE pages 
          SET title = ?, slug = ?, content = ?, category = ?, difficulty = ?, 
-             screenshots = ?, summary = ?, pro_tips = ?, updated_at = CURRENT_TIMESTAMP 
+             screenshots = ?, summary = ?, pro_tips = ?, expires_on = ?, event_location = ?,
+             updated_at = CURRENT_TIMESTAMP 
          WHERE id = ?`,
         [title, cleanSlug, content, category || null, difficulty || 'Beginner',
-         screenshotsJson, summary || null, pro_tips || null, id],
+         screenshotsJson, summary || null, pro_tips || null, expiryToSave, event_location || null, id],
         function (err) {
           if (err) {
             console.error('Update failed:', err.message);

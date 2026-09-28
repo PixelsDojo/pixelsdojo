@@ -3,19 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Delegate Rentals — Pixels Dojo</title>
+  <title>NFT Rentals — Pixels Dojo</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="preload" href="/rental/api/listings" as="fetch" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <style>
     .rental-wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-
-    .mode-switcher { display: inline-flex; align-items: center; gap: 0; background: rgba(0,0,0,0.3); border: 1px solid rgba(124,58,237,0.3); border-radius: 30px; padding: 3px; margin-bottom: 2rem; }
-    .mode-btn { font-size: 0.82rem; font-weight: 600; padding: 0.45rem 1.25rem; border-radius: 24px; border: none; cursor: pointer; transition: all 0.2s; text-decoration: none; display: inline-block; white-space: nowrap; }
-    .mode-btn.active   { background: #c084fc; color: #0a0e1a; }
-    .mode-btn.inactive { background: transparent; color: rgba(255,255,255,0.45); }
-    .mode-btn.inactive:hover { color: rgba(255,255,255,0.85); }
 
     .rental-page-header { background: linear-gradient(135deg, var(--dark-bg) 0%, #100a28 50%, var(--card-bg) 100%); border-bottom: 1px solid rgba(124,58,237,0.2); padding: 2.5rem 2rem; }
     .rental-page-header-inner { max-width: 1100px; margin: 0 auto; }
@@ -43,6 +37,72 @@
     .trust-note { font-size: 0.78rem; color: rgba(255,255,255,0.3); margin-top: 0.5rem; }
     .trust-note strong { color: rgba(192,132,252,0.6); }
 
+    /* ── STAKING REWARDS BLOCK ── */
+    .staking-block {
+      background: rgba(244,114,182,0.05);
+      border: 1px solid rgba(244,114,182,0.35);
+      border-radius: 14px;
+      padding: 1.5rem 1.75rem;
+      margin: 0 2rem 0;
+      max-width: 1100px;
+      margin-left: auto;
+      margin-right: auto;
+      position: relative;
+      overflow: hidden;
+    }
+    .staking-block::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(244,114,182,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .staking-eyebrow {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.45rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #f472b6;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .staking-eyebrow::before { content: '●'; font-size: 0.45rem; animation: pulse-dot 2s infinite; }
+    .staking-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(0.7rem, 1.4vw, 0.95rem);
+      color: #fff;
+      line-height: 1.8;
+      margin-bottom: 0.6rem;
+    }
+    .staking-title span { color: #f472b6; }
+    .staking-body { color: rgba(255,255,255,0.65); font-size: 0.9rem; line-height: 1.85; margin-bottom: 1.25rem; }
+    .staking-body strong { color: #f9a8d4; }
+    .staking-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.85rem; margin-bottom: 1.25rem; }
+    .staking-stat {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(244,114,182,0.2);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .staking-stat .s-label { font-size: 0.72rem; color: rgba(244,114,182,0.6); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
+    .staking-stat .s-val { font-size: 1.35rem; color: #fff; font-weight: 700; line-height: 1.1; }
+    .staking-stat .s-sub { font-size: 0.78rem; color: rgba(255,255,255,0.35); margin-top: 0.2rem; }
+    .staking-stat.apr .s-val { color: #f472b6; }
+    .staking-stat.apr .s-val span { font-size: 0.82rem; color: rgba(244,114,182,0.6); }
+    .staking-how { font-size: 0.85rem; color: rgba(255,255,255,0.5); line-height: 1.75; background: rgba(0,0,0,0.2); border: 1px solid rgba(244,114,182,0.12); border-radius: 8px; padding: 0.85rem 1rem; }
+    .staking-how strong { color: rgba(255,255,255,0.75); }
+    .staking-demo-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      font-size: 0.72rem; color: #f472b6;
+      background: rgba(244,114,182,0.08); border: 1px solid rgba(244,114,182,0.25);
+      border-radius: 20px; padding: 0.25rem 0.75rem;
+      margin-top: 1rem;
+    }
+    .staking-apr-live { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: rgba(255,255,255,0.4); margin-top: 0.5rem; }
+    .staking-apr-live a { color: #f472b6; }
+
     /* How it works — purple theme */
     .how-section { background: rgba(124,58,237,0.03); border-top: 1px solid rgba(124,58,237,0.12); border-bottom: 1px solid rgba(124,58,237,0.12); padding: 2rem; }
     .how-inner { max-width: 1100px; margin: 0 auto; }
@@ -58,19 +118,19 @@
     .how-desc { font-size: 0.88rem; color: rgba(255,255,255,0.6); line-height: 1.75; }
     .how-desc a { color: #c084fc; }
 
-    /* Comparison table */
-    .compare-wrap { background: rgba(0,0,0,0.25); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; overflow-x: auto; }
+    /* "Why it's better" comparison table */
+    .compare-wrap { background: rgba(0,0,0,0.25); border: 1px solid rgba(124,58,237,0.18); border-radius: 12px; padding: 1.25rem; margin-top: 1.5rem; overflow-x: auto; }
     .compare-title { font-family: 'Press Start 2P', monospace; font-size: 0.48rem; color: #c084fc; margin-bottom: 0.85rem; letter-spacing: 0.08em; }
     .compare-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     .compare-table th { text-align: center; padding: 0.4rem 0.75rem; color: rgba(255,255,255,0.4); font-weight: 400; border-bottom: 1px solid rgba(255,255,255,0.06); }
     .compare-table th:first-child { text-align: left; }
-    .compare-table th.cyan   { color: var(--cyan); }
-    .compare-table th.purple { color: #c084fc; }
+    .compare-table th.old   { color: rgba(255,255,255,0.35); }
+    .compare-table th.new   { color: #c084fc; }
     .compare-table td { padding: 0.4rem 0.75rem; color: rgba(255,255,255,0.5); border-bottom: 1px solid rgba(255,255,255,0.04); text-align: center; }
     .compare-table td:first-child { text-align: left; }
     .compare-table tr:last-child td { border: none; }
     .compare-table .yes    { color: #41e114; }
-    .compare-table .no     { color: rgba(255,255,255,0.25); }
+    .compare-table .no     { color: rgba(255,100,100,0.6); }
     .compare-table .purple-val { color: #c084fc; }
 
     /* Listings */
@@ -161,11 +221,12 @@
 
     .btn-confirm { width: 100%; background: #c084fc; color: #0a0e1a; font-family: 'Press Start 2P', monospace; font-size: 0.58rem; padding: 0.85rem; border: none; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
     .btn-confirm:hover { background: var(--yellow); }
+    .btn-confirm:disabled { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.2); cursor: not-allowed; }
     .rental-toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #0d0a1f; border: 1px solid rgba(124,58,237,0.3); border-radius: 10px; padding: 0.85rem 1.25rem; font-size: 0.88rem; color: #c084fc; z-index: 9999; transform: translateY(100px); opacity: 0; transition: all 0.3s; max-width: 320px; }
     .rental-toast.show { transform: translateY(0); opacity: 1; }
     .rental-toast.error { border-color: rgba(239,68,68,0.4); color: #ff6b6b; }
 
-    @media (max-width: 600px) { .listings-grid { grid-template-columns: 1fr; } .how-grid { grid-template-columns: 1fr; } .lender-strip { flex-direction: column; align-items: flex-start; } }
+    @media (max-width: 600px) { .listings-grid { grid-template-columns: 1fr; } .how-grid { grid-template-columns: 1fr; } .lender-strip { flex-direction: column; align-items: flex-start; } .staking-block { margin: 0 1.25rem 0; } }
   
     /* ── NFT LIGHTBOX ── */
     .nft-lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:10000; overflow-y:auto; padding:2rem 1rem; }
@@ -249,29 +310,23 @@
 <!-- ══ PAGE HEADER ══ -->
 <div class="rental-page-header">
   <div class="rental-page-header-inner">
-    <div class="rental-eyebrow">Pixels Dojo &mdash; Delegate Rentals</div>
+    <div class="rental-eyebrow">Pixels Dojo &mdash; NFT Rental Marketplace</div>
     <h1 class="rental-page-title">Your NFT <span>Never Moves.</span> Ever.</h1>
-    <p class="rental-page-sub">Powered by <strong style="color:#c084fc;">delegate.xyz</strong> — already live on Ronin. Lenders grant access once. Renters connect and farm instantly. No escrow, no transfers, no risk.</p>
+    <p class="rental-page-sub">Powered by <strong style="color:#c084fc;">delegate.xyz</strong> &mdash; already live on Ronin. List once, earn every day. Renters connect and farm instantly. No escrow, no transfers, no risk to either side.</p>
 
     <div class="advantage-pills">
-      <span class="adv-pill green">✅ NFT stays in your wallet</span>
-      <span class="adv-pill green">✅ No escrow or transfer</span>
-      <span class="adv-pill purple">🔮 Powered by delegate.xyz</span>
-      <span class="adv-pill cyan">⚡ Live on Ronin Mainnet</span>
-    </div>
-
-    <!-- Mode switcher -->
-    <div class="mode-switcher">
-      <a href="/rental" class="mode-btn inactive">📜 Classic Rental</a>
-      <span class="mode-btn active">🔮 Delegate Rental</span>
+      <span class="adv-pill green">&#x2705; NFT stays in your wallet</span>
+      <span class="adv-pill green">&#x2705; No escrow or transfer</span>
+      <span class="adv-pill purple">&#x1F52E; Powered by delegate.xyz</span>
+      <span class="adv-pill cyan">&#x26A1; Live on Ronin Mainnet</span>
     </div>
 
     <!-- Auth gate -->
     <% if (!userLoggedIn) { %>
     <div class="auth-gate">
       <span>Login to rent or list assets on the marketplace.</span>
-      <a href="/login" class="btn-login-rent">🔑 Login to Rent</a>
-      <a href="/register" style="font-size:0.85rem;color:rgba(192,132,252,0.6);">Register free →</a>
+      <a href="/login" class="btn-login-rent">&#x1F511; Login to Rent</a>
+      <a href="/register" style="font-size:0.85rem;color:rgba(192,132,252,0.6);">Register free &rarr;</a>
     </div>
     <% } else { %>
     <button class="btn-connect-wallet" id="btnRentalConnect" onclick="connectRentalWallet()">
@@ -281,59 +336,126 @@
     <div class="wallet-connected-bar" id="rentalWalletBar">
       <span class="wallet-dot"></span>
       <span id="rentalWalletAddr">Connected</span>
-      <button onclick="disconnectRentalWallet()" style="background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:0.85rem;padding:0;margin-left:0.5rem;">✕</button>
+      <button onclick="disconnectRentalWallet()" style="background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:0.85rem;padding:0;margin-left:0.5rem;">&#x2715;</button>
     </div>
     <div class="trust-note" id="trustConfirmed" style="display:none;">
-      <strong>✅ Connected read-only</strong> &mdash; your assets are safe. Any transaction requires your manual approval in Ronin Wallet.
+      <strong>&#x2705; Connected read-only</strong> &mdash; your assets are safe. Any transaction requires your manual approval in Ronin Wallet.
     </div>
     <% } %>
   </div>
 </div>
 
-<!-- ══ HOW IT WORKS ══ -->
-<div class="how-section">
-  <div class="how-inner">
-    <div class="section-label">🔮 How Delegate Rentals Work</div>
-    <div class="how-grid">
-      <div class="how-card" data-step="1">
-        <div class="how-num">LENDER — STEP 1</div>
-        <div class="how-title">Delegate Once</div>
-        <div class="how-desc">Visit <a href="https://delegate.xyz" target="_blank">delegate.xyz</a> and grant wallet-level access to the Pixels Dojo delegation address. One-time setup. Your NFT never moves.</div>
+<!-- ══ STAKING REWARDS BLOCK ══ -->
+<div style="background: rgba(124,58,237,0.03); border-top: 1px solid rgba(124,58,237,0.12); padding: 2rem 2rem 0;">
+  <div class="staking-block">
+    <div class="staking-eyebrow">&#x1F4B0; $PIXEL Staking Rewards &mdash; Community Giveback</div>
+    <h2 class="staking-title">We believe in <span>$PIXEL</span>. So we're staking for you.</h2>
+    <p class="staking-body">
+      Every rental earns Pixels Dojo a 12% platform fee &mdash; that's our cut, not yours. You always keep 88%.
+      Out of our 12%, <strong>we take 2% of total rental volume and stake it in $PIXEL. This costs you nothing. It comes entirely out of our end.</strong>
+      We do it because we genuinely believe in this game and this token, and we want to put our money where our mouth is.
+      The staking rewards that pool generates are then shared back every month &mdash; split between lenders who supply the assets and renters who drive the volume. It's a free bonus for using the marketplace. No opt-in, no lock-up, no strings.
+    </p>
+
+    <div class="staking-grid">
+      <div class="staking-stat apr">
+        <div class="s-label">Current Pixels Staking APR</div>
+        <div class="s-val" id="stakingAprDisplay">26.74<span>%</span></div>
+        <div class="s-sub">Pixels validator &mdash; updated manually</div>
       </div>
-      <div class="how-card" data-step="2">
-        <div class="how-num">LENDER — STEP 2</div>
-        <div class="how-title">List on the Marketplace</div>
-        <div class="how-desc">Go to your Profile &rarr; Renting Out and list any delegated asset. Set your daily price and max duration. Your listing goes live instantly.</div>
+      <div class="staking-stat">
+        <div class="s-label">What We Stake</div>
+        <div class="s-val">2%</div>
+        <div class="s-sub">of total rental volume &mdash; out of our fee, not yours</div>
       </div>
-      <div class="how-card highlight" data-step="3">
-        <div class="how-num">RENTER — ONE STEP</div>
-        <div class="how-title">Connect &amp; Farm Instantly</div>
-        <div class="how-desc">Login, connect your wallet, pick a listing and pay. Delegation is verified on-chain via delegate.xyz. Your rented asset appears in Pixels game immediately — no secondary wallets needed.</div>
+      <div class="staking-stat">
+        <div class="s-label">Lender Reward Pool</div>
+        <div class="s-val">60%</div>
+        <div class="s-sub">split by rental earnings generated</div>
       </div>
-      <div class="how-card" data-step="4">
-        <div class="how-num">THE VISION</div>
-        <div class="how-title">Native Pixels Integration</div>
-        <div class="how-desc">We are pitching the Pixels team to read delegate.xyz natively — the same way Axie handles scholarships on Ronin. Once live, zero friction for both sides.</div>
+      <div class="staking-stat">
+        <div class="s-label">Renter Reward Pool</div>
+        <div class="s-val">35%</div>
+        <div class="s-sub">split by total rental spend</div>
+      </div>
+      <div class="staking-stat">
+        <div class="s-label">Listing Activity Bonus</div>
+        <div class="s-val">5%</div>
+        <div class="s-sub">to lenders based on days listed &mdash; rewards supply</div>
       </div>
     </div>
 
-    <!-- VS table -->
-    <div class="compare-wrap" style="margin-top:1.5rem;">
-      <div class="compare-title">📊 CLASSIC vs DELEGATE — AT A GLANCE</div>
+    <div class="staking-how">
+      <strong>Example:</strong> You rent a Farm Land for 7 days at 10 PIXEL/day. Total = 70 PIXEL &mdash; <strong>you pay 70 PIXEL, we receive 8.4 PIXEL (12%), you keep your 88% automatically.</strong>
+      Out of our 8.4 PIXEL, we stake <strong>1.4 PIXEL</strong> (2% of 70) in $PIXEL. That&apos;s it &mdash; nothing extra comes from you.
+      <br><br>
+      At the end of each month, the accumulated staking rewards are distributed as follows:
+      <br>
+      &bull; <strong>60% to Lenders</strong> &mdash; split proportional to rental earnings their assets generated. Better pricing and more availability = bigger share.
+      <br>
+      &bull; <strong>35% to Renters</strong> &mdash; split proportional to total rental spend. The more you farm through the platform, the more you earn back.
+      <br>
+      &bull; <strong>5% Listing Activity Bonus</strong> &mdash; to lenders based on days their assets were listed, even if not rented. Rewards people who keep supply on the marketplace.
+      <br><br>
+      <strong>No opt-in. No lock-up. No minimum.</strong> Just use the marketplace normally and you automatically participate every month. Rewards paid in $PIXEL, direct to your wallet.
+    </div>
+
+    <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem;">
+      <div class="staking-demo-badge">&#x1F6A7; Demo / Pitch Preview &mdash; Coming at launch</div>
+      <div class="staking-apr-live">
+        Live APR at: <a href="https://staking.pixels.xyz" target="_blank" rel="noopener">staking.pixels.xyz &#x2197;</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HOW IT WORKS ══ -->
+<div class="how-section" style="padding-top: 2rem;">
+  <div class="how-inner">
+    <div class="section-label">&#x1F52E; How It Works</div>
+    <div class="how-grid">
+      <div class="how-card" data-step="1">
+        <div class="how-num">LENDER &mdash; STEP 1</div>
+        <div class="how-title">Delegate Once</div>
+        <div class="how-desc">Visit <a href="https://delegate.xyz" target="_blank">delegate.xyz</a> and grant wallet-level access to the Pixels Dojo delegation address. Takes 30 seconds. One-time setup. Your NFT never moves &mdash; you&apos;re only granting in-game play access to renters.</div>
+      </div>
+      <div class="how-card" data-step="2">
+        <div class="how-num">LENDER &mdash; STEP 2</div>
+        <div class="how-title">List &amp; Earn</div>
+        <div class="how-desc">Go to your Profile &rarr; Renting Out and list any delegated asset. Set your daily price and max duration. Your listing goes live instantly. You keep 88% of every rental &mdash; paid directly to your payout wallet, same day.</div>
+      </div>
+      <div class="how-card highlight" data-step="3">
+        <div class="how-num">RENTER &mdash; ONE STEP</div>
+        <div class="how-title">Connect &amp; Farm Instantly</div>
+        <div class="how-desc">Login, connect your Ronin wallet, pick a listing and pay. Delegation is verified on-chain via delegate.xyz. Your rented asset appears in Pixels immediately &mdash; no secondary wallets, no manual steps.</div>
+      </div>
+      <div class="how-card" data-step="4">
+        <div class="how-num">THE BIGGER PICTURE</div>
+        <div class="how-title">Native Pixels Integration</div>
+        <div class="how-desc">We are pitching the Pixels team to read delegate.xyz natively &mdash; the same way Axie handles scholarships on Ronin. Once live, zero friction on both sides. This page is that pitch.</div>
+      </div>
+    </div>
+
+    <!-- Why it's better table -->
+    <div class="compare-wrap">
+      <div class="compare-title">&#x1F4CA; PIXELS DOJO RENTALS vs THE OLD WAY</div>
       <table class="compare-table">
         <thead>
           <tr>
             <th>Feature</th>
-            <th class="cyan">Classic</th>
-            <th class="purple">Delegate</th>
+            <th class="old">Old-school scholarships</th>
+            <th class="new">&#x1F52E; Pixels Dojo</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>NFT leaves wallet</td><td class="yes">Escrow</td><td class="yes">Never</td></tr>
-          <tr><td>Lender setup</td><td>Approve + list</td><td class="yes">Delegate once</td></tr>
-          <tr><td>Renter steps</td><td>Pay + add wallet</td><td class="yes">Pay → done</td></tr>
-          <tr><td>Auto-return at expiry</td><td class="yes">✅</td><td class="yes">✅</td></tr>
-          <tr><td>Pixels native support</td><td class="no">No</td><td class="purple-val">Pitching now</td></tr>
+          <tr><td>NFT leaves lender wallet</td><td class="no">&#x274C; Yes &mdash; full transfer</td><td class="yes">&#x2705; Never moves</td></tr>
+          <tr><td>Lender risk</td><td class="no">High &mdash; relies on trust</td><td class="yes">Zero &mdash; delegate.xyz on-chain</td></tr>
+          <tr><td>Payment</td><td class="no">Manual, often delayed or skipped</td><td class="yes">Automatic, same day</td></tr>
+          <tr><td>Lender keeps</td><td class="no">Whatever scholar agrees to</td><td class="yes">88% &mdash; always, no negotiation</td></tr>
+          <tr><td>Setup time (lender)</td><td class="no">DMs, trust, hand-offs</td><td class="yes">30 seconds on delegate.xyz</td></tr>
+          <tr><td>Renter steps</td><td class="no">Discord, secondary wallet, hope</td><td class="yes">Pay &rarr; farm &mdash; that&apos;s it</td></tr>
+          <tr><td>Staking rewards</td><td class="no">None</td><td class="purple-val">&#x1F4B0; Shared back monthly</td></tr>
+          <tr><td>Smart contract security</td><td class="no">No contract &mdash; pure trust</td><td class="yes">Auditable on Ronin Mainnet</td></tr>
         </tbody>
       </table>
     </div>
@@ -347,10 +469,10 @@
   <div class="lender-panel" id="lenderPanel">
     <div class="lender-panel-header" onclick="toggleLenderPanel()">
       <div>
-        <div class="lender-panel-eyebrow">🏦 Want to earn? List your NFT</div>
-        <div class="lender-panel-title">Earn USDC or $PIXEL — your NFT never leaves your wallet</div>
+        <div class="lender-panel-eyebrow">&#x1F3E6; Want to earn? List your NFT</div>
+        <div class="lender-panel-title">Earn USDC or $PIXEL &mdash; your NFT never leaves your wallet</div>
       </div>
-      <span class="lender-panel-chevron" id="lenderChevron">▼</span>
+      <span class="lender-panel-chevron" id="lenderChevron">&#x25BC;</span>
     </div>
 
     <div class="lender-panel-body" id="lenderPanelBody">
@@ -359,8 +481,8 @@
       <div style="display:flex;gap:1.5rem;flex-wrap:wrap;background:rgba(65,225,20,0.05);border:1px solid rgba(65,225,20,0.15);border-radius:10px;padding:0.85rem 1.1rem;margin-bottom:1.25rem;align-items:center;">
         <div style="font-size:0.85rem;color:rgba(255,255,255,0.55);flex:1;min-width:180px;">You keep <strong style="color:#41e114;font-size:1rem;">88%</strong> of every rental. Paid directly to your wallet. No holding period, no withdrawal steps.</div>
         <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
-          <span style="font-size:0.78rem;color:rgba(65,225,20,0.7);background:rgba(65,225,20,0.08);border:1px solid rgba(65,225,20,0.2);border-radius:6px;padding:0.25rem 0.65rem;">✅ NFT stays in your cold wallet</span>
-          <span style="font-size:0.78rem;color:rgba(192,132,252,0.7);background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.2);border-radius:6px;padding:0.25rem 0.65rem;">🔮 Powered by delegate.xyz</span>
+          <span style="font-size:0.78rem;color:rgba(65,225,20,0.7);background:rgba(65,225,20,0.08);border:1px solid rgba(65,225,20,0.2);border-radius:6px;padding:0.25rem 0.65rem;">&#x2705; NFT stays in your cold wallet</span>
+          <span style="font-size:0.78rem;color:rgba(192,132,252,0.7);background:rgba(124,58,237,0.08);border:1px solid rgba(124,58,237,0.2);border-radius:6px;padding:0.25rem 0.65rem;">&#x1F52E; Powered by delegate.xyz</span>
         </div>
       </div>
 
@@ -379,16 +501,16 @@
           <div class="lp-step-num">STEP 1 OF 2</div>
           <div class="lp-step-title">Delegate Your Wallet</div>
           <div class="lp-step-desc">
-            One-time setup. Tap the button below — it opens delegate.xyz with Pixels Dojo already pre-filled as the delegate address. Connect your <strong style="color:#fff;">vault/cold wallet</strong> there and confirm. Your NFT doesn't move — you're only granting play access.
+            One-time setup. Tap the button below &mdash; it opens delegate.xyz with Pixels Dojo already pre-filled as the delegate address. Connect your <strong style="color:#fff;">vault/cold wallet</strong> there and confirm. Your NFT doesn&apos;t move &mdash; you&apos;re only granting play access.
           </div>
           <div id="lpStep1DoneState" style="display:none;">
-            <div class="lp-step-done-badge">✅ Delegation detected on Ronin</div><br>
+            <div class="lp-step-done-badge">&#x2705; Delegation detected on Ronin</div><br>
           </div>
           <a id="btnDelegateExt" class="btn-delegate-ext" href="#" target="_blank" rel="noopener">
-            🔮 Delegate on delegate.xyz <span class="ext-arrow">↗</span>
+            &#x1F52E; Delegate on delegate.xyz <span class="ext-arrow">&#x2197;</span>
           </a>
           <div style="font-size:0.75rem;color:rgba(255,255,255,0.25);margin-top:0.65rem;line-height:1.6;">
-            Takes ~30 seconds. Done once per wallet. Your NFT stays put — this only grants in-game play access.
+            Takes ~30 seconds. Done once per wallet. Your NFT stays put &mdash; this only grants in-game play access.
           </div>
         </div>
 
@@ -397,7 +519,7 @@
           <div class="lp-step-num">STEP 2 OF 2</div>
           <div class="lp-step-title">Verify &amp; List</div>
           <div class="lp-step-desc">
-            After delegating, connect your Ronin wallet here to confirm it worked — then head to your Profile to set your daily price and publish your listing.
+            After delegating, connect your Ronin wallet here to confirm it worked &mdash; then head to your Profile to set your daily price and publish your listing.
           </div>
 
           <!-- Wallet not connected yet -->
@@ -415,12 +537,12 @@
             <div style="font-size:0.78rem;color:rgba(192,132,252,0.6);margin-bottom:0.65rem;" id="lpConnectedAddr"></div>
             <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:center;">
               <button class="btn-check-delegation" id="btnCheckDelegation" onclick="lenderCheckDelegation()">
-                🔍 Check My Delegation
+                &#x1F50D; Check My Delegation
               </button>
             </div>
             <div class="lp-check-status" id="lpCheckStatus"></div>
             <div id="lpReadyToList" style="display:none;margin-top:0.85rem;">
-              <a href="/profile?tab=renting-out" class="btn-go-list">🏷️ Go to Profile — List Now →</a>
+              <a href="/profile?tab=renting-out" class="btn-go-list">&#x1F3F7;&#xFE0F; Go to Profile &mdash; List Now &rarr;</a>
             </div>
           </div>
         </div>
@@ -428,7 +550,7 @@
       </div><!-- /.lp-steps -->
 
       <div style="font-size:0.78rem;color:rgba(255,255,255,0.22);line-height:1.65;padding-top:0.5rem;border-top:1px solid rgba(124,58,237,0.1);">
-        ⚠️ <strong style="color:rgba(255,255,255,0.35);">Sandbox mode</strong> — listings are real but rental payments are simulated. Full on-chain payments launch after Pixels team pitch.
+        &#x26A0;&#xFE0F; <strong style="color:rgba(255,255,255,0.35);">Sandbox mode</strong> &mdash; listings are real but rental payments are simulated. Full on-chain payments launch after Pixels team pitch.
       </div>
 
       <% } %>
@@ -436,24 +558,24 @@
   </div><!-- /.lender-panel -->
 
   <div class="listings-header">
-    <span class="listings-title">🌾 Available Listings</span>
+    <span class="listings-title">&#x1F33E; Available Listings</span>
     <div class="listings-line"></div>
-    <span class="listings-count" id="listingsCount">Loading…</span>
+    <span class="listings-count" id="listingsCount">Loading&hellip;</span>
   </div>
 
   <div class="filter-bar">
     <span class="filter-label">Filter:</span>
     <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
     <button class="filter-btn" onclick="setFilter('available',this)">Available</button>
-    <button class="filter-btn" onclick="setFilter('land',this)">🌾 Lands</button>
-    <button class="filter-btn" onclick="setFilter('pet',this)">🐾 Pets</button>
+    <button class="filter-btn" onclick="setFilter('land',this)">&#x1F33E; Lands</button>
+    <button class="filter-btn" onclick="setFilter('pet',this)">&#x1F43E; Pets</button>
     <button class="filter-btn" onclick="setFilter('usdc',this)">USDC</button>
     <button class="filter-btn" onclick="setFilter('pixel',this)">$PIXEL</button>
-    <input class="filter-search" type="text" id="filterSearch" placeholder="Search name or token ID…" oninput="applyFilter()">
+    <input class="filter-search" type="text" id="filterSearch" placeholder="Search name or token ID&hellip;" oninput="applyFilter()">
     <select class="filter-select" id="filterSort" onchange="applyFilter()">
       <option value="newest">Newest first</option>
-      <option value="price_asc">Price: low → high</option>
-      <option value="price_desc">Price: high → low</option>
+      <option value="price_asc">Price: low &rarr; high</option>
+      <option value="price_desc">Price: high &rarr; low</option>
     </select>
   </div>
 
@@ -470,26 +592,26 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">🔮 Delegate Rent — <span id="modalAssetName" style="color:var(--yellow);"></span></h5>
+        <h5 class="modal-title">&#x1F52E; Rent &mdash; <span id="modalAssetName" style="color:var(--yellow);"></span></h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <div style="background:rgba(0,0,0,0.2);border:1px solid rgba(124,58,237,0.15);border-radius:10px;padding:0.85rem;margin-bottom:1.25rem;font-size:0.88rem;">
           <div style="display:flex;gap:2rem;flex-wrap:wrap;">
-            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Daily Rate</div><div style="color:#c084fc;font-weight:700;" id="modalDailyRate">—</div></div>
-            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Payment</div><div id="modalPayToken">—</div></div>
-            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Max Duration</div><div id="modalMaxDuration">—</div></div>
-            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Lender</div><div style="font-size:0.78rem;color:rgba(255,255,255,0.35);" id="modalLender">—</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Daily Rate</div><div style="color:#c084fc;font-weight:700;" id="modalDailyRate">&mdash;</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Payment</div><div id="modalPayToken">&mdash;</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Max Duration</div><div id="modalMaxDuration">&mdash;</div></div>
+            <div><div style="font-size:0.72rem;color:rgba(255,255,255,0.35);margin-bottom:0.2rem;">Lender</div><div style="font-size:0.78rem;color:rgba(255,255,255,0.35);" id="modalLender">&mdash;</div></div>
           </div>
         </div>
 
         <div class="dck-box">
           <div class="dck-title">Delegation Status</div>
-          <div class="dck-row" id="dckWallet"><span>👛</span><span id="dckWalletLabel">Connect your wallet above to verify delegation</span></div>
-          <div class="dck-row" id="dckDelegation"><span>🔗</span><span id="dckDelegationLabel">Checking on-chain delegation via delegate.xyz…</span></div>
-          <div class="dck-row" id="dckReady"><span>🎮</span><span id="dckReadyLabel">Waiting for delegation confirmation</span></div>
+          <div class="dck-row" id="dckWallet"><span>&#x1F45B;</span><span id="dckWalletLabel">Connect your wallet above to verify delegation</span></div>
+          <div class="dck-row" id="dckDelegation"><span>&#x1F517;</span><span id="dckDelegationLabel">Checking on-chain delegation via delegate.xyz&hellip;</span></div>
+          <div class="dck-row" id="dckReady"><span>&#x1F3AE;</span><span id="dckReadyLabel">Waiting for delegation confirmation</span></div>
           <div id="dckHelpLink" style="display:none;margin-top:0.6rem;padding-top:0.6rem;border-top:1px solid rgba(124,58,237,0.12);font-size:0.78rem;color:rgba(255,255,255,0.35);line-height:1.65;">
-            The lender needs to set up delegation first via <a href="https://delegate.xyz" target="_blank" style="color:#c084fc;">delegate.xyz</a> — it usually takes a few minutes to confirm on Ronin. Check back shortly.
+            The lender needs to set up delegation first via <a href="https://delegate.xyz" target="_blank" style="color:#c084fc;">delegate.xyz</a> &mdash; it usually takes a few minutes to confirm on Ronin. Check back shortly.
           </div>
         </div>
 
@@ -497,14 +619,14 @@
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.25rem;" id="durationPicker"></div>
 
         <div class="cost-box" style="margin-bottom:1.25rem;">
-          <div class="cost-row"><span>Daily rate</span><span class="cv" id="cbDailyRate">—</span></div>
-          <div class="cost-row"><span>Duration</span><span class="cv" id="cbDuration">—</span></div>
+          <div class="cost-row"><span>Daily rate</span><span class="cv" id="cbDailyRate">&mdash;</span></div>
+          <div class="cost-row"><span>Duration</span><span class="cv" id="cbDuration">&mdash;</span></div>
           <div class="cost-row"><span>Platform fee (12%)</span><span class="cv">included</span></div>
-          <div class="cost-row"><span>Total you pay</span><span class="cv" id="cbTotal">—</span></div>
+          <div class="cost-row"><span>Total you pay</span><span class="cv" id="cbTotal">&mdash;</span></div>
         </div>
 
         <div style="font-size:0.85rem;color:rgba(255,255,255,0.45);background:rgba(65,225,20,0.05);border:1px solid rgba(65,225,20,0.12);border-radius:8px;padding:0.65rem 0.85rem;line-height:1.65;margin-bottom:1rem;">
-          <strong style="color:#41e114;">✅ One confirmation only.</strong> Delegation is verified on Ronin automatically. No escrow, no secondary wallet needed. Your rented asset will be available in Pixels as soon as payment confirms.
+          <strong style="color:#41e114;">&#x2705; One confirmation only.</strong> Delegation is verified on Ronin automatically. No escrow, no secondary wallet needed. Your rented asset will be available in Pixels as soon as payment confirms.
         </div>
 
         <div id="rentMsg" style="display:none;padding:0.6rem 0.85rem;border-radius:8px;font-size:0.85rem;margin-bottom:0.75rem;"></div>
@@ -530,15 +652,15 @@
       </div>
       <div class="nft-lb-info">
         <div>
-          <div class="nft-lb-name" id="lbName">—</div>
-          <div class="nft-lb-type" id="lbType">—</div>
+          <div class="nft-lb-name" id="lbName">&mdash;</div>
+          <div class="nft-lb-type" id="lbType">&mdash;</div>
         </div>
         <div class="nft-lb-price-block">
-          <div class="nft-lb-price" id="lbPrice">—</div>
+          <div class="nft-lb-price" id="lbPrice">&mdash;</div>
           <div class="nft-lb-price-sub" id="lbPriceSub">per day</div>
-          <div class="nft-lb-price-est" id="lbEst">—</div>
+          <div class="nft-lb-price-est" id="lbEst">&mdash;</div>
         </div>
-        <div class="nft-lb-lender">Lender: <span id="lbLender">—</span></div>
+        <div class="nft-lb-lender">Lender: <span id="lbLender">&mdash;</span></div>
 
         <!-- Traits grid -->
         <div class="nft-lb-traits" id="lbTraitsSection" style="display:none;">
@@ -560,7 +682,7 @@
           </table>
         </div>
 
-        <button class="nft-lb-btn" id="lbRentBtn" onclick="lbRent()">Rent This →</button>
+        <button class="nft-lb-btn" id="lbRentBtn" onclick="lbRent()">Rent This &rarr;</button>
       </div>
     </div>
   </div>
@@ -578,50 +700,42 @@ var DOJO_DELEGATE_WALLET = '<%= dojoDelegateWallet %>';
 
 var _listingsMap = {};
 var rentalState  = { wallet: null, listings: [], activeListing: null };
-var _lenderWallet = null;   // separate wallet state for the lender panel
+var _lenderWallet = null;
 
 // ── Build the delegate.xyz deep-link ──────────────────────────
-// Opens delegate.xyz with 'to' pre-filled to the Dojo hot wallet.
-// URL format: https://delegate.xyz/delegate?to=0x...&chain=2020
 function buildDelegateLink() {
-  var base = 'https://delegate.xyz/delegate';
-  var params = '?chain=2020'; // Ronin chainId
+  var base   = 'https://delegate.xyz/delegate';
+  var params = '?chain=2020';
   if (DOJO_DELEGATE_WALLET && DOJO_DELEGATE_WALLET.length === 42) {
     params += '&to=' + DOJO_DELEGATE_WALLET;
   }
   return base + params;
 }
 
-// ── Lender panel ─────────────────────────────────────────────
+// ── Lender panel ──────────────────────────────────────────────
 function toggleLenderPanel() {
   var panel = document.getElementById('lenderPanel');
   if (panel) panel.classList.toggle('open');
 }
-
 function openLenderPanel() {
   var panel = document.getElementById('lenderPanel');
   if (panel) { panel.classList.add('open'); panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 
-// Set the delegate.xyz deep-link on page load
 (function initDelegateLink() {
   var btn = document.getElementById('btnDelegateExt');
   if (btn) btn.href = buildDelegateLink();
 })();
 
-// Open lender panel if ?lend=1 in URL
 (function checkLendParam() {
   if (window.location.search.indexOf('lend=1') !== -1) {
     setTimeout(openLenderPanel, 300);
   }
 })();
 
-// Connect wallet for the LENDER panel (separate from renter wallet)
 async function connectLenderWallet() {
   try {
-    if (!window.ronin || !window.ronin.provider) {
-      window.open('https://wallet.roninchain.com', '_blank'); return;
-    }
+    if (!window.ronin || !window.ronin.provider) { window.open('https://wallet.roninchain.com', '_blank'); return; }
     var accounts = await window.ronin.provider.request({
       method: 'eth_requestAccounts',
       params: [{ message: 'Pixels Dojo \u2014 verify delegation status. Read-only. No transactions.' }]
@@ -640,14 +754,12 @@ function onLenderWalletConnected(address) {
   if (noWallet)  noWallet.style.display  = 'none';
   if (connected) connected.style.display = 'block';
   if (addrEl)    addrEl.textContent      = '\u2705 Connected: ' + address.slice(0,8) + '\u2026' + address.slice(-6);
-  // Reset check status
   var status = document.getElementById('lpCheckStatus');
   if (status) status.innerHTML = '';
   var ready = document.getElementById('lpReadyToList');
   if (ready) ready.style.display = 'none';
 }
 
-// Check delegation for the LENDER (did they delegate FROM their wallet TO Dojo?)
 async function lenderCheckDelegation() {
   if (!_lenderWallet) { showToast('Connect your wallet first.', true); return; }
   if (!DOJO_DELEGATE_WALLET || DOJO_DELEGATE_WALLET.length !== 42) {
@@ -657,13 +769,10 @@ async function lenderCheckDelegation() {
   var btn = document.getElementById('btnCheckDelegation');
   if (btn) { btn.disabled = true; btn.textContent = '\u23F3 Checking\u2026'; }
   setLpStatus('spin', '\u23F3 Checking delegation on Ronin\u2026');
-
   try {
-    // vault = lender's wallet, delegate = Dojo hot wallet
-    var url = '/rental/api/delegate/check/' + _lenderWallet + '/' + DOJO_DELEGATE_WALLET;
+    var url  = '/rental/api/delegate/check/' + _lenderWallet + '/' + DOJO_DELEGATE_WALLET;
     var resp = await fetch(url);
     var data = await resp.json();
-
     if (data.success && data.delegated) {
       setLpStatus('ok', '\u2705 Delegation confirmed on Ronin! (' + data.delegation_type + ') You\'re ready to list.');
       var ready = document.getElementById('lpReadyToList');
@@ -710,7 +819,6 @@ function onWalletConnected(address) {
   document.getElementById('btnRentalConnect').style.display = 'none';
   var tc = document.getElementById('trustConfirmed'); if (tc) tc.style.display = 'block';
   updateRentLabels();
-  // Also wire into lender panel if it's showing
   if (!_lenderWallet) onLenderWalletConnected(address);
 }
 function disconnectRentalWallet() {
@@ -770,7 +878,6 @@ function renderListings(listings) {
   var count = document.getElementById('listingsCount');
   count.textContent = listings.length + ' listing' + (listings.length !== 1 ? 's' : '');
 
-  // Group by asset_type
   var groups = { land: [], pet: [], pfp: [], other: [] };
   listings.forEach(function(l) {
     var t = l.asset_type || 'other';
@@ -779,55 +886,50 @@ function renderListings(listings) {
   });
 
   var sections = [
-    { key: 'land', icon: '🌾', label: 'Pixels Farm Lands',  placeholder: 'No Farm Lands listed yet. Check back soon or list yours from your Profile.' },
-    { key: 'pet',  icon: '🐾', label: 'Pixels Pets',         placeholder: 'No Pets listed yet. Check back soon or list yours from your Profile.' },
-    { key: 'pfp',  icon: '🖼️',  label: 'Pixels NFT PFPs',    placeholder: 'PFP avatar rentals coming soon — contracts will be added as they launch.' }
+    { key: 'land', icon: '\uD83C\uDF3E', label: 'Pixels Farm Lands',  placeholder: 'No Farm Lands listed yet. Check back soon or list yours from your Profile.' },
+    { key: 'pet',  icon: '\uD83D\uDC3E', label: 'Pixels Pets',         placeholder: 'No Pets listed yet. Check back soon or list yours from your Profile.' },
+    { key: 'pfp',  icon: '\uD83D\uDDBC\uFE0F', label: 'Pixels NFT PFPs', placeholder: 'PFP avatar rentals coming soon \u2014 contracts will be added as they launch.' }
   ];
 
   var html = '';
-
   sections.forEach(function(sec) {
     var items = groups[sec.key] || [];
-
-    // Section header — always shown
     html += '<div class="type-section-header">'
       + '<span>' + sec.icon + ' ' + sec.label.toUpperCase() + '</span>'
       + '<hr>'
       + (items.length ? '<span class="type-count">' + items.length + '</span>' : '')
       + '</div>';
-
     if (!items.length) {
-      // Placeholder
-      html += '<div style="grid-column:1/-1;padding:1rem 1.25rem;background:rgba(124,58,237,0.06);border:1px dashed rgba(124,58,237,0.15);border-radius:10px;margin-bottom:0.5rem;">'
-        + '<span style="font-size:0.85rem;color:rgba(255,255,255,0.3);">' + sec.icon + ' ' + sec.placeholder + '</span>'
-        + '</div>';
+      html += '<div class="listings-empty" style="grid-column:1/-1;padding:1.5rem;margin-bottom:0.5rem;">'
+        + '<span class="empty-icon">' + sec.icon + '</span>' + sec.placeholder + '</div>';
     } else {
       items.forEach(function(l) { html += buildCard(l); });
     }
   });
 
-  // Only show 'other' if there's something in it (no placeholder for misc)
-  if (groups.other && groups.other.length) {
-    html += '<div class="type-section-header"><span>🎮 PIXELS ASSETS</span><hr><span class="type-count">' + groups.other.length + '</span></div>';
-    groups.other.forEach(function(l) { html += buildCard(l); });
-  }
+  grid.innerHTML = html || '<div class="listings-empty"><span class="empty-icon">\uD83C\uDF3E</span>No listings found. Try a different filter.</div>';
 
-  grid.innerHTML = html;
+  // Rebuild _listingsMap from current render
+  listings.forEach(function(l) { _listingsMap[String(l.token_id)] = l; });
 }
 
 function buildCard(l) {
-  _listingsMap[String(l.token_id)] = l;
-  var isRented = l.is_rented;
-  var icon = l.asset_type === 'land' ? '\uD83C\uDF3E' : l.asset_type === 'pet' ? '\uD83D\uDC3E' : l.asset_type === 'pfp' ? '\uD83D\uDDBC\uFE0F' : '\uD83C\uDFAE';
-  var label = l.nft_name || (l.asset_type === 'land' ? 'Farm Land' : l.asset_type === 'pet' ? 'Pixels Pet' : 'Asset');
-  var badge = l.payment_token === 'USDC' ? 'usdc' : 'pixel';
-  var lender = l.lender_address ? (l.lender_address.slice(0,6) + '...' + l.lender_address.slice(-4)) : '\u2014';
-  var expiry = isRented && l.end_timestamp ? '<div class="card-expiry">\u23F3 Expires in: ' + fmtCountdown(l.end_timestamp - Math.floor(Date.now()/1000)) + '</div>' : '';
+  var isRented = !!l.is_rented;
+  var badge    = (l.payment_token || '').toLowerCase() === 'usdc' ? 'usdc' : 'pixel';
+  var icon     = l.asset_type === 'land' ? '\uD83C\uDF3E' : l.asset_type === 'pet' ? '\uD83D\uDC3E' : l.asset_type === 'pfp' ? '\uD83D\uDDBC\uFE0F' : '\uD83C\uDFAE';
+  var label    = l.asset_type === 'land' ? 'Farm Land' : l.asset_type === 'pet' ? 'Pet' : l.asset_type === 'pfp' ? 'PFP' : 'Asset';
+  var lender   = l.lender_address ? (l.lender_address.slice(0,8) + '\u2026' + l.lender_address.slice(-6)) : '\u2014';
+
+  var expiry = '';
+  if (isRented && l.end_timestamp) {
+    var secsLeft = l.end_timestamp - Math.floor(Date.now() / 1000);
+    expiry = '<div class="card-expiry">\u23F1 ' + (secsLeft > 0 ? fmtCountdown(secsLeft) + ' remaining' : 'Expiring\u2026') + '</div>';
+  }
+
   var img = l.nft_image
-    ? '<div class="card-img-wrap" onclick="openLightbox(\'' + l.token_id + '\')" style="cursor:pointer;height:160px;overflow:hidden;background:#060512;">'
-      + '<img class="card-img" src="' + l.nft_image + '" alt="' + label + '" style="width:100%;height:100%;object-fit:cover;display:block;" onload="this.nextElementSibling.style.display=\'none\'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">'
-      + '<div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:3rem;">' + icon + '</div>'
-      + '</div>'
+    ? '<div style="position:relative;cursor:pointer;" onclick="openLightbox(\'' + l.token_id + '\')">'
+        + '<img class="card-img" src="' + l.nft_image + '" alt="' + (l.nft_name || 'NFT') + '" loading="lazy" onerror="this.parentNode.innerHTML=\'<div class=\\\"card-img-fallback\\\">' + icon + '</div>\'">'
+        + '</div>'
     : '<div class="card-img-fallback" style="cursor:pointer;" onclick="openLightbox(\'' + l.token_id + '\')">' + icon + '</div>';
 
   var btn = isRented ? '<button class="btn-rent" disabled>Currently Rented</button>' : '<button class="btn-rent" onclick="openRentModal(\'' + l.token_id + '\')">Rent via Delegate \u2192</button>';
@@ -873,7 +975,9 @@ function openRentModal(tokenId) {
   });
 
   document.getElementById('rentMsg').style.display = 'none';
-  updateRentLabels();
+  document.getElementById('btnRentLabel').textContent = rentalState.wallet ? 'Verify Delegation & Pay \u2192' : 'Connect wallet to continue';
+  var confirmBtn = document.getElementById('btnConfirmRent');
+  if (confirmBtn) confirmBtn.disabled = false;
   bootstrap.Modal.getOrCreateInstance(document.getElementById('rentModal')).show();
   if (rentalState.wallet) checkDelegation(l);
 }
@@ -886,16 +990,12 @@ function setDck(id, state, label) {
 
 async function checkDelegation(l) {
   try {
-    // vault = lender's wallet, delegate = renter's wallet
-    // We check that the lender has delegated TO the renter (or to Dojo hot wallet which covers renter)
     var delegateTo = rentalState.wallet;
     var url = '/rental/api/delegate/check/' + l.lender_address + '/' + delegateTo +
               '?contract=' + LAND_CONTRACT + '&token_id=' + l.token_id;
     var resp = await fetch(url);
     var data = await resp.json();
-
     var helpLink = document.getElementById('dckHelpLink');
-
     if (data.success && data.delegated) {
       setDck('dckDelegation', 'active', '\u2705 Delegation verified on Ronin (' + data.delegation_type + ')');
       setDck('dckReady',      'active', '\u2705 Ready \u2014 one payment confirmation and you can start farming');
@@ -907,9 +1007,9 @@ async function checkDelegation(l) {
     }
   } catch(e) {
     var helpLink2 = document.getElementById('dckHelpLink');
-    // In demo/sandbox: treat as verified so flow is demonstrable
+    // Sandbox fallback — delegation check simulated
     setDck('dckDelegation', 'pending', '\uD83E\uDDEA Sandbox mode \u2014 delegation check simulated');
-    setDck('dckReady',      'active',  '\u2705 Sandbox: proceeding as if delegation is verified');
+    setDck('dckReady',      'active',  '\u2705 Sandbox: proceeding as verified');
     if (helpLink2) helpLink2.style.display = 'none';
   }
 }
@@ -921,14 +1021,47 @@ function updateCost(days, l) {
   document.getElementById('cbTotal').textContent     = total.toFixed(2) + ' ' + l.payment_token;
 }
 
+// ── executeRent — fires real API call + WhatsApp ping for demo ──
 async function executeRent() {
   if (!rentalState.wallet) { showToast('Connect your Ronin wallet first.', true); return; }
   var l = rentalState.activeListing; if (!l) return;
   var daysBtn = document.querySelector('#durationPicker .duration-btn.active');
-  var days = daysBtn ? parseInt(daysBtn.textContent) : 1;
-  var total = parseFloat(l.daily_price) * days;
-  showRentMsg('\u2705 Demo complete! In production: delegation verified on-chain, ' + total.toFixed(2) + ' ' + l.payment_token + ' charged \u2014 ' + (total*0.88).toFixed(2) + ' to lender, ' + (total*0.12).toFixed(2) + ' platform fee. Asset available instantly.', false);
-  document.getElementById('btnRentLabel').textContent = '\u2705 Demo Done';
+  var days    = daysBtn ? parseInt(daysBtn.textContent) : 1;
+  var total   = (parseFloat(l.daily_price) * days).toFixed(2);
+
+  var confirmBtn = document.getElementById('btnConfirmRent');
+  var labelEl    = document.getElementById('btnRentLabel');
+  if (confirmBtn) confirmBtn.disabled = true;
+  if (labelEl)    labelEl.textContent = '\u23F3 Processing\u2026';
+
+  try {
+    var resp = await fetch('/rental/api/rent/execute', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        token_id:       l.token_id,
+        renter_address: rentalState.wallet,
+        days_rented:    days,
+        tx_hash:        'SANDBOX-DEMO-' + Date.now()
+      })
+    });
+    var data = await resp.json();
+
+    if (data.success) {
+      showRentMsg('\u2705 Rental recorded! ' + total + ' ' + l.payment_token + ' \u2014 lender gets ' + (parseFloat(total)*0.88).toFixed(2) + ', platform fee ' + (parseFloat(total)*0.12).toFixed(2) + '. Expiry: ' + (data.expiry_date || 'calculated') + '. NFT access active now.', false);
+      if (labelEl) labelEl.textContent = '\u2705 Done!';
+      // Refresh listings so card shows "Rented"
+      loadListings();
+    } else {
+      showRentMsg('\u26A0\uFE0F ' + (data.error || 'Rental could not be recorded. Try again.'), true);
+      if (confirmBtn) confirmBtn.disabled = false;
+      if (labelEl)    labelEl.textContent = 'Verify Delegation & Pay \u2192';
+    }
+  } catch(e) {
+    showRentMsg('\u26A0\uFE0F Network error: ' + e.message, true);
+    if (confirmBtn) confirmBtn.disabled = false;
+    if (labelEl)    labelEl.textContent = 'Verify Delegation & Pay \u2192';
+  }
 }
 
 function showRentMsg(text, isError) {
@@ -953,7 +1086,6 @@ var _lbTokenId = null;
 function openLightbox(tokenId) {
   var l = _listingsMap[String(tokenId)];
   if (!l) {
-    // Fallback: try fetching from API directly
     console.warn('[lightbox] Token ' + tokenId + ' not in map. Map keys:', Object.keys(_listingsMap));
     fetch('/rental/api/listings')
       .then(function(r) { return r.json(); })
@@ -970,10 +1102,9 @@ function openLightbox(tokenId) {
   }
   _lbTokenId = String(tokenId);
 
-  var assetIcon  = l.asset_type === 'land' ? '🌾' : l.asset_type === 'pet' ? '🐾' : l.asset_type === 'pfp' ? '🖼️' : '🎮';
+  var assetIcon  = l.asset_type === 'land' ? '\uD83C\uDF3E' : l.asset_type === 'pet' ? '\uD83D\uDC3E' : l.asset_type === 'pfp' ? '\uD83D\uDDBC\uFE0F' : '\uD83C\uDFAE';
   var assetLabel = l.asset_type === 'land' ? 'Pixels Farm Land' : l.asset_type === 'pet' ? 'Pixels Pet' : l.asset_type === 'pfp' ? 'Pixels NFT PFP' : 'Pixels Asset';
 
-  // ── Image ──
   var imgWrap  = document.getElementById('lbImgWrap');
   var fallback = document.getElementById('lbImgFallback');
   var existingImg = imgWrap.querySelector('img');
@@ -995,16 +1126,14 @@ function openLightbox(tokenId) {
       + '<span style="font-size:0.72rem;color:rgba(255,255,255,0.3);font-family:monospace;">Loading image...</span>';
   }
 
-  // ── Info ──
   document.getElementById('lbName').textContent  = l.nft_name || (assetLabel + ' #' + l.token_id);
-  document.getElementById('lbType').textContent  = assetLabel + '  •  Token #' + l.token_id;
+  document.getElementById('lbType').textContent  = assetLabel + '  \u2022  Token #' + l.token_id;
   document.getElementById('lbPrice').textContent = parseFloat(l.daily_price).toFixed(2) + ' ' + l.payment_token;
-  document.getElementById('lbPriceSub').textContent = 'per day  •  max ' + l.max_duration_days + ' days';
+  document.getElementById('lbPriceSub').textContent = 'per day  \u2022  max ' + l.max_duration_days + ' days';
   document.getElementById('lbEst').textContent   = '7-day est: ' + (parseFloat(l.daily_price)*7).toFixed(2) + ' ' + l.payment_token;
-  var lender = l.lender_address ? (l.lender_address.slice(0,8) + '…' + l.lender_address.slice(-6)) : '—';
+  var lender = l.lender_address ? (l.lender_address.slice(0,8) + '\u2026' + l.lender_address.slice(-6)) : '\u2014';
   document.getElementById('lbLender').textContent = lender;
 
-  // ── Traits + Stats ──
   var traits = [];
   try { if (l.nft_traits) traits = JSON.parse(l.nft_traits); } catch(e) {}
 
@@ -1017,21 +1146,13 @@ function openLightbox(tokenId) {
 
   if (traits && traits.length) {
     traitsSection.style.display = 'block';
-
-    // Separate visual traits from numeric stats
     var visualTraits = [], numericStats = [];
     traits.forEach(function(t) {
       var val = t.value !== undefined ? t.value : '';
       var isNumeric = typeof val === 'number' || (typeof val === 'string' && !isNaN(parseFloat(val)) && val.indexOf('/') === -1 && String(val).toLowerCase() !== 'yes' && String(val).toLowerCase() !== 'no');
       var isStat = isNumeric || (typeof val === 'string' && val.indexOf('/') !== -1);
-      if (isStat && (t.trait_type || '').length > 0) {
-        numericStats.push(t);
-      } else {
-        visualTraits.push(t);
-      }
+      if (isStat && (t.trait_type || '').length > 0) { numericStats.push(t); } else { visualTraits.push(t); }
     });
-
-    // Render traits grid
     if (visualTraits.length) {
       traitsGrid.innerHTML = '';
       visualTraits.forEach(function(t) {
@@ -1047,37 +1168,26 @@ function openLightbox(tokenId) {
           + (rarity ? '<div class="t-rarity">' + rarity + '</div>' : '');
         traitsGrid.appendChild(div);
       });
-    } else {
-      traitsSection.style.display = 'none';
-    }
-
-    // Render stats table
+    } else { traitsSection.style.display = 'none'; }
     if (numericStats.length && statsSection && statsBody) {
       statsSection.style.display = 'block';
       numericStats.forEach(function(t) {
         var name = t.trait_type || t.type || '';
         var val  = t.value !== undefined ? String(t.value) : '';
-        // Truncate very long decimals
-        if (!isNaN(parseFloat(val)) && val.indexOf('.') !== -1 && val.length > 10) {
-          val = parseFloat(val).toFixed(2);
-        }
+        if (!isNaN(parseFloat(val)) && val.indexOf('.') !== -1 && val.length > 10) { val = parseFloat(val).toFixed(2); }
         var tr = document.createElement('tr');
         tr.innerHTML = '<td style="padding:0.5rem 0.75rem;color:rgba(255,255,255,0.6);font-size:0.85rem;">' + name + '</td>'
           + '<td style="padding:0.5rem 0.75rem;color:#fff;font-size:0.85rem;font-weight:600;text-align:right;">' + val + '</td>';
         statsBody.appendChild(tr);
       });
-    } else if (statsSection) {
-      statsSection.style.display = 'none';
-    }
-
+    } else if (statsSection) { statsSection.style.display = 'none'; }
   } else {
     traitsSection.style.display = 'none';
     if (statsSection) statsSection.style.display = 'none';
   }
 
-  // Rent button
   var btn = document.getElementById('lbRentBtn');
-  btn.textContent = l.is_rented ? 'Currently Rented' : 'Rent This →';
+  btn.textContent = l.is_rented ? 'Currently Rented' : 'Rent This \u2192';
   btn.disabled    = !!l.is_rented;
 
   document.getElementById('nftLightbox').classList.add('open');

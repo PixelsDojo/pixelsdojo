@@ -80,7 +80,8 @@ db.serialize(() => {
     [`ALTER TABLE pages ADD COLUMN upvotes INTEGER DEFAULT 0;`, 'upvotes'],
     [`ALTER TABLE pages ADD COLUMN downvotes INTEGER DEFAULT 0;`, 'downvotes'],
     [`ALTER TABLE pages ADD COLUMN expires_on TEXT;`, 'expires_on'],
-    // ✅ NEW: Draft/published status
+    [`ALTER TABLE pages ADD COLUMN event_location TEXT;`, 'event_location'],
+    // ✅ Draft/published status
     [`ALTER TABLE pages ADD COLUMN status TEXT DEFAULT 'published';`, 'status'],
   ];
 
