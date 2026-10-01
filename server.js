@@ -20,7 +20,6 @@ const bcrypt = require('bcrypt');
 const multer = require('multer');
 const fs = require('fs');
 const db = require('./database.js');
-const chatRoutes      = require('./routes/chat');
 const merchRoutes     = require('./routes/merch');
 const rentalRoutes    = require('./routes/rental');
 const companionRoutes = require('./routes/companion');
@@ -1791,8 +1790,6 @@ app.get('/search', (req, res) => {
   });
 });
 
-// Chatbot
-app.use('/chat',      chatRoutes);
 app.use('/merch',     merchRoutes);
 app.use('/rental',    rentalRoutes);
 app.use('/companion', companionRoutes);
