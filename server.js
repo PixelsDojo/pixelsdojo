@@ -173,7 +173,9 @@ app.use(helmet({
                    "https://storage.googleapis.com", "https://*.skymavis.com",
                    "https://wenmint.art", "https://*.wenmint.art",
                    // delegate.xyz — on-chain delegation checks (Ronin Mainnet)
-                   "https://api.delegate.xyz", "https://*.delegate.xyz"],
+                   "https://api.delegate.xyz", "https://*.delegate.xyz",
+                   // Pixels Dojo backend — wiki pages + companion chat widget
+                   "https://content-hq-production.up.railway.app"],
       frameSrc: ["'self'",
                  "https://translate.google.com", "https://translate.googleapis.com",
                  "https://*.google.com",
