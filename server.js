@@ -2300,6 +2300,20 @@ db.run(`
   else console.log('✅ Comments table ready');
 });
 
+// ─── WIKI PAGES ──────────────────────────────────────────────────────────────
+
+app.get('/wiki/recipes', function(req, res) {
+  res.render('wiki-recipes', { user: req.session.user || null });
+});
+
+app.get('/wiki/unlock-guide', function(req, res) {
+  res.render('wiki-unlock-guide', { user: req.session.user || null });
+});
+
+app.get('/wiki/planting-guide', function(req, res) {
+  res.render('wiki-planting-guide', { user: req.session.user || null });
+});
+
 // ─── LEGAL PAGES ─────────────────────────────────────────────────────────────
 
 app.get('/privacy', function(req, res) {

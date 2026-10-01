@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planting Guide &middot; Pixels Dojo Wiki</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/chat-widget.css">
+  <style>
+    .wiki-hero {
+      background: linear-gradient(135deg, rgba(65,225,20,0.08) 0%, rgba(0,255,255,0.08) 100%);
+      border-bottom: 2px solid rgba(0,255,255,0.2);
+      padding: 1.5rem 1.5rem 1rem;
+    }
+    .wiki-hero h1 { margin-bottom: 0.4rem; font-size: 1.3rem; color: var(--cyan); }
+    .wiki-hero p  { color: #aaa; font-size: 0.9rem; margin: 0; }
+
+    .wiki-toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+      padding: 0.9rem 1.5rem; background: rgba(15,20,40,0.8);
+      border-bottom: 1px solid rgba(0,255,255,0.12); position: sticky; top: 46px; z-index: 10;
+    }
+    .wiki-search {
+      flex: 1; min-width: 180px; max-width: 340px;
+      padding: 0.55rem 1rem; background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,255,255,0.3); border-radius: 8px;
+      color: #fff; font-size: 0.9rem;
+    }
+    .wiki-search:focus { outline: none; border-color: var(--cyan); }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .filter-btn {
+      padding: 0.35rem 0.8rem; background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 20px;
+      color: #bbb; font-size: 0.78rem; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: rgba(65,225,20,0.15); border-color: var(--cyan); color: var(--cyan);
+    }
+
+    .results-meta {
+      padding: 0.5rem 1.5rem; font-size: 0.78rem; color: #666;
+      background: rgba(10,10,21,0.7);
+    }
+
+    .pg-table-wrap { overflow-x: auto; padding-bottom: 4rem; }
+    .pg-table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    .pg-table th {
+      background: rgba(15,25,50,0.95); padding: 0.65rem 0.9rem;
+      text-align: left; font-size: 0.72rem; color: #777; white-space: nowrap;
+      border-bottom: 1px solid rgba(0,255,255,0.15);
+      position: sticky; top: 96px; z-index: 5;
+    }
+    .pg-table td {
+      padding: 0.6rem 0.9rem; border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.84rem; vertical-align: middle;
+    }
+    .pg-table tr:hover td { background: rgba(0,255,255,0.03); }
+
+    .crop-name { font-weight: 600; color: #ddd; }
+    .seed-name { font-size: 0.75rem; color: #888; }
+    .level-badge {
+      display: inline-block; min-width: 38px; text-align: center;
+      padding: 0.1rem 0.45rem; border-radius: 4px; font-size: 0.72rem; font-weight: 700;
+      background: rgba(65,225,20,0.15); color: var(--cyan);
+    }
+    .level-badge.starter { background: rgba(237,255,132,0.15); color: var(--yellow); }
+    .level-badge.none    { background: transparent; color: #555; border: 1px solid #333; }
+
+    .tier-cell { color: #aaa; text-align: center; }
+    .shears-cell { color: #aaa; text-align: center; }
+    .stat-cell { color: #bbb; text-align: right; }
+    .land-cell { white-space: nowrap; }
+    .grow-cell { color: #aaa; }
+    .shop-cell { color: #aaa; font-size: 0.78rem; }
+
+    .land-badge {
+      display: inline-block; padding: 0.1rem 0.45rem; border-radius: 4px;
+      font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    }
+    .land-water { background: rgba(13,58,92,0.9); color: #60d8ff; }
+    .land-grass { background: rgba(26,61,26,0.9); color: #78e878; }
+    .land-space { background: rgba(26,10,58,0.9); color: #c878ff; }
+    .land-any   { color: #666; font-size: 0.75rem; }
+
+    .nft-badge {
+      display: inline-block; padding: 0.1rem 0.45rem; border-radius: 4px;
+      font-size: 0.68rem; font-weight: 700; background: rgba(100,0,200,0.4); color: #c8a0ff;
+      white-space: nowrap;
+    }
+
+    .info-note {
+      margin: 1rem 1.5rem; padding: 0.75rem 1rem;
+      background: rgba(65,225,20,0.06); border: 1px solid rgba(65,225,20,0.2);
+      border-radius: 8px; font-size: 0.82rem; color: #aaa;
+    }
+    .info-note strong { color: var(--cyan); }
+
+    .excluded-note {
+      margin: 1rem 1.5rem; padding: 0.75rem 1rem;
+      background: rgba(200,100,0,0.06); border: 1px solid rgba(200,100,0,0.2);
+      border-radius: 8px; font-size: 0.8rem; color: #aaa;
+    }
+
+    .loading-msg { padding: 3rem; text-align: center; color: #666; }
+    .error-msg   { padding: 2rem; text-align: center; color: #f87171; }
+
+    @media (max-width: 640px) {
+      .wiki-hero h1 { font-size: 1rem; }
+      .pg-table th, .pg-table td { padding: 0.5rem 0.5rem; font-size: 0.78rem; }
+    }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <div class="wiki-hero">
+    <h1>🌱 Planting Guide</h1>
+    <p>All crops, their seeds, grow times, land types, and unlock levels.</p>
+  </div>
+
+  <div class="info-note">
+    <strong>💜 NFT landowners:</strong> Flower seeds (Aqua, Astra, Terra) and Hotato Seeds are made exclusively at the <strong>Quantum Recombinator</strong> on NFT land.
+    Flower crops grow in a flower room (NFT land) or in <a href="/wiki/recipes">Flower Boxes</a> (craftable).
+  </div>
+
+  <div class="excluded-note">
+    <strong>Excluded:</strong> <em>Woolyweed Seeds</em> — seeds do not exist in-game (Wool Wad comes from Sheep and Baby Sheep in Animal Care, not a crop).
+  </div>
+
+  <div class="wiki-toolbar">
+    <input type="search" id="pgSearch" class="wiki-search" placeholder="Search crops…" autocomplete="off" spellcheck="false">
+    <div class="filter-row">
+      <button class="filter-btn active" data-land="">All lands</button>
+      <button class="filter-btn" data-land="grass">🌿 Grass</button>
+      <button class="filter-btn" data-land="water">🌊 Water</button>
+      <button class="filter-btn" data-land="space">🌌 Space</button>
+      <button class="filter-btn" data-land="any">Any land</button>
+    </div>
+  </div>
+
+  <div class="results-meta" id="pgMeta">Loading&hellip;</div>
+
+  <div class="pg-table-wrap">
+    <table class="pg-table">
+      <thead><tr>
+        <th>Level</th>
+        <th>Crop / Seed</th>
+        <th>Tier</th>
+        <th>Shears T</th>
+        <th>Grow time</th>
+        <th>Land</th>
+        <th>Plant E</th>
+        <th>Harvest E</th>
+        <th>XP</th>
+        <th>Seed source</th>
+      </tr></thead>
+      <tbody id="pgBody">
+        <tr><td colspan="10" class="loading-msg">Loading planting guide…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <%- include('partials/footer') %>
+
+  <script>
+  (function() {
+    var API = 'https://content-hq-production.up.railway.app';
+    var allSeeds = [];
+    var activeLand = '';
+    var searchQ = '';
+
+    // Land classification override — only these items are land-locked
+    var LAND_LOCK = {
+      'itm_magnoot':        'Grass',
+      'itm_wintermintFruit':'Water',
+      'itm_tenta':          'Space'
+    };
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function landFor(row) {
+      // Use explicit lock first, then fall back to backend data
+      if (LAND_LOCK[row.itemId]) return LAND_LOCK[row.itemId];
+      var l = (row.land || '').toLowerCase();
+      if (l === 'water land') return 'Water';
+      if (l === 'grass land') return 'Grass';
+      if (l === 'space land') return 'Space';
+      return '';
+    }
+
+    function landBadge(land) {
+      if (!land) return '<span class="land-any">Any land</span>';
+      var lc = land.toLowerCase();
+      var cls = 'land-badge land-' + lc;
+      return '<span class="' + cls + '">' + esc(land) + '</span>';
+    }
+
+    function levelBadge(lvl) {
+      if (lvl === '' || lvl == null) return '<span class="level-badge none">—</span>';
+      if (Number(lvl) === 0) return '<span class="level-badge starter">Starter</span>';
+      return '<span class="level-badge">Lv ' + lvl + '</span>';
+    }
+
+    function seedSource(row) {
+      if (row.isNftOnly) return '<span class="nft-badge">⚗️ QR — NFT only</span>';
+      if (row.seedShop) return esc(row.seedShop);
+      return '<span style="color:#555">—</span>';
+    }
+
+    function renderRows() {
+      var q = searchQ.toLowerCase();
+      var filtered = allSeeds.filter(function(row) {
+        if (activeLand) {
+          var land = landFor(row).toLowerCase();
+          if (activeLand === 'any' && land !== '') return false;
+          if (activeLand !== 'any' && activeLand !== '' && land !== activeLand) return false;
+        }
+        if (q && (row.cropName + ' ' + row.seedName).toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+
+      var html = '';
+      filtered.forEach(function(row) {
+        var land = landFor(row);
+        html += '<tr>' +
+          '<td>' + levelBadge(row.farmingLevel) + '</td>' +
+          '<td>' +
+            '<span class="icon-em">' + esc(row.icon) + '</span>' +
+            '<span class="crop-name">' + esc(row.cropName) + '</span>' +
+            (row.seedName ? '<br><span class="seed-name">' + esc(row.seedName) + '</span>' : '') +
+          '</td>' +
+          '<td class="tier-cell">' + esc(row.tier || '—') + '</td>' +
+          '<td class="shears-cell">' + (row.shearsTier ? 'T' + esc(row.shearsTier) : '—') + '</td>' +
+          '<td class="grow-cell">' + esc(row.growTime || '—') + '</td>' +
+          '<td class="land-cell">' + landBadge(land) + '</td>' +
+          '<td class="stat-cell">' + esc(row.plantEnergy || '—') + '</td>' +
+          '<td class="stat-cell">' + esc(row.harvestEnergy || '—') + '</td>' +
+          '<td class="stat-cell">' + esc(row.harvestXp || '—') + '</td>' +
+          '<td class="shop-cell">' + seedSource(row) + '</td>' +
+          '</tr>';
+      });
+
+      document.getElementById('pgBody').innerHTML = html || '<tr><td colspan="10" class="loading-msg">No results.</td></tr>';
+      document.getElementById('pgMeta').textContent = filtered.length + ' crop' + (filtered.length === 1 ? '' : 's') + ' shown';
+    }
+
+    fetch(API + '/api/seed-table?format=json')
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        allSeeds = data.seeds || [];
+        renderRows();
+      })
+      .catch(function() {
+        document.getElementById('pgBody').innerHTML = '<tr><td colspan="10" class="error-msg">Failed to load data. Please try again later.</td></tr>';
+        document.getElementById('pgMeta').textContent = 'Error loading data';
+      });
+
+    document.getElementById('pgSearch').addEventListener('input', function(e) {
+      searchQ = e.target.value;
+      renderRows();
+    });
+
+    document.querySelectorAll('.filter-btn[data-land]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.filter-btn[data-land]').forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        activeLand = btn.getAttribute('data-land');
+        renderRows();
+      });
+    });
+  })();
+  </script>
+</body>
+</html>

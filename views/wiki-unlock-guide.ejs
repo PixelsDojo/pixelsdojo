@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unlock Guide &middot; Pixels Dojo Wiki</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/chat-widget.css">
+  <style>
+    .wiki-hero {
+      background: linear-gradient(135deg, rgba(65,225,20,0.08) 0%, rgba(0,255,255,0.08) 100%);
+      border-bottom: 2px solid rgba(0,255,255,0.2);
+      padding: 1.5rem 1.5rem 1rem;
+    }
+    .wiki-hero h1 { margin-bottom: 0.4rem; font-size: 1.3rem; color: var(--cyan); }
+    .wiki-hero p  { color: #aaa; font-size: 0.9rem; margin: 0; }
+
+    .wiki-toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+      padding: 0.9rem 1.5rem; background: rgba(15,20,40,0.8);
+      border-bottom: 1px solid rgba(0,255,255,0.12); position: sticky; top: 46px; z-index: 20;
+    }
+    .wiki-search {
+      flex: 1; min-width: 180px; max-width: 340px;
+      padding: 0.55rem 1rem; background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,255,255,0.3); border-radius: 8px;
+      color: #fff; font-size: 0.9rem;
+    }
+    .wiki-search:focus { outline: none; border-color: var(--cyan); }
+
+    /* Skill tabs */
+    .tabs-outer {
+      background: rgba(10,15,30,0.95);
+      border-bottom: 2px solid rgba(0,255,255,0.15);
+      position: sticky; top: 104px; z-index: 15;
+    }
+    .tabs-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+    .tabs { display: flex; padding: 0 0.5rem; white-space: nowrap; min-width: max-content; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 3px solid transparent;
+      font-size: 0.82rem; padding: 0.65rem 0.9rem; cursor: pointer;
+      color: #888; transition: color 0.15s, border-color 0.15s; font-family: inherit;
+      white-space: nowrap; display: flex; align-items: center; gap: 0.3rem;
+    }
+    .tab-btn:hover { color: #ccc; }
+    .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+    .tab-cnt { font-size: 0.7rem; color: #555; }
+
+    .count-bar {
+      padding: 0.4rem 1.5rem; font-size: 0.75rem; color: #666;
+      background: rgba(10,10,20,0.7);
+    }
+
+    /* Section headers */
+    .section-header {
+      padding: 0.5rem 1rem; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: #666; background: rgba(15,20,40,0.9);
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .section-header.gathered { color: #78a060; }
+    .section-header.crafted  { color: #6090c0; }
+    .section-header.tools    { color: #9060a0; }
+    .section-header.retired  { color: #604040; }
+
+    /* Table */
+    .ug-table-wrap { overflow-x: auto; padding-bottom: 4rem; }
+    .ug-table { width: 100%; border-collapse: collapse; min-width: 420px; }
+    .ug-table th {
+      background: rgba(15,25,50,0.95); padding: 0.65rem 1rem;
+      text-align: left; font-size: 0.72rem; color: #666; white-space: nowrap;
+      border-bottom: 1px solid rgba(0,255,255,0.12);
+    }
+    .ug-table td {
+      padding: 0.65rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 0.86rem; vertical-align: middle;
+    }
+    .ug-table tr:hover td { background: rgba(0,255,255,0.03); }
+
+    .lv-cell { font-weight: 700; color: var(--cyan); min-width: 44px; }
+    .lv-starter { font-weight: 600; color: var(--yellow); }
+    .lv-none    { color: #444; }
+
+    .item-name { font-weight: 600; color: #ddd; }
+    .tier-cell  { color: #888; text-align: center; }
+    .detail-cell { color: #888; font-size: 0.78rem; }
+
+    .land-badge {
+      display: inline-block; padding: 0.12rem 0.5rem; border-radius: 4px;
+      font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    }
+    .land-water { background: rgba(13,58,92,0.9); color: #60d8ff; }
+    .land-grass { background: rgba(26,61,26,0.9); color: #78e878; }
+    .land-space { background: rgba(26,10,58,0.9); color: #c878ff; }
+
+    .loading-msg { padding: 3rem; text-align: center; color: #666; }
+    .error-msg   { padding: 2rem; text-align: center; color: #f87171; }
+
+    @media (max-width: 640px) {
+      .wiki-hero h1 { font-size: 1rem; }
+      .ug-table th, .ug-table td { padding: 0.5rem 0.6rem; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <div class="wiki-hero">
+    <h1>🔓 Unlock Guide</h1>
+    <p>Every item grouped by skill, sorted by unlock level. One row per crop (seed included).</p>
+  </div>
+
+  <div class="wiki-toolbar">
+    <input type="search" id="ugSearch" class="wiki-search" placeholder="Search items…" autocomplete="off" spellcheck="false">
+  </div>
+
+  <div class="tabs-outer">
+    <div class="tabs-scroll"><div class="tabs" id="ugTabs"></div></div>
+  </div>
+  <div class="count-bar" id="ugCountBar">Loading&hellip;</div>
+
+  <div class="ug-table-wrap">
+    <table class="ug-table">
+      <thead><tr>
+        <th>Level</th><th>Item</th><th>Tier</th><th>Details</th><th>Land</th>
+      </tr></thead>
+      <tbody id="ugBody">
+        <tr><td colspan="5" class="loading-msg">Loading unlock guide…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <%- include('partials/footer') %>
+
+  <script>
+  (function() {
+    var API = 'https://content-hq-production.up.railway.app';
+    var allSkills = [];
+    var activeKey = '';
+    var searchQ = '';
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function lvCell(lvl) {
+      if (lvl == null) return '<td class="lv-cell lv-none">—</td>';
+      if (lvl === 0)   return '<td class="lv-cell lv-starter">Starter</td>';
+      return '<td class="lv-cell">' + lvl + '</td>';
+    }
+
+    function landBadge(lt) {
+      if (!lt) return '';
+      var lc = lt.toLowerCase();
+      var cls = 'land-badge land-' + (lc === 'grass' ? 'grass' : lc === 'water' ? 'water' : lc === 'space' ? 'space' : '');
+      return ' <span class="' + cls + '">' + esc(lt) + '</span>';
+    }
+
+    function catSection(cat, industry) {
+      if (cat === 'crop' || cat === 'seed' || cat === 'gathered') return 0;
+      if (cat === 'tool') return 2;
+      return 1; // crafted
+    }
+
+    function sectionHeader(n) {
+      if (n === 0) return '<tr class="section-header gathered"><td colspan="5">🌿 Gathered &amp; Crops</td></tr>';
+      if (n === 1) return '<tr class="section-header crafted"><td colspan="5">🏭 Made at Stations</td></tr>';
+      if (n === 2) return '<tr class="section-header tools"><td colspan="5">🔧 Tools &amp; Boosts</td></tr>';
+      return '<tr class="section-header retired"><td colspan="5">🚫 Retired &amp; Event</td></tr>';
+    }
+
+    function renderTable() {
+      var q = searchQ.toLowerCase();
+      var group = null;
+      for (var i = 0; i < allSkills.length; i++) {
+        if (allSkills[i].key === activeKey) { group = allSkills[i]; break; }
+      }
+      if (!group && allSkills.length > 0) { group = allSkills[0]; activeKey = group.key; }
+      if (!group) return;
+
+      var items = group.items.slice();
+
+      if (q) {
+        items = items.filter(function(it) {
+          return (it.name + ' ' + (it.detail || '') + ' ' + (it.tier || '')).toLowerCase().indexOf(q) !== -1;
+        });
+      }
+
+      // Group into sections: 0=gathered/crops, 1=crafted, 2=tools
+      var sections = [[], [], []];
+      items.forEach(function(it) {
+        var s = catSection(it.category, it.industry);
+        sections[s].push(it);
+      });
+
+      var html = '';
+      for (var s = 0; s < sections.length; s++) {
+        if (sections[s].length === 0) continue;
+        html += sectionHeader(s);
+        sections[s].forEach(function(it) {
+          html += '<tr>' +
+            lvCell(it.level) +
+            '<td><span style="margin-right:0.35rem;">' + esc(it.icon) + '</span><span class="item-name">' + esc(it.name) + '</span></td>' +
+            '<td class="tier-cell">' + esc(it.tier || '—') + '</td>' +
+            '<td class="detail-cell">' + esc(it.detail || '') + '</td>' +
+            '<td>' + (it.landType ? landBadge(it.landType) : '') + '</td>' +
+            '</tr>';
+        });
+      }
+
+      document.getElementById('ugBody').innerHTML = html || '<tr><td colspan="5" class="loading-msg">No results.</td></tr>';
+      var total = sections[0].length + sections[1].length + sections[2].length;
+      document.getElementById('ugCountBar').textContent = total + ' item' + (total === 1 ? '' : 's') + (q ? ' matching "' + searchQ + '"' : '') + ' in ' + group.label;
+    }
+
+    function buildTabs() {
+      var html = '';
+      allSkills.forEach(function(sk) {
+        var cls = sk.key === activeKey ? 'tab-btn active' : 'tab-btn';
+        html += '<button class="' + cls + '" data-key="' + esc(sk.key) + '">' +
+          esc(sk.emoji) + ' ' + esc(sk.label) +
+          ' <span class="tab-cnt">(' + sk.items.length + ')</span></button>';
+      });
+      document.getElementById('ugTabs').innerHTML = html;
+      document.getElementById('ugTabs').addEventListener('click', function(e) {
+        var btn = e.target.closest('.tab-btn');
+        if (!btn) return;
+        document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        activeKey = btn.getAttribute('data-key');
+        renderTable();
+      });
+    }
+
+    fetch(API + '/api/unlock-guide-data')
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        allSkills = data.skills || [];
+        if (allSkills.length > 0) activeKey = allSkills[0].key;
+        buildTabs();
+        renderTable();
+      })
+      .catch(function() {
+        document.getElementById('ugBody').innerHTML = '<tr><td colspan="5" class="error-msg">Failed to load data. Please try again later.</td></tr>';
+        document.getElementById('ugCountBar').textContent = 'Error loading data';
+      });
+
+    document.getElementById('ugSearch').addEventListener('input', function(e) {
+      searchQ = e.target.value;
+      renderTable();
+    });
+  })();
+  </script>
+</body>
+</html>

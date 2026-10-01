@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recipes &middot; Pixels Dojo Wiki</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/chat-widget.css">
+  <style>
+    .wiki-hero {
+      background: linear-gradient(135deg, rgba(65,225,20,0.08) 0%, rgba(0,255,255,0.08) 100%);
+      border-bottom: 2px solid rgba(0,255,255,0.2);
+      padding: 1.5rem 1.5rem 1rem;
+    }
+    .wiki-hero h1 { margin-bottom: 0.4rem; font-size: 1.3rem; color: var(--cyan); }
+    .wiki-hero p  { color: #aaa; font-size: 0.9rem; margin: 0; }
+
+    .wiki-toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+      padding: 0.9rem 1.5rem; background: rgba(15,20,40,0.8);
+      border-bottom: 1px solid rgba(0,255,255,0.12); position: sticky; top: 46px; z-index: 10;
+    }
+    .wiki-search {
+      flex: 1; min-width: 180px; max-width: 340px;
+      padding: 0.55rem 1rem; background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(0,255,255,0.3); border-radius: 8px;
+      color: #fff; font-size: 0.9rem;
+    }
+    .wiki-search:focus { outline: none; border-color: var(--cyan); }
+
+    .filter-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .filter-btn {
+      padding: 0.35rem 0.8rem; background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 20px;
+      color: #bbb; font-size: 0.78rem; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: rgba(0,255,255,0.15); border-color: var(--cyan); color: var(--cyan);
+    }
+
+    .results-meta {
+      padding: 0.5rem 1.5rem; font-size: 0.78rem; color: #666;
+      background: rgba(10,10,21,0.7);
+    }
+
+    .recipe-table-wrap { overflow-x: auto; padding: 0 0 4rem; }
+    .recipe-table {
+      width: 100%; border-collapse: collapse; min-width: 560px;
+    }
+    .recipe-table th {
+      background: rgba(15,30,60,0.9); padding: 0.7rem 1rem;
+      text-align: left; font-size: 0.75rem; color: #888; white-space: nowrap;
+      border-bottom: 1px solid rgba(0,255,255,0.15); position: sticky; top: 104px; z-index: 5;
+    }
+    .recipe-table td {
+      padding: 0.7rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.88rem; vertical-align: middle;
+    }
+    .recipe-table tr:hover td { background: rgba(0,255,255,0.04); }
+
+    .level-badge {
+      display: inline-block; min-width: 42px; text-align: center;
+      padding: 0.15rem 0.5rem; border-radius: 4px;
+      font-size: 0.75rem; font-weight: 700;
+      background: rgba(65,225,20,0.15); color: var(--cyan);
+    }
+    .level-badge.starter { background: rgba(237,255,132,0.15); color: var(--yellow); }
+    .skill-tag {
+      display: inline-block; padding: 0.15rem 0.55rem; border-radius: 20px;
+      font-size: 0.72rem; font-weight: 600; background: rgba(101,0,255,0.25); color: #c8a0ff;
+      white-space: nowrap;
+    }
+    .station-name { color: #aaa; font-size: 0.82rem; }
+    .inputs-cell { color: #ccc; font-size: 0.8rem; max-width: 260px; }
+    .icon-em { font-size: 1.1rem; margin-right: 0.3rem; }
+    .row-hidden { display: none; }
+    .loading-msg { padding: 3rem; text-align: center; color: #666; }
+    .error-msg   { padding: 2rem; text-align: center; color: #f87171; }
+    @media (max-width: 640px) {
+      .wiki-hero h1 { font-size: 1rem; }
+      .recipe-table th, .recipe-table td { padding: 0.55rem 0.6rem; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <div class="wiki-hero">
+    <h1>📜 Recipes</h1>
+    <p>Every craftable item in Pixels Online — searchable by name, skill, or station.</p>
+  </div>
+
+  <div class="wiki-toolbar">
+    <input type="search" id="recipeSearch" class="wiki-search" placeholder="Search recipes…" autocomplete="off" spellcheck="false">
+    <div class="filter-row" id="skillFilters">
+      <button class="filter-btn active" data-skill="">All skills</button>
+    </div>
+  </div>
+
+  <div class="results-meta" id="resultsMeta">Loading&hellip;</div>
+
+  <div class="recipe-table-wrap">
+    <table class="recipe-table" id="recipeTable">
+      <thead>
+        <tr>
+          <th>Level</th>
+          <th>Item</th>
+          <th>Skill</th>
+          <th>Station</th>
+          <th>Inputs</th>
+          <th>Output</th>
+        </tr>
+      </thead>
+      <tbody id="recipeBody">
+        <tr><td colspan="6" class="loading-msg">Loading recipes&hellip;</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <%- include('partials/footer') %>
+
+  <script>
+  (function() {
+    var API = 'https://content-hq-production.up.railway.app';
+    var allItems = [];
+    var activeSkill = '';
+    var searchQ = '';
+
+    var STATION_LABELS = {
+      windmill: 'Windmill', compost: 'Compost Bin', textile_mill: 'Textile Mill',
+      quantum_recombinator: 'Quantum Recombinator', woodwork: 'Woodwork Table',
+      stoneshaping: 'Stoneshaping Table', metalworking: 'Metalworking Station',
+      cooking: 'Kitchen', winery: 'Winery', landbbq: 'Grass BBQ',
+      waterbbq: 'Water BBQ', spacebbq: 'Space BBQ', juicer: 'Juicer',
+      forge: 'Forge', sushi: 'Sushi Station', publicsushi: 'Public Sushi Station'
+    };
+
+    var SKILL_LABELS = {
+      farming: '🌾 Farming', mining: '⛏️ Mining', forestry: '🌲 Forestry',
+      exploration: '🎣 Fishing', petcare: '🐄 Animal Care',
+      woodwork: '🌳 Woodwork', stoneshaping: '🗿 Stoneshaping',
+      metalworking: '🔨 Metalworking', cooking: '🍳 Cooking',
+      business: '💼 Business', overall: '⚗️ General'
+    };
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function stationLabel(s) {
+      if (!s) return '';
+      return STATION_LABELS[s] || s.replace(/_/g, ' ').replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+    }
+
+    function levelBadge(lvl) {
+      if (lvl === '' || lvl == null) return '<span class="level-badge">—</span>';
+      if (Number(lvl) === 0) return '<span class="level-badge starter">Starter</span>';
+      return '<span class="level-badge">Lv ' + lvl + '</span>';
+    }
+
+    function skillTag(sk) {
+      if (!sk) return '';
+      var label = SKILL_LABELS[sk] || sk;
+      return '<span class="skill-tag">' + esc(label) + '</span>';
+    }
+
+    function formatInputs(str) {
+      if (!str) return '';
+      return str.split(';').map(function(s){ return esc(s.trim()); }).join('<br>');
+    }
+
+    function renderRows() {
+      var q = searchQ.toLowerCase();
+      var filtered = allItems.filter(function(it) {
+        if (it.category !== 'crafted') return false;
+        if (activeSkill && it.skill !== activeSkill) return false;
+        if (q) {
+          var hay = (it.display_name + ' ' + it.skill + ' ' + stationLabel(it.recipe_station)).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      var html = '';
+      filtered.forEach(function(it) {
+        html += '<tr>' +
+          '<td>' + levelBadge(it.level_required) + '</td>' +
+          '<td><span class="icon-em">' + esc(it._icon) + '</span><strong>' + esc(it.display_name) + '</strong></td>' +
+          '<td>' + skillTag(it.skill) + '</td>' +
+          '<td class="station-name">' + esc(stationLabel(it.recipe_station)) + '</td>' +
+          '<td class="inputs-cell">' + formatInputs(it.recipe_inputs) + '</td>' +
+          '<td class="station-name">' + esc(it.recipe_output_qty ? it.recipe_output_qty + 'x' : '1x') + '</td>' +
+          '</tr>';
+      });
+
+      document.getElementById('recipeBody').innerHTML = html || '<tr><td colspan="6" class="loading-msg">No results.</td></tr>';
+      document.getElementById('resultsMeta').textContent = filtered.length + ' recipe' + (filtered.length === 1 ? '' : 's') + ' shown';
+    }
+
+    function assignIcons(items) {
+      var SKILL_ICON = {
+        farming: '🌾', mining: '⛏️', forestry: '🌲', exploration: '🎣', petcare: '🐄',
+        woodwork: '🌳', stoneshaping: '🗿', metalworking: '🔨', cooking: '🍳',
+        business: '💼', overall: '⚗️'
+      };
+      items.forEach(function(it) {
+        it._icon = SKILL_ICON[it.skill] || '⚒️';
+      });
+    }
+
+    function buildSkillFilters(items) {
+      var skills = {};
+      items.forEach(function(it) {
+        if (it.category === 'crafted' && it.skill) {
+          skills[it.skill] = (skills[it.skill] || 0) + 1;
+        }
+      });
+      var skillOrder = ['farming','mining','forestry','exploration','petcare','woodwork','stoneshaping','metalworking','cooking','business','overall'];
+      var html = '<button class="filter-btn active" data-skill="">All skills</button>';
+      skillOrder.forEach(function(sk) {
+        if (skills[sk]) {
+          html += '<button class="filter-btn" data-skill="' + esc(sk) + '">' + esc(SKILL_LABELS[sk] || sk) + ' <span style="color:#666">(' + skills[sk] + ')</span></button>';
+        }
+      });
+      Object.keys(skills).forEach(function(sk) {
+        if (skillOrder.indexOf(sk) === -1) {
+          html += '<button class="filter-btn" data-skill="' + esc(sk) + '">' + esc(sk) + '</button>';
+        }
+      });
+      document.getElementById('skillFilters').innerHTML = html;
+      document.getElementById('skillFilters').addEventListener('click', function(e) {
+        var btn = e.target.closest('.filter-btn');
+        if (!btn) return;
+        document.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        activeSkill = btn.getAttribute('data-skill');
+        renderRows();
+      });
+    }
+
+    fetch(API + '/catalog.json')
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        allItems = (data.items || []).filter(function(it){ return it.category === 'crafted'; });
+        assignIcons(allItems);
+        buildSkillFilters(allItems);
+        renderRows();
+      })
+      .catch(function(err) {
+        document.getElementById('recipeBody').innerHTML = '<tr><td colspan="6" class="error-msg">Failed to load data. Please try again later.</td></tr>';
+        document.getElementById('resultsMeta').textContent = 'Error loading catalog';
+      });
+
+    document.getElementById('recipeSearch').addEventListener('input', function(e) {
+      searchQ = e.target.value;
+      renderRows();
+    });
+  })();
+  </script>
+</body>
+</html>
