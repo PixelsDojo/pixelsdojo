@@ -196,9 +196,9 @@
       return;
     }
 
-    // Personal question → redirect
+    // Personal question → companion redirect
     if (PERSONAL_RE.test(q)) {
-      this._addMsg('bot', 'For questions about your specific stats, energy, inventory, or progress, try the in-game companion at play.pixels.xyz — Pixin can see your account there! I can answer general game questions here.');
+      this._addMsg('bot', 'That needs the in-game companion — it can see your Taskboard and storage. Get it free here: https://pixelsdojo.xyz/companion');
       return;
     }
 
@@ -210,7 +210,7 @@
     fetch(BACKEND + '/api/website-ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q }),
+      body: JSON.stringify({ question: q, source: 'website' }),
       signal: this.abort.signal,
     })
     .then(function (resp) {
@@ -228,7 +228,7 @@
       if (err.name === 'AbortError') {
         self._addMsg('bot', 'Stopped.');
       } else {
-        self._addMsg('bot', 'Sorry, I could not reach the server. Please try again!');
+        self._addMsg('bot', 'Hmm, I could not reach my knowledge base right now. Please try again in a moment!');
       }
     })
     .finally(function () {
@@ -263,7 +263,7 @@
     av.setAttribute('aria-hidden', 'true');
     var bubble = document.createElement('div');
     bubble.className = 'px-bubble';
-    bubble.innerHTML = '<div class="px-dots"><span></span><span></span><span></span></div>';
+    bubble.innerHTML = '<div class="px-dots"><span></span><span></span><span></span></div><div style="font-size:11px;color:var(--px-muted);margin-top:4px;">Pixin is thinking…</div>';
     row.appendChild(av);
     row.appendChild(bubble);
     this.$msgs.appendChild(row);
