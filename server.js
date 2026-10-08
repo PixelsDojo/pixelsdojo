@@ -2326,9 +2326,11 @@ app.get('/api/wiki-index', function(req, res) {
       keywords: ['unlock','what level','level up','skill unlock','what can i craft at level','when can i plant','level requirement'],
     },
   ];
-  // CMS pages: published, not events or AMAs, include all guide/wiki content
+  // CMS pages: published, not events or AMAs, include category and difficulty
   db.all(
-    "SELECT slug, title, COALESCE(summary,'') AS summary FROM pages " +
+    "SELECT slug, title, COALESCE(summary,'') AS summary, " +
+    "COALESCE(category,'') AS category, COALESCE(difficulty,'Beginner') AS difficulty " +
+    "FROM pages " +
     "WHERE (status='published' OR status IS NULL) AND category NOT IN ('events','amas') " +
     "ORDER BY title ASC",
     [],
@@ -2340,7 +2342,14 @@ app.get('/api/wiki-index', function(req, res) {
         const kws = Array.from(new Set(
           text.split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 4 && !stop.has(w); })
         ));
-        return { title: p.title, path: '/pages/' + p.slug, summary: p.summary, keywords: kws };
+        return {
+          title: p.title,
+          path: '/pages/' + p.slug,
+          summary: p.summary,
+          keywords: kws,
+          category: p.category || null,
+          difficulty: p.difficulty || null,
+        };
       });
       res.json({ articles: staticArticles.concat(cmsArticles) });
     }

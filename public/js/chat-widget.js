@@ -2,8 +2,9 @@
 (function () {
   'use strict';
 
-  var BACKEND = 'https://content-hq-production.up.railway.app';
+  var BACKEND  = 'https://content-hq-production.up.railway.app';
   var RATE_KEY = 'px_widget_reqs';
+  var OPEN_KEY = 'px_widget_open'; // sessionStorage: '1' = open, '0' = closed
   var RATE_MAX = 20;
   var RATE_WIN = 3600000; // 1 hour
 
@@ -26,13 +27,13 @@
 
   var CSS = '\
 :root{--px-bg:#0a0e1a;--px-bg2:#0f1628;--px-card:#131c35;--px-border:#1e2a4a;--px-purple:#8500ff;--px-purple2:#6a00cc;--px-yellow:#edff84;--px-green:#41e114;--px-text:#e8e9f0;--px-muted:#8b8fa8}\
-.px-widget{position:fixed;bottom:20px;right:20px;z-index:9999;font-family:system-ui,-apple-system,sans-serif}\
+.px-widget{position:fixed;bottom:20px;right:20px;z-index:400;font-family:system-ui,-apple-system,sans-serif}\
 .px-toggle{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--px-purple) 0%,var(--px-purple2) 100%);border:3px solid var(--px-yellow);box-shadow:0 4px 20px rgba(133,0,255,.4);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;overflow:hidden;transition:transform .3s,box-shadow .3s;animation:px-pulse 2.5s infinite}\
 .px-toggle:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(133,0,255,.6)}\
 @keyframes px-pulse{0%,100%{box-shadow:0 4px 20px rgba(133,0,255,.4)}50%{box-shadow:0 4px 28px rgba(133,0,255,.65)}}\
 .px-sprite{width:48px;height:64px;image-rendering:pixelated;background-image:url(/images/pixin-idle.png);background-size:96px 64px;background-repeat:no-repeat;animation:px-idle 2000ms steps(1) infinite;flex-shrink:0}\
 @keyframes px-idle{0%{background-position:0 0}50%,100%{background-position:-48px 0}}\
-.px-window{position:fixed;bottom:104px;right:20px;width:360px;max-width:calc(100vw - 32px);height:480px;background:var(--px-bg2);border-radius:16px;border:2px solid var(--px-purple);box-shadow:0 8px 40px rgba(0,0,0,.6);display:none;flex-direction:column;overflow:hidden}\
+.px-window{position:fixed;bottom:104px;right:20px;width:360px;max-width:calc(100vw - 32px);height:480px;max-height:calc(100vh - 180px);background:var(--px-bg2);border-radius:16px;border:2px solid var(--px-purple);box-shadow:0 8px 40px rgba(0,0,0,.6);display:none;flex-direction:column;overflow:hidden}\
 .px-window::after{content:"";position:absolute;bottom:-12px;right:22px;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:12px solid var(--px-purple)}\
 .px-window.open{display:flex;animation:px-slideup .25s ease-out}\
 @keyframes px-slideup{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}\
@@ -69,7 +70,7 @@
 .px-qbtns{display:flex;flex-direction:column;gap:6px}\
 .px-qbtn{background:rgba(133,0,255,.15);border:1px solid var(--px-purple);color:var(--px-green);padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px;text-align:left;transition:background .2s,border-color .2s}\
 .px-qbtn:hover{background:rgba(133,0,255,.35);border-color:var(--px-yellow);color:white}\
-@media(max-width:480px){.px-window{width:calc(100vw - 20px);right:10px;bottom:92px;height:calc(100svh - 112px);max-height:520px}.px-toggle{width:60px;height:60px}}';
+@media(max-width:480px){.px-window{width:calc(100vw - 20px);right:10px;bottom:92px;height:calc(100svh - 180px);max-height:calc(100svh - 180px)}.px-toggle{width:56px;height:56px}}';
 
   function PixinWidget() {
     this.open = false;
@@ -77,6 +78,7 @@
     this._inject();
     this._bind();
     this._welcome();
+    this._restoreState();
   }
 
   PixinWidget.prototype._inject = function () {
@@ -153,12 +155,19 @@
 
   PixinWidget.prototype._setOpen = function (val) {
     this.open = val;
+    try { sessionStorage.setItem(OPEN_KEY, val ? '1' : '0'); } catch(e) {}
     if (val) {
       this.$window.classList.add('open');
       this.$input.focus();
     } else {
       this.$window.classList.remove('open');
     }
+  };
+
+  PixinWidget.prototype._restoreState = function () {
+    try {
+      if (sessionStorage.getItem(OPEN_KEY) === '1') { this._setOpen(true); }
+    } catch(e) {}
   };
 
   PixinWidget.prototype._stopReq = function () {
