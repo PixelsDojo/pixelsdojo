@@ -2299,6 +2299,54 @@ db.run(`
   else console.log('✅ Comments table ready');
 });
 
+// ─── WIKI INDEX API ───────────────────────────────────────────────────────────
+// Returns every linkable wiki article — 3 hard-coded EJS pages plus any
+// published CMS pages (excluding events and AMAs).
+// Used by the pixels-assistant backend to build a verified link index.
+
+app.get('/api/wiki-index', function(req, res) {
+  // Hard-coded static wiki pages (one entry per EJS view + route below)
+  const staticArticles = [
+    {
+      title: 'Planting Guide',
+      path: '/wiki/planting-guide',
+      summary: 'Full reference for all crops: grow times, seed sources, harvest XP, and land-type requirements.',
+      keywords: ['plant','crop','farm','grow','seed','harvest','farming','watermint','muckchuck','magnoot','astracactus','planting','crops'],
+    },
+    {
+      title: 'Recipes',
+      path: '/wiki/recipes',
+      summary: 'Searchable recipe database: all craftable items, their ingredients, stations, and skill levels.',
+      keywords: ['recipe','craft','make','ingredient','station','stoneshaping','cooking','woodwork','metalwork','glass','plank','planks','construction powder'],
+    },
+    {
+      title: 'Unlock Guide',
+      path: '/wiki/unlock-guide',
+      summary: 'What each skill unlocks at each level — what you can craft, plant, or mine as you progress.',
+      keywords: ['unlock','what level','level up','skill unlock','what can i craft at level','when can i plant','level requirement'],
+    },
+  ];
+  // CMS pages: published, not events or AMAs, include all guide/wiki content
+  db.all(
+    "SELECT slug, title, COALESCE(summary,'') AS summary FROM pages " +
+    "WHERE (status='published' OR status IS NULL) AND category NOT IN ('events','amas') " +
+    "ORDER BY title ASC",
+    [],
+    function(err, rows) {
+      const cmsArticles = (err ? [] : rows).map(function(p) {
+        // Extract keywords from title + summary so the companion can match them
+        const text = (p.title + ' ' + p.summary).toLowerCase();
+        const stop = new Set(['the','and','for','with','your','this','that','from','into','what','which','when','where','about','have','will','they','each']);
+        const kws = Array.from(new Set(
+          text.split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 4 && !stop.has(w); })
+        ));
+        return { title: p.title, path: '/pages/' + p.slug, summary: p.summary, keywords: kws };
+      });
+      res.json({ articles: staticArticles.concat(cmsArticles) });
+    }
+  );
+});
+
 // ─── WIKI PAGES ──────────────────────────────────────────────────────────────
 
 app.get('/wiki/recipes', function(req, res) {
