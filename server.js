@@ -1292,6 +1292,76 @@ app.get('/api/stats', (req, res) => {
   );
 });
 
+// ─── WIKI INDEX API ──────────────────────────────────────────────────────────
+// Returns every linkable wiki article: 3 static EJS pages + all published CMS
+// pages (excluding events/AMAs).  Used by pixels-assistant to build its link
+// index.  Always responds within 8 s — falls back to static articles only if
+// the DB is slow.
+app.get('/api/wiki-index', function(req, res) {
+  res.set('Cache-Control', 'public, max-age=300');
+  var staticArticles = [
+    {
+      title: 'Planting Guide', path: '/wiki/planting-guide', category: null, difficulty: null,
+      summary: 'Full reference for all crops: grow times, seed sources, harvest XP, and land-type requirements.',
+      keywords: ['plant','crop','farm','grow','seed','harvest','farming','watermint','muckchuck','magnoot','astracactus','planting','crops'],
+    },
+    {
+      title: 'Recipes', path: '/wiki/recipes', category: null, difficulty: null,
+      summary: 'Searchable recipe database: all craftable items, their ingredients, stations, and skill levels.',
+      keywords: ['recipe','craft','make','ingredient','station','stoneshaping','cooking','woodwork','metalwork','glass','plank','planks','construction powder'],
+    },
+    {
+      title: 'Unlock Guide', path: '/wiki/unlock-guide', category: null, difficulty: null,
+      summary: 'What each skill unlocks at each level — what you can craft, plant, or mine as you progress.',
+      keywords: ['unlock','what level','level up','skill unlock','what can i craft at level','when can i plant','level requirement'],
+    },
+  ];
+
+  var responded = false;
+  var fallbackTimer = setTimeout(function() {
+    if (!responded) {
+      responded = true;
+      console.warn('[wiki-index] DB timeout — serving static articles only');
+      res.json({ articles: staticArticles });
+    }
+  }, 8000);
+
+  var stop = new Set(['the','and','for','with','your','this','that','from','into','what','which','when','where','about','have','will','they','each']);
+
+  // NULL category check: SQLite evaluates (NULL NOT IN (...)) as NULL/false,
+  // which would silently drop uncategorised articles.  The OR IS NULL keeps them.
+  db.all(
+    "SELECT slug, title, COALESCE(summary,'') AS summary, " +
+    "COALESCE(category,'') AS category, COALESCE(difficulty,'Beginner') AS difficulty " +
+    "FROM pages " +
+    "WHERE (status='published' OR status IS NULL) " +
+    "  AND (category IS NULL OR category NOT IN ('events','amas')) " +
+    "ORDER BY title ASC",
+    [],
+    function(err, rows) {
+      clearTimeout(fallbackTimer);
+      if (responded) return;
+      responded = true;
+      if (err) console.warn('[wiki-index] db.all error:', err.message);
+      var cmsArticles = (err ? [] : rows).map(function(p) {
+        var text = ((p.title || '') + ' ' + (p.summary || '')).toLowerCase();
+        var kws = Array.from(new Set(
+          text.split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 4 && !stop.has(w); })
+        ));
+        return {
+          title: p.title || '',
+          path: '/pages/' + (p.slug || ''),
+          summary: p.summary || '',
+          keywords: kws,
+          category: p.category || null,
+          difficulty: p.difficulty || null,
+        };
+      });
+      res.json({ articles: staticArticles.concat(cmsArticles) });
+    }
+  );
+});
+
 // ─── Like / Dislike a page ────────────────────────────────────────────────────
 app.post('/pages/:id/vote', (req, res) => {
   const pageId = parseInt(req.params.id);
@@ -2299,62 +2369,6 @@ db.run(`
   else console.log('✅ Comments table ready');
 });
 
-// ─── WIKI INDEX API ───────────────────────────────────────────────────────────
-// Returns every linkable wiki article — 3 hard-coded EJS pages plus any
-// published CMS pages (excluding events and AMAs).
-// Used by the pixels-assistant backend to build a verified link index.
-
-app.get('/api/wiki-index', function(req, res) {
-  // Hard-coded static wiki pages (one entry per EJS view + route below)
-  const staticArticles = [
-    {
-      title: 'Planting Guide',
-      path: '/wiki/planting-guide',
-      summary: 'Full reference for all crops: grow times, seed sources, harvest XP, and land-type requirements.',
-      keywords: ['plant','crop','farm','grow','seed','harvest','farming','watermint','muckchuck','magnoot','astracactus','planting','crops'],
-    },
-    {
-      title: 'Recipes',
-      path: '/wiki/recipes',
-      summary: 'Searchable recipe database: all craftable items, their ingredients, stations, and skill levels.',
-      keywords: ['recipe','craft','make','ingredient','station','stoneshaping','cooking','woodwork','metalwork','glass','plank','planks','construction powder'],
-    },
-    {
-      title: 'Unlock Guide',
-      path: '/wiki/unlock-guide',
-      summary: 'What each skill unlocks at each level — what you can craft, plant, or mine as you progress.',
-      keywords: ['unlock','what level','level up','skill unlock','what can i craft at level','when can i plant','level requirement'],
-    },
-  ];
-  // CMS pages: published, not events or AMAs, include category and difficulty
-  db.all(
-    "SELECT slug, title, COALESCE(summary,'') AS summary, " +
-    "COALESCE(category,'') AS category, COALESCE(difficulty,'Beginner') AS difficulty " +
-    "FROM pages " +
-    "WHERE (status='published' OR status IS NULL) AND category NOT IN ('events','amas') " +
-    "ORDER BY title ASC",
-    [],
-    function(err, rows) {
-      const cmsArticles = (err ? [] : rows).map(function(p) {
-        // Extract keywords from title + summary so the companion can match them
-        const text = (p.title + ' ' + p.summary).toLowerCase();
-        const stop = new Set(['the','and','for','with','your','this','that','from','into','what','which','when','where','about','have','will','they','each']);
-        const kws = Array.from(new Set(
-          text.split(/[^a-z0-9]+/).filter(function(w) { return w.length >= 4 && !stop.has(w); })
-        ));
-        return {
-          title: p.title,
-          path: '/pages/' + p.slug,
-          summary: p.summary,
-          keywords: kws,
-          category: p.category || null,
-          difficulty: p.difficulty || null,
-        };
-      });
-      res.json({ articles: staticArticles.concat(cmsArticles) });
-    }
-  );
-});
 
 // ─── WIKI PAGES ──────────────────────────────────────────────────────────────
 
