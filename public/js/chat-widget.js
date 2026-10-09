@@ -2,9 +2,9 @@
 (function () {
   'use strict';
 
-  var BACKEND  = 'https://content-hq-production.up.railway.app';
   var RATE_KEY = 'px_widget_reqs';
   var OPEN_KEY = 'px_widget_open'; // sessionStorage: '1' = open, '0' = closed
+  var SID_KEY  = 'px_sid';         // sessionStorage: session id for topic memory
   var RATE_MAX = 20;
   var RATE_WIN = 3600000; // 1 hour
 
@@ -22,6 +22,19 @@
       return true;
     } catch (e) {
       return true;
+    }
+  }
+
+  function getSessionId() {
+    try {
+      var id = sessionStorage.getItem(SID_KEY);
+      if (!id) {
+        id = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+        sessionStorage.setItem(SID_KEY, id);
+      }
+      return id;
+    } catch (e) {
+      return '';
     }
   }
 
@@ -70,6 +83,9 @@
 .px-qbtns{display:flex;flex-direction:column;gap:6px}\
 .px-qbtn{background:rgba(133,0,255,.15);border:1px solid var(--px-purple);color:var(--px-green);padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px;text-align:left;transition:background .2s,border-color .2s}\
 .px-qbtn:hover{background:rgba(133,0,255,.35);border-color:var(--px-yellow);color:white}\
+.px-links{margin-top:6px;display:flex;flex-wrap:wrap;gap:5px}\
+.px-link{font-size:11px;color:var(--px-green);border:1px solid rgba(65,225,20,.35);border-radius:10px;padding:2px 8px;text-decoration:none;background:rgba(65,225,20,.07);display:inline-block;transition:background .15s}\
+.px-link:hover{background:rgba(65,225,20,.18);border-color:var(--px-green)}\
 @media(max-width:480px){.px-window{width:calc(100vw - 20px);right:10px;bottom:92px;height:calc(100svh - 180px);max-height:calc(100svh - 180px)}.px-toggle{width:56px;height:56px}}';
 
   function PixinWidget() {
@@ -216,10 +232,10 @@
 
     this.abort = new AbortController();
 
-    fetch(BACKEND + '/api/website-ask', {
+    fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, source: 'website' }),
+      body: JSON.stringify({ question: q, sessionId: getSessionId() }),
       signal: this.abort.signal,
     })
     .then(function (resp) {
@@ -229,7 +245,7 @@
         return;
       }
       return resp.json().then(function (data) {
-        self._addMsg('bot', data.answer || 'Hmm, no answer came through — please try again.');
+        self._addMsg('bot', data.answer || 'Hmm, no answer came through — please try again.', data.links);
       });
     })
     .catch(function (err) {
@@ -246,12 +262,26 @@
     });
   };
 
-  PixinWidget.prototype._addMsg = function (type, text) {
+  PixinWidget.prototype._addMsg = function (type, text, links) {
     var row = document.createElement('div');
     row.className = 'px-row px-row-' + type;
     var bubble = document.createElement('div');
     bubble.className = 'px-bubble';
     bubble.innerHTML = this._fmt(text);
+    if (type === 'bot' && links && links.length) {
+      var linksDiv = document.createElement('div');
+      linksDiv.className = 'px-links';
+      links.forEach(function (l) {
+        var a = document.createElement('a');
+        a.className = 'px-link';
+        a.href = l.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = l.title;
+        linksDiv.appendChild(a);
+      });
+      bubble.appendChild(linksDiv);
+    }
     if (type === 'bot') {
       var av = document.createElement('div');
       av.className = 'px-bavatar';

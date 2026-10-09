@@ -1369,7 +1369,9 @@ app.get('/api/wiki-index', function(req, res) {
 
 // ─── Pixin Website Chat ───────────────────────────────────────────────────────
 // Forwards questions to content-hq /api/website-ask (6 s timeout) and appends
-// up to 3 article links found in the site's own pages table + static wiki pages.
+// up to 3 article links.  Link priority: category match (start-quests for
+// beginners, skill slug for skill questions) → keyword title/summary match →
+// static wiki pages.  Per-session topic memory via sessionId from client.
 var _CHAT_HQ_URL = (process.env.CONTENT_HQ_URL || 'https://content-hq-production.up.railway.app') + '/api/website-ask';
 
 var _chatStaticPages = [
@@ -1378,10 +1380,55 @@ var _chatStaticPages = [
   { title: 'Unlock Guide',   url: '/wiki/unlock-guide',   words: ['unlock','level up','skill level','level requirement','what can i craft','what level'] },
 ];
 
+var _chatSkillMap = [
+  { slug: 'farming',       words: ['farm','farming','crop','crops','harvest','soil','seeds','planting','plant'] },
+  { slug: 'mining',        words: ['mine','mining','ore','minerals','dig','excavat'] },
+  { slug: 'forestry',      words: ['forest','forestry','lumber','timber','chop','tree','trees'] },
+  { slug: 'cooking',       words: ['cook','cooking','food','meal','stove'] },
+  { slug: 'metalwork',     words: ['metal','metalwork','smelt','forge','iron','copper','anvil'] },
+  { slug: 'woodwork',      words: ['woodwork','carpentry','furniture','plank','planks','saw'] },
+  { slug: 'stone-shaping', words: ['stone','stoneshaping','masonry','quarry','gravel','cobble'] },
+  { slug: 'fishing',       words: ['fish','fishing','catch','rod','bait','angling'] },
+  { slug: 'textile',       words: ['textile','cloth','fiber','weave','thread','spin'] },
+  { slug: 'guilds',        words: ['guild','guilds','faction'] },
+];
+
+var _BEGINNER_CHAT_RE = /\b(?:new\s+player|beginner|just\s+started|i(?:'m|\s+am)\s+(?:new|a\s+new)|where\s+(?:do\s+i\s+)?start|getting\s+started|what\s+(?:should\s+i\s+do\s+first|to\s+do\s+first|must\s+i\s+do\s+first|do\s+i\s+do\s+first)|how\s+do\s+i\s+(?:begin|start\s+playing)|first\s+(?:steps?|things?\s+to\s+do)|noob(?:ie)?)\b/i;
+var _META_CHAT_RE = /\b(?:any\s+(?:guides?|articles?|pages?|info\s+on|more\s+on)|are\s+there\s+(?:articles?|guides?|pages?|any)|where\s+can\s+i\s+read|more\s+(?:info|information|detail)|read\s+more|learn\s+more|further\s+reading|guides?\s+(?:on|about)\s+(?:this|that)|articles?\s+(?:on|about)\s+(?:this|that))\b/i;
+
+// { sessionId → { lastTopic, lastLinks, ts } }  — evicted after 1 h idle
+var _chatSessions = new Map();
+setInterval(function() {
+  var cutoff = Date.now() - 3600000;
+  _chatSessions.forEach(function(v, k) { if (v.ts < cutoff) _chatSessions.delete(k); });
+}, 600000);
+
+function _detectChatTopic(lq) {
+  if (_BEGINNER_CHAT_RE.test(lq)) return 'start-quests';
+  for (var i = 0; i < _chatSkillMap.length; i++) {
+    var s = _chatSkillMap[i];
+    if (s.words.some(function(w) { return lq.includes(w); })) return s.slug;
+  }
+  return null;
+}
+
 app.post('/api/chat', function(req, res) {
   var question = (req.body && typeof req.body.question === 'string') ? req.body.question.trim() : '';
   if (!question) return res.status(400).json({ error: 'question is required' });
   if (question.length > 500) question = question.slice(0, 500);
+
+  var sid = (req.body && typeof req.body.sessionId === 'string') ? req.body.sessionId.slice(0, 64) : null;
+  var sess = sid ? (_chatSessions.get(sid) || { lastTopic: null, lastLinks: [], ts: 0 }) : { lastTopic: null, lastLinks: [], ts: 0 };
+
+  var lq = question.toLowerCase();
+  var isMeta = _META_CHAT_RE.test(lq);
+
+  // Meta question with cached links → return immediately, no content-hq call needed
+  if (isMeta && sess.lastLinks && sess.lastLinks.length) {
+    return res.json({ answer: "Here are some articles on that topic!", links: sess.lastLinks });
+  }
+
+  var topic = isMeta ? sess.lastTopic : _detectChatTopic(lq);
 
   var ac = new AbortController();
   var timer = setTimeout(function() { ac.abort(); }, 6000);
@@ -1397,7 +1444,6 @@ app.post('/api/chat', function(req, res) {
   }).then(function(hqData) {
     var answer = (hqData && typeof hqData.answer === 'string') ? hqData.answer
       : "I'm not sure about that one — try asking in-game or check the wiki!";
-    var lq = question.toLowerCase();
     var questionWords = lq.split(/\s+/).filter(function(w) { return w.length >= 4; });
 
     db.all(
@@ -1409,18 +1455,32 @@ app.post('/api/chat', function(req, res) {
       function(err, rows) {
         var links = [];
         var seen = new Set();
+        var dbRows = (!err && rows) ? rows : [];
 
-        if (!err && rows) {
-          rows.forEach(function(p) {
+        // Priority 1: pages in the detected category (start-quests / skill slug)
+        if (topic) {
+          dbRows.forEach(function(p) {
             if (links.length >= 3) return;
-            var text = (p.title + ' ' + p.summary).toLowerCase();
-            if (questionWords.some(function(w) { return text.includes(w); })) {
+            if ((p.category || '').toLowerCase() === topic) {
               var url = '/pages/' + p.slug;
               if (!seen.has(url)) { seen.add(url); links.push({ title: p.title, url: url }); }
             }
           });
         }
 
+        // Priority 2: keyword match on title/summary for remaining slots
+        if (links.length < 3) {
+          dbRows.forEach(function(p) {
+            if (links.length >= 3) return;
+            var text = (p.title + ' ' + p.summary).toLowerCase();
+            var url = '/pages/' + p.slug;
+            if (!seen.has(url) && questionWords.some(function(w) { return text.includes(w); })) {
+              seen.add(url); links.push({ title: p.title, url: url });
+            }
+          });
+        }
+
+        // Priority 3: static wiki pages for remaining slots
         _chatStaticPages.forEach(function(s) {
           if (links.length >= 3) return;
           if (s.words.some(function(w) { return lq.includes(w); }) && !seen.has(s.url)) {
@@ -1428,7 +1488,17 @@ app.post('/api/chat', function(req, res) {
           }
         });
 
-        res.json({ answer: answer, links: links.slice(0, 3) });
+        links = links.slice(0, 3);
+
+        // Store topic + links in session for next-turn meta questions
+        if (sid) {
+          sess.lastTopic = topic || sess.lastTopic;
+          sess.lastLinks = links.length ? links : sess.lastLinks;
+          sess.ts = Date.now();
+          _chatSessions.set(sid, sess);
+        }
+
+        res.json({ answer: answer, links: links });
       }
     );
   }).catch(function(err) {
