@@ -207,7 +207,7 @@
 
     // Personal question → companion redirect
     if (PERSONAL_RE.test(q)) {
-      this._addMsg('bot', 'That needs the in-game companion — it can see your Taskboard and storage. Get it free here: https://pixelsdojo.xyz/companion');
+      this._addMsg('bot', 'That needs the in-game companion — it can see your Taskboard and storage. Get it free here: https://www.pixelsdojo.xyz/companion');
       return;
     }
 

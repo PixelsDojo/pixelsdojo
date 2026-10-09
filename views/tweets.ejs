@@ -333,7 +333,7 @@
                     <span class="winner-share-label">🏆 Winner</span>
                     <div class="winner-share-btns">
                       <a class="winner-share-x" 
-                         href="https://twitter.com/intent/tweet?text=<%= encodeURIComponent('I won this week\'s Dojo Picks on @pixelsdojo! 🏆\n\nCheck it out → https://pixelsdojo.xyz/tweets') %>"
+                         href="https://twitter.com/intent/tweet?text=<%= encodeURIComponent('I won this week\'s Dojo Picks on @pixelsdojo! 🏆\n\nCheck it out → https://www.pixelsdojo.xyz/tweets') %>"
                          target="_blank" rel="noopener noreferrer">Share on X</a>
                       <button class="winner-copy-link" onclick="copyPicksLink(this)">Copy Link</button>
                     </div>
@@ -400,7 +400,7 @@
 
 <script>
   function copyPicksLink(btn) {
-    var url = 'https://pixelsdojo.xyz/tweets';
+    var url = 'https://www.pixelsdojo.xyz/tweets';
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(function() {
         btn.textContent = '✓ Copied!';
