@@ -279,6 +279,11 @@ app.use((req, res, next) => {
 // available as res.locals.announcement in all EJS templates (including header).
 // Falls back to disabled silently if DB read fails — never breaks page load.
 app.use((req, res, next) => {
+  // API routes return JSON — no EJS template renders, no announcement bar needed
+  if (req.path.startsWith('/api/')) {
+    res.locals.announcement = { message: '', link: '', enabled: false };
+    return next();
+  }
   db.get(
     'SELECT value FROM site_settings WHERE key = ?',
     ['announcement'],
@@ -1360,6 +1365,77 @@ app.get('/api/wiki-index', function(req, res) {
       res.json({ articles: staticArticles.concat(cmsArticles) });
     }
   );
+});
+
+// ─── Pixin Website Chat ───────────────────────────────────────────────────────
+// Forwards questions to content-hq /api/website-ask (6 s timeout) and appends
+// up to 3 article links found in the site's own pages table + static wiki pages.
+var _CHAT_HQ_URL = (process.env.CONTENT_HQ_URL || 'https://content-hq-production.up.railway.app') + '/api/website-ask';
+
+var _chatStaticPages = [
+  { title: 'Planting Guide', url: '/wiki/planting-guide', words: ['plant','crop','farm','grow','seed','harvest','farming','soil','crops'] },
+  { title: 'Recipes',        url: '/wiki/recipes',        words: ['recipe','craft','ingredient','station','make','cook','woodwork','metalwork','stoneshaping','planks','cooking'] },
+  { title: 'Unlock Guide',   url: '/wiki/unlock-guide',   words: ['unlock','level up','skill level','level requirement','what can i craft','what level'] },
+];
+
+app.post('/api/chat', function(req, res) {
+  var question = (req.body && typeof req.body.question === 'string') ? req.body.question.trim() : '';
+  if (!question) return res.status(400).json({ error: 'question is required' });
+  if (question.length > 500) question = question.slice(0, 500);
+
+  var ac = new AbortController();
+  var timer = setTimeout(function() { ac.abort(); }, 6000);
+
+  fetch(_CHAT_HQ_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question }),
+    signal: ac.signal,
+  }).then(function(r) {
+    clearTimeout(timer);
+    return r.json();
+  }).then(function(hqData) {
+    var answer = (hqData && typeof hqData.answer === 'string') ? hqData.answer
+      : "I'm not sure about that one — try asking in-game or check the wiki!";
+    var lq = question.toLowerCase();
+    var questionWords = lq.split(/\s+/).filter(function(w) { return w.length >= 4; });
+
+    db.all(
+      "SELECT title, slug, COALESCE(summary,'') AS summary, COALESCE(category,'') AS category " +
+      "FROM pages WHERE (status='published' OR status IS NULL) " +
+      "  AND (category IS NULL OR category NOT IN ('events','amas')) " +
+      "ORDER BY title ASC",
+      [],
+      function(err, rows) {
+        var links = [];
+        var seen = new Set();
+
+        if (!err && rows) {
+          rows.forEach(function(p) {
+            if (links.length >= 3) return;
+            var text = (p.title + ' ' + p.summary).toLowerCase();
+            if (questionWords.some(function(w) { return text.includes(w); })) {
+              var url = '/pages/' + p.slug;
+              if (!seen.has(url)) { seen.add(url); links.push({ title: p.title, url: url }); }
+            }
+          });
+        }
+
+        _chatStaticPages.forEach(function(s) {
+          if (links.length >= 3) return;
+          if (s.words.some(function(w) { return lq.includes(w); }) && !seen.has(s.url)) {
+            seen.add(s.url); links.push({ title: s.title, url: s.url });
+          }
+        });
+
+        res.json({ answer: answer, links: links.slice(0, 3) });
+      }
+    );
+  }).catch(function(err) {
+    clearTimeout(timer);
+    console.error('[api/chat]', err.message || err);
+    res.json({ answer: "I'm having a bit of trouble right now — try asking in-game or check the wiki!", links: [] });
+  });
 });
 
 // ─── Like / Dislike a page ────────────────────────────────────────────────────
