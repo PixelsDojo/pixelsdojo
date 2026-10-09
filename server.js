@@ -266,8 +266,12 @@ app.use('/images/npcs',     express.static('/app/data/images/npcs',     staticOp
 app.use('/images/profiles', express.static('/app/data/images/profiles', staticOpts));
 app.use('/images/pages',    express.static('/app/data/images/pages',    staticOpts));
 
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  console.error('FATAL: SESSION_SECRET env var is not set. Set it in Railway to a long random string.');
+  process.exit(1);
+}
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'pixels-dojo-secret-key-change-this-in-production',
+  secret: process.env.SESSION_SECRET || 'dev-only-not-for-production',
   resave: false,
   saveUninitialized: false,
   cookie: { 
