@@ -423,7 +423,7 @@
         ⬇ Download Companion
       </a>
       <div style="margin-top:0.6rem;">
-        <span style="display:inline-block;background:rgba(0,255,255,0.12);border:1px solid rgba(0,255,255,0.3);color:var(--cyan);font-size:0.72rem;padding:0.2rem 0.65rem;border-radius:50px;letter-spacing:0.05em;">v0.3.1</span>
+        <span style="display:inline-block;background:rgba(0,255,255,0.12);border:1px solid rgba(0,255,255,0.3);color:var(--cyan);font-size:0.72rem;padding:0.2rem 0.65rem;border-radius:50px;letter-spacing:0.05em;">v0.3.2</span>
       </div>
       <div style="margin-top:0.6rem;">
         <a href="https://github.com/PixelsDojo/pixels-dojo-companion"
@@ -580,55 +580,48 @@
     <!-- ══ WHAT'S NEW ══════════════════════════════════════ -->
     <section class="companion-section">
       <span class="section-eyebrow">✦ Latest release ✦</span>
-      <h2 class="section-heading">What's new in v0.3.1</h2>
+      <h2 class="section-heading">What's new in v0.3.2</h2>
       <div class="install-card" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;">
         <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">📋</span>
+          <span style="font-size:1.2rem;flex-shrink:0;">🔗</span>
           <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Taskboard fixed</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Works again after the Pixels game update. Reads your orders and bonus XP live.</p>
+            <strong style="color:var(--yellow);font-size:0.9rem;">Works alongside PGA and Voxels</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Pixels Game Addons and the Voxels extension can now run at the same time. The companion chains their hooks rather than overwriting them, and logs clearly at startup which extensions are active.</p>
           </div>
         </div>
         <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">🗃️</span>
+          <span style="font-size:1.2rem;flex-shrink:0;">📋</span>
           <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Storage view</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">See what's in your chests alongside your backpack — inventory questions now count everything.</p>
+            <strong style="color:var(--yellow);font-size:0.9rem;">Taskboard found even with PGA active</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Six independent detection strategies find your orders even when PGA has restructured the DOM. Nothing fails silently — each step logs its result.</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.65rem;align-items:flex-start;">
+          <span style="font-size:1.2rem;flex-shrink:0;">🌅</span>
+          <div>
+            <strong style="color:var(--yellow);font-size:0.9rem;">Morning plan picks best orders first</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Ready-to-deliver orders and orders you can craft from stock come first. Only Stacked offers you can actually fill are shown.</p>
           </div>
         </div>
         <div style="display:flex;gap:0.65rem;align-items:flex-start;">
           <span style="font-size:1.2rem;flex-shrink:0;">🧮</span>
           <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Taskboard planner</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Top 7 tasks ranked by profit. Shows buy vs craft from your own stock, energy cost and net gain.</p>
+            <strong style="color:var(--yellow);font-size:0.9rem;">Strategy uses top-7 maths</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Strategy answers now use the same profit calculation as the top-7 taskboard ranking — buy vs craft, energy cost, net gain — all consistent.</p>
           </div>
         </div>
         <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">🎯</span>
+          <span style="font-size:1.2rem;flex-shrink:0;">🗃️</span>
           <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Bountyfall</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">See your Bountyfall offerings and sabotage counts at a glance.</p>
+            <strong style="color:var(--yellow);font-size:0.9rem;">Have-counts include storage</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">"Have I got…" questions, honey source checks and recipe have-counts now count items in your storage chests as well as your backpack.</p>
           </div>
         </div>
         <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">🐾</span>
+          <span style="font-size:1.2rem;flex-shrink:0;">🌱</span>
           <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Better setup detection</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Pets and storage chests are detected automatically during setup.</p>
-          </div>
-        </div>
-        <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">💾</span>
-          <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Profile &amp; XP persistence</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Your profile and Today's XP survive game updates without needing a reset.</p>
-          </div>
-        </div>
-        <div style="display:flex;gap:0.65rem;align-items:flex-start;">
-          <span style="font-size:1.2rem;flex-shrink:0;">🛒</span>
-          <div>
-            <strong style="color:var(--yellow);font-size:0.9rem;">Shopping list from recipes</strong>
-            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Add crafting ingredient lists to your shopping list in one message.</p>
+            <strong style="color:var(--yellow);font-size:0.9rem;">New-player guide</strong>
+            <p style="color:rgba(255,255,255,0.72);font-size:0.88rem;margin:0.25rem 0 0;line-height:1.55;">Beginners get a step-by-step path for their first day — what to do, what to build, and how to start earning pixels.</p>
           </div>
         </div>
       </div>
