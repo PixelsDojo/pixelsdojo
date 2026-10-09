@@ -1411,6 +1411,23 @@ var _chatSkillMap = [
 var _BEGINNER_CHAT_RE = /\b(?:new\s+player|beginner|just\s+started|i(?:'m|\s+am)\s+(?:new|a\s+new)|where\s+(?:do\s+i\s+)?start|getting\s+started|what\s+(?:should\s+i\s+do\s+first|to\s+do\s+first|must\s+i\s+do\s+first|do\s+i\s+do\s+first)|how\s+do\s+i\s+(?:begin|start\s+playing)|first\s+(?:steps?|things?\s+to\s+do)|noob(?:ie)?)\b/i;
 var _META_CHAT_RE = /\b(?:any\s+(?:guides?|articles?|pages?|info\s+on|more\s+on)|are\s+there\s+(?:articles?|guides?|pages?|any)|where\s+can\s+i\s+read|more\s+(?:info|information|detail)|read\s+more|learn\s+more|further\s+reading|guides?\s+(?:on|about)\s+(?:this|that)|articles?\s+(?:on|about)\s+(?:this|that))\b/i;
 
+// Words to exclude from keyword-link matching: question words, generic action verbs,
+// and common filler that would cause unrelated articles to appear as links.
+var _LINK_STOPWORDS = new Set([
+  'what','where','when','which','how','why',
+  'make','made','craft','crafted','crafting','creates','create',
+  'gets','getting','find','finds','finding',
+  'chop','chopping','grow','grows','growing','plant','plants','planting',
+  'need','needs','needed','want','wants','have','having',
+  'start','starts','starting','begin','begins','beginning',
+  'does','done','work','works','working','help','tell','look','show','give','take',
+  'that','this','with','from','into','about','your','them','they',
+  'will','been','also','some','each','their','there',
+  'much','many','more','most','less','than','then',
+  'here','just','like','know','cant','dont','wont',
+  'time','long','good','best','well',
+]);
+
 // { sessionId → { lastTopic, lastLinks, ts } }  — evicted after 1 h idle
 var _chatSessions = new Map();
 setInterval(function() {
@@ -1460,7 +1477,9 @@ app.post('/api/chat', function(req, res) {
   }).then(function(hqData) {
     var answer = (hqData && typeof hqData.answer === 'string') ? hqData.answer
       : "I'm not sure about that one — try asking in-game or check the wiki!";
-    var questionWords = lq.split(/\s+/).filter(function(w) { return w.length >= 4; });
+    var questionWords = lq.split(/\s+/)
+      .map(function(w) { return w.replace(/[^a-z]/g, ''); })
+      .filter(function(w) { return w.length >= 4 && !_LINK_STOPWORDS.has(w); });
 
     db.all(
       "SELECT title, slug, COALESCE(summary,'') AS summary, COALESCE(category,'') AS category " +
@@ -1504,13 +1523,15 @@ app.post('/api/chat', function(req, res) {
           });
         }
 
-        // Priority 2: keyword match on title/summary — skipped for WIKI_FALLBACK answers
-        if (!isWikiFallback && links.length < 3) {
+        // Priority 2: keyword match on article TITLE only — skipped for WIKI_FALLBACK answers.
+        // Matching only the title (not summary) avoids picking up unrelated articles that
+        // happen to mention common words in their body text.
+        if (!isWikiFallback && links.length < 3 && questionWords.length > 0) {
           dbRows.forEach(function(p) {
             if (links.length >= 3) return;
-            var text = (p.title + ' ' + p.summary).toLowerCase();
+            var titleLower = (p.title || '').toLowerCase();
             var url = '/pages/' + p.slug;
-            if (!seen.has(url) && questionWords.some(function(w) { return text.includes(w); })) {
+            if (!seen.has(url) && questionWords.some(function(w) { return titleLower.includes(w); })) {
               seen.add(url); links.push({ title: p.title, url: url });
             }
           });
