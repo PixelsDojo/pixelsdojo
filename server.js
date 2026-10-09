@@ -51,16 +51,18 @@ const app = express();
 // ─── Maintenance Mode ─────────────────────────────────────────────────────────
 const MAINTENANCE_FILE = path.join(__dirname, 'maintenance.json');
 
+// Cache so we never hit the disk on every request
+let _maintenanceEnabled = false;
+try {
+  _maintenanceEnabled = JSON.parse(fs.readFileSync(MAINTENANCE_FILE, 'utf8')).enabled === true;
+} catch (e) { /* file missing = maintenance off */ }
+
 function isMaintenanceOn() {
-  try {
-    const data = JSON.parse(fs.readFileSync(MAINTENANCE_FILE, 'utf8'));
-    return data.enabled === true;
-  } catch (e) {
-    return false; // file missing = maintenance off
-  }
+  return _maintenanceEnabled;
 }
 
 function setMaintenance(enabled) {
+  _maintenanceEnabled = enabled;
   fs.writeFileSync(MAINTENANCE_FILE, JSON.stringify({ enabled }), 'utf8');
 }
 
