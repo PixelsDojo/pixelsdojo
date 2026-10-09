@@ -62,7 +62,7 @@
             <% npcs.forEach(npc => { %>
                 <div class="npc-card" data-name="<%= npc.name.toLowerCase() %>" data-location="<%= (npc.location || '').toLowerCase() %>">
                     <div class="npc-image">
-                        <img src="<%= npc.image_path %>" alt="<%= npc.name %>" 
+                        <img src="<%= npc.image_path %>" alt="<%= npc.name %>" loading="lazy"
                              onerror="this.src='/images/npcs/default-npc.png'">
                     </div>
                     <div class="npc-info">

@@ -83,6 +83,15 @@ app.use((req, res, next) => {
 // This also fixes the ERR_ERL_UNEXPECTED_X_FORWARDED_FOR warning in logs
 app.set('trust proxy', 1);
 
+// 301 redirect bare domain to www — must come before all other middleware
+app.use(function(req, res, next) {
+  var host = (req.hostname || '').toLowerCase();
+  if (host === 'pixelsdojo.xyz') {
+    return res.redirect(301, 'https://www.pixelsdojo.xyz' + req.originalUrl);
+  }
+  next();
+});
+
 // Auto-create persistent folders
 const uploadDirs = [
   '/app/data/images/npcs',
@@ -1404,11 +1413,12 @@ setInterval(function() {
 }, 600000);
 
 function _detectChatTopic(lq) {
-  if (_BEGINNER_CHAT_RE.test(lq)) return 'start-quests';
+  // Skills take priority so "how do i start mining" → mining, not beginner
   for (var i = 0; i < _chatSkillMap.length; i++) {
     var s = _chatSkillMap[i];
     if (s.words.some(function(w) { return lq.includes(w); })) return s.slug;
   }
+  if (_BEGINNER_CHAT_RE.test(lq)) return 'start-quests';
   return null;
 }
 
@@ -2096,6 +2106,43 @@ app.delete('/comments/:id', (req, res) => {
       res.json({ success: true });
     });
   });
+});
+
+// ─── Sitemap ──────────────────────────────────────────────────────────────────
+app.get('/sitemap.xml', function(req, res) {
+  db.all(
+    "SELECT slug, updated_at FROM pages WHERE status = 'published' OR status IS NULL ORDER BY updated_at DESC",
+    [],
+    function(err, pages) {
+      var base = 'https://www.pixelsdojo.xyz';
+      var staticUrls = [
+        { loc: base + '/',                   lastmod: null, priority: '1.0' },
+        { loc: base + '/companion',          lastmod: null, priority: '0.9' },
+        { loc: base + '/tweets',             lastmod: null, priority: '0.7' },
+        { loc: base + '/wiki/recipes',       lastmod: null, priority: '0.8' },
+        { loc: base + '/wiki/unlock-guide',  lastmod: null, priority: '0.8' },
+        { loc: base + '/wiki/planting-guide',lastmod: null, priority: '0.8' },
+        { loc: base + '/npcs',               lastmod: null, priority: '0.6' },
+        { loc: base + '/events',             lastmod: null, priority: '0.6' },
+        { loc: base + '/all-posts',          lastmod: null, priority: '0.7' },
+      ];
+      var rows = (!err && pages) ? pages : [];
+      var xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+      staticUrls.forEach(function(u) {
+        xml += '  <url>\n    <loc>' + u.loc + '</loc>\n    <priority>' + u.priority + '</priority>\n  </url>\n';
+      });
+      rows.forEach(function(p) {
+        var d = p.updated_at ? p.updated_at.slice(0, 10) : '';
+        xml += '  <url>\n    <loc>' + base + '/pages/' + p.slug + '</loc>\n';
+        if (d) xml += '    <lastmod>' + d + '</lastmod>\n';
+        xml += '    <priority>0.8</priority>\n  </url>\n';
+      });
+      xml += '</urlset>';
+      res.header('Content-Type', 'application/xml');
+      res.send(xml);
+    }
+  );
 });
 
 // Improved error handler – JSON for API calls, HTML for browser pages

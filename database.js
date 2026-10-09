@@ -149,6 +149,14 @@ db.serialize(() => {
 
   console.log('Analytics tables created');
 
+  // Performance indexes
+  db.run('CREATE INDEX IF NOT EXISTS idx_pages_status ON pages(status)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pages_category ON pages(category)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pages_author ON pages(author_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics(created_at)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_analytics_path ON analytics(page_path)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_analytics_visitor ON analytics(visitor_id)');
+
   // ─── Site Settings ───────────────────────────────────────────────────────────
   // Simple key/value store for site-wide settings.
   // Used by the announcement bar (key: 'announcement').

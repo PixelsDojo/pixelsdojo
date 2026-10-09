@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /profile/edit
+Disallow: /profile/delete
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://www.pixelsdojo.xyz/sitemap.xml

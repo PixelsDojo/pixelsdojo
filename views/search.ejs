@@ -1,1635 +1,230 @@
-// Catch all crashes and log them loudly
-process.on('uncaughtException', (err) => {
-  console.error('CRASH! Uncaught Exception:');
-  console.error(err.stack);
-  process.exit(1);
-});
-
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('CRASH! Unhandled Rejection at:', promise);
-  console.error('Reason:', reason);
-});
-
-console.log('Starting server.js - logging enabled');
-
-// Required imports
-const express = require('express');
-const path = require('path');
-const session = require('express-session');
-const bcrypt = require('bcrypt');
-const multer = require('multer');
-const fs = require('fs');
-const db = require('./database.js');
-const chatRoutes = require('./routes/chat');
-
-// Security imports
-const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
-const xss = require('xss-clean');
-const cookieParser = require('cookie-parser');
-const validator = require('validator');
-
-// Discord bot
-const discordBot = require('./discord-bot');
-
-const app = express();
-
-// ─── Maintenance Mode ─────────────────────────────────────────────────────────
-const MAINTENANCE_FILE = path.join(__dirname, 'maintenance.json');
-
-function isMaintenanceOn() {
-  try {
-    const data = JSON.parse(fs.readFileSync(MAINTENANCE_FILE, 'utf8'));
-    return data.enabled === true;
-  } catch (e) {
-    return false; // file missing = maintenance off
-  }
-}
-
-function setMaintenance(enabled) {
-  fs.writeFileSync(MAINTENANCE_FILE, JSON.stringify({ enabled }), 'utf8');
-}
-
-// Middleware: show maintenance page to non-admins when enabled
-app.use((req, res, next) => {
-  // Always allow: static assets, login, logout, admin routes
-  const bypass = ['/login', '/logout', '/register'];
-  const isStatic = /\.(css|js|ico|png|jpg|jpeg|gif|svg|woff|woff2|ttf|webp)$/i.test(req.path);
-  const isAdmin  = req.path.startsWith('/admin');
-  const isBypass = bypass.includes(req.path);
-  const isAdminUser = req.session && req.session.user && req.session.user.is_admin;
-
-  if (isMaintenanceOn() && !isStatic && !isAdmin && !isBypass && !isAdminUser) {
-    return res.status(503).render('maintenance');
-  }
-  next();
-});
-
-// ✅ FIX: Trust Railway's proxy so rate limiting and IP detection work correctly
-// This also fixes the ERR_ERL_UNEXPECTED_X_FORWARDED_FOR warning in logs
-app.set('trust proxy', 1);
-
-// Auto-create persistent folders
-const uploadDirs = [
-  '/app/data/images/npcs',
-  '/app/data/images/profiles',
-  '/app/data/images/pages'
-];
-uploadDirs.forEach(dir => {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-    console.log(`Created persistent upload folder: ${dir}`);
-  }
-});
-
-// Multer setup
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    let destFolder = '/app/data/images/npcs/';
-    if (file.fieldname === 'profile_image') destFolder = '/app/data/images/profiles/';
-    if (file.fieldname === 'screenshots')     destFolder = '/app/data/images/pages/';
-    cb(null, destFolder);
-  },
-  filename: (req, file, cb) => {
-    const uniqueName = Date.now() + '-' + Math.round(Math.random() * 1E9) + path.extname(file.originalname);
-    cb(null, uniqueName);
-  }
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 20 * 1024 * 1024, fieldSize: 50 * 1024 * 1024 } // 20MB files, 50MB fields
-});
-
-// Middleware
-// Security: Helmet for HTTP headers
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://widgets.coingecko.com", "https://translate.google.com", "https://translate.googleapis.com", "https://translate-pa.googleapis.com"],
-      scriptSrcAttr: ["'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://translate.googleapis.com", "https://www.gstatic.com"],
-      imgSrc: ["'self'", "data:", "https:", "http:"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdnjs.cloudflare.com"],
-      connectSrc: ["'self'", "https://widgets.coingecko.com", "https://api.coingecko.com", "https://cdn.jsdelivr.net", "https://translate.googleapis.com", "https://translate-pa.googleapis.com", "https://*.googleapis.com"],
-      frameSrc: ["'self'", "https://translate.google.com", "https://translate.googleapis.com", "https://*.google.com"],
-      workerSrc: ["'self'", "blob:"],
-      objectSrc: ["'none'"]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= query ? 'Search: ' + query + ' — Pixels Dojo' : 'Search — Pixels Dojo' %></title>
+  <meta name="description" content="Search the Pixels Dojo wiki for guides, tips, and strategies about Pixels Online.">
+  <link rel="canonical" href="https://www.pixelsdojo.xyz/search<%= query ? '?q=' + encodeURIComponent(query) : '' %>">
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    .search-hero {
+      background: linear-gradient(135deg, var(--dark-bg) 0%, #16213e 60%, #0a0e1a 100%);
+      border-bottom: 2px solid rgba(65,225,20,0.2);
+      padding: 2.5rem 1.5rem 2rem;
+      text-align: center;
     }
-  },
-  hsts: {
-    maxAge: 31536000,
-    includeSubDomains: true,
-    preload: true
-  }
-}));
-
-// Security: XSS Protection
-app.use(xss());
-
-// Security: Cookie Parser (needed for CSRF)
-app.use(cookieParser());
-
-// Security: Rate Limiting
-const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 500, // 500 requests per window (increased for normal browsing)
-  message: 'Too many requests from this IP, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  // Skip static files
-  skip: (req) => {
-    return req.path.startsWith('/images/') || 
-           req.path.startsWith('/css/') || 
-           req.path.startsWith('/js/') ||
-           req.path.match(/\.(png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|css|js)$/);
-  }
-});
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 attempts (increased from 5)
-  message: 'Too many login/registration attempts, please try again later.',
-  skipSuccessfulRequests: true
-});
-
-const apiLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 minute
-  max: 60, // 60 requests per minute (increased from 30)
-  message: 'Too many API requests, please slow down.'
-});
-
-app.use('/api/', apiLimiter);
-app.use(generalLimiter);
-
-// ✅ FIX: Increased body size limit to allow longer wiki posts with screenshots (default was 100kb)
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
-
-app.use('/images/npcs',     express.static('/app/data/images/npcs'));
-app.use('/images/profiles', express.static('/app/data/images/profiles'));
-app.use('/images/pages',    express.static('/app/data/images/pages'));
-
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'pixels-dojo-secret-key-change-this-in-production',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { 
-    secure: 'auto', // ✅ FIX: auto detects HTTPS on Railway, HTTP locally
-    httpOnly: true, // Prevent XSS attacks
-    maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: 'lax' // CSRF protection
-  }
-}));
-
-app.use((req, res, next) => {
-  res.locals.user = req.session.user || null;
-  next();
-});
-
-// Analytics: Track page views
-app.use((req, res, next) => {
-  // Only track actual page views (not API calls, static files, etc.)
-  if (req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.startsWith('/images/') && !req.path.match(/\.(css|js|ico|png|jpg|jpeg|gif|svg|woff|woff2|ttf)$/)) {
-// ✅ Skip tracking for admins
-const user = req.session.user;
-if (user && user.is_admin) {
-  return next(); // Don't track admins
-}
-    
-    // Generate or get visitor ID from cookie
-    let visitorId = req.cookies.visitor_id;
-    if (!visitorId) {
-      visitorId = 'v_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-      res.cookie('visitor_id', visitorId, { maxAge: 365 * 24 * 60 * 60 * 1000, httpOnly: true }); // 1 year
+    .search-hero h1 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(0.75rem, 2vw, 1.1rem);
+      color: var(--cyan);
+      margin-bottom: 1.2rem;
+      letter-spacing: 0.1em;
+    }
+    .search-form {
+      display: flex;
+      gap: 0.5rem;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .search-form input[type="text"] {
+      flex: 1;
+      padding: 0.7rem 1rem;
+      background: #111827;
+      border: 1px solid rgba(0,255,255,0.35);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 16px; /* 16px prevents iOS auto-zoom */
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+    .search-form input[type="text"]:focus {
+      border-color: var(--cyan);
+    }
+    .search-form button {
+      padding: 0.7rem 1.3rem;
+      background: #41e114;
+      border: none;
+      border-radius: 8px;
+      color: #000;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .search-form button:hover {
+      background: #5dff2a;
     }
 
-    // Track the visit
-    const ipAddress = req.ip || req.connection.remoteAddress;
-    const userAgent = req.get('user-agent') || '';
-    const referrer = req.get('referrer') || '';
-    const pagePath = req.path;
-
-    db.run(
-      `INSERT INTO analytics (visitor_id, page_path, referrer, user_agent, ip_address) VALUES (?, ?, ?, ?, ?)`,
-      [visitorId, pagePath, referrer, userAgent, ipAddress],
-      (err) => {
-        if (err) console.error('Analytics tracking error:', err.message);
-      }
-    );
-
-    // Update daily stats
-    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-    db.run(
-      `INSERT INTO analytics_daily (date, unique_visitors, page_views) VALUES (?, 1, 1)
-       ON CONFLICT(date) DO UPDATE SET page_views = page_views + 1`,
-      [today],
-      (err) => {
-        if (err) console.error('Daily stats error:', err.message);
-      }
-    );
-  }
-  
-  next();
-});
-
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
-
-// Admin protection middleware
-function requireAdmin(req, res, next) {
-  if (!req.session.user || !req.session.user.is_admin) {
-    return res.status(403).send('Access denied - admin only');
-  }
-  next();
-}
-
-// Right after your existing requireAdmin middleware
-
-function requireAdminOrOwner(req, res, next) {
-  if (!req.session.user) {
-    return res.status(401).json({ error: 'Please log in' });
-  }
-
-  const pageId = req.params.id;
-  if (!pageId || isNaN(pageId)) {
-    return res.status(400).json({ error: 'Invalid page ID' });
-  }
-
-  db.get(
-    `SELECT author_id FROM pages WHERE id = ?`,
-    [pageId],
-    (err, row) => {
-      if (err) {
-        console.error('Ownership check DB error:', err);
-        return res.status(500).json({ error: 'Server error' });
-      }
-
-      if (!row) {
-        return res.status(404).json({ error: 'Page not found' });
-      }
-
-      const isAdmin = !!req.session.user.is_admin;
-      const isOwner = row.author_id === req.session.user.id;  // strict === assuming numeric IDs
-
-      if (!isAdmin && !isOwner) {
-        return res.status(403).json({ error: 'You can only edit or delete your own pages' });
-      }
-
-      next();
+    .search-body {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
     }
-  );
-}
-// Homepage – enhanced with categories, upvoted, viewed, etc.
-app.get('/', (req, res) => {
-  // Recent posts (top 6)
-  db.all(`
-    SELECT p.*, u.display_name as author_display_name
-    FROM pages p 
-    LEFT JOIN users u ON p.author_id = u.id
-    WHERE p.status = 'published' OR p.status IS NULL
-    ORDER BY p.created_at DESC 
-    LIMIT 6
-  `, [], (err, recentPages) => {
-    if (err) {
-      console.error('Recent pages error:', err);
-      recentPages = [];
+    .search-meta {
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.45);
+      margin-bottom: 1.5rem;
+    }
+    .search-meta strong {
+      color: var(--cyan);
     }
 
-    // Most upvoted (assuming you have an 'upvotes' column – add if missing)
-    db.get(`
-      SELECT p.*, u.display_name as author_display_name
-      FROM pages p 
-      LEFT JOIN users u ON p.author_id = u.id
-      WHERE p.status = 'published' OR p.status IS NULL
-      ORDER BY p.upvotes DESC 
-      LIMIT 1
-    `, [], (err, mostUpvoted) => {
-      if (err || !mostUpvoted) mostUpvoted = null;
-
-      // Most viewed (assuming 'views' column – add if missing)
-      db.get(`
-        SELECT p.*, u.display_name as author_display_name
-        FROM pages p 
-        LEFT JOIN users u ON p.author_id = u.id
-        WHERE p.status = 'published' OR p.status IS NULL
-        ORDER BY p.views DESC 
-        LIMIT 1
-      `, [], (err, mostViewed) => {
-        if (err || !mostViewed) mostViewed = null;
-
-        // Category teasers – 3–4 posts per category for snippets
-        const categories = ['startup', 'earn', 'mastery'];
-        const categoryData = {};
-
-        let completed = 0;
-        categories.forEach(cat => {
-          db.all(`
-            SELECT p.*, u.display_name as author_display_name
-            FROM pages p 
-            LEFT JOIN users u ON p.author_id = u.id
-            WHERE p.category = ? AND (p.status = 'published' OR p.status IS NULL)
-            ORDER BY p.created_at DESC 
-            LIMIT 4
-          `, [cat], (err, posts) => {
-            if (err) {
-              console.error(`Category ${cat} error:`, err);
-              categoryData[cat] = [];
-            } else {
-              categoryData[cat] = posts;
-            }
-
-            completed++;
-            if (completed === categories.length) {
-              res.render('index', {
-                user: req.session.user || null,
-                recentPages,
-                mostUpvoted,
-                mostViewed,
-                categoryData,  // { startup: [...], earn: [...], mastery: [...] }
-              });
-            }
-          });
-        });
-      });
-    });
-  });
-});
-
-// ─── NPCs ───────────────────────────────────────────────────────────────
-
-// Public list of NPCs – default alphabetical by name
-app.get('/npcs', (req, res) => {
-  const sort = req.query.sort || 'name';  // ✅ default to alphabetical
-
-  let orderBy = 'name ASC';
-
-  // Valid sort options (safe against injection)
-  if (sort === 'name-desc') {
-    orderBy = 'name DESC';
-  } else if (sort === 'location') {
-    orderBy = 'location ASC';
-  } else if (sort === 'location-desc') {
-    orderBy = 'location DESC';
-  } else if (sort === 'order') {  // allow manual order if needed
-    orderBy = 'display_order ASC, name ASC';
-  }
-
-  const query = `SELECT * FROM npcs ORDER BY ${orderBy}`;
-
-  db.all(query, [], (err, rows) => {
-    if (err) {
-      console.error('NPC list error:', err);
-      return res.status(500).send('Database error');
+    .result-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(65,225,20,0.15);
+      border-radius: 12px;
+      padding: 1.2rem 1.4rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s, background 0.2s;
+      display: block;
+      text-decoration: none;
+      color: inherit;
+    }
+    .result-card:hover {
+      border-color: var(--cyan);
+      background: rgba(0,255,255,0.03);
+    }
+    .result-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.62rem;
+      color: var(--cyan);
+      margin-bottom: 0.5rem;
+      line-height: 1.7;
+    }
+    .result-summary {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.65);
+      line-height: 1.6;
+      margin-bottom: 0.6rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .result-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .result-tag {
+      font-size: 0.68rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 50px;
+      border: 1px solid rgba(65,225,20,0.25);
+      background: rgba(65,225,20,0.07);
+      color: var(--cyan);
+      text-transform: capitalize;
+    }
+    .result-author {
+      font-size: 0.72rem;
+      color: rgba(255,255,255,0.35);
     }
 
-    res.render('npcs', {
-      npcs: rows,
-      user: req.session.user || null,
-      currentSort: sort
-    });
-  });
-});
-
-// ========== NPCs & MAP COMBINED PAGE (NEW) ==========
-app.get('/npcs-map', (req, res) => {
-  const sort = req.query.sort || 'name';  // ✅ default to alphabetical
-  
-  let orderBy = 'name ASC';
-  switch(sort) {
-    case 'name':
-      orderBy = 'name ASC';
-      break;
-    case 'name-desc':
-      orderBy = 'name DESC';
-      break;
-    case 'location':
-      orderBy = 'location ASC, name ASC';
-      break;
-    case 'location-desc':
-      orderBy = 'location DESC, name ASC';
-      break;
-  }
-  
-  // Get NPCs
-  db.all(`SELECT * FROM npcs ORDER BY ${orderBy}`, [], (err, npcs) => {
-    if (err) {
-      console.error('Error fetching NPCs:', err);
-      return res.status(500).send('Database error');
+    .search-empty {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: rgba(255,255,255,0.35);
     }
-    
-    // Get map guide post (static post with slug 'terravilla-map-guide')
-    db.get(`
-      SELECT pages.*, users.display_name as author_display_name
-      FROM pages 
-      LEFT JOIN users ON pages.author_id = users.id
-      WHERE pages.slug = 'terravilla-map-guide'
-      LIMIT 1
-    `, [], (err2, mapGuide) => {
-      if (err2) {
-        console.error('Error fetching map guide:', err2);
-      }
-      
-      res.render('npcs-map', { 
-        npcs: npcs || [],
-        mapGuide: mapGuide || null,
-        currentSort: sort,
-        user: req.session.user || null
-      });
-    });
-  });
-});
-
-// ========== EVENTS PAGE (NEW) ==========
-app.get('/events', (req, res) => {
-  const query = `
-    SELECT 
-      pages.*,
-      users.display_name as author_display_name
-    FROM pages 
-    LEFT JOIN users ON pages.author_id = users.id
-    WHERE pages.category = 'events' AND (pages.status = 'published' OR pages.status IS NULL)
-    ORDER BY pages.expires_on DESC, pages.created_at DESC
-  `;
-  
-  db.all(query, [], (err, events) => {
-    if (err) {
-      console.error('Error fetching events:', err);
-      return res.status(500).send('Database error');
-    }
-    
-    res.render('events', { 
-      events: events || [],
-      user: req.session.user || null
-    });
-  });
-});
-
-// ========== AMAs PAGE (NEW) ==========
-app.get('/amas', (req, res) => {
-  const query = `
-    SELECT 
-      pages.*,
-      users.display_name as author_display_name
-    FROM pages 
-    LEFT JOIN users ON pages.author_id = users.id
-    WHERE pages.category = 'amas' AND (pages.status = 'published' OR pages.status IS NULL)
-    ORDER BY pages.created_at DESC
-  `;
-  
-  db.all(query, [], (err, amas) => {
-    if (err) {
-      console.error('Error fetching AMAs:', err);
-      return res.status(500).send('Database error');
-    }
-    
-    res.render('amas', { 
-      amas: amas || [],
-      category: 'amas',
-      user: req.session.user || null
-    });
-  });
-});
-
-// Admin: Create new NPC
-app.post('/admin/npcs', requireAdmin, upload.single('image'), (req, res) => {
-  const { name, location, description, display_order } = req.body;
-
-  if (!name || name.trim() === '') {
-    return res.status(400).json({ error: 'NPC name is required' });
-  }
-
-  let imagePath = null;
-  if (req.file) {
-    imagePath = `/images/npcs/${req.file.filename}`;
-  }
-
-  const order = parseInt(display_order) || 999;
-
-  db.run(
-    `INSERT INTO npcs (name, location, description, image_path, display_order, created_at)
-VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-    [name.trim(), location?.trim() || null, description?.trim() || null, imagePath, order],
-    function (err) {
-      if (err) {
-        console.error('NPC create error:', err.message);
-        return res.status(500).json({ error: 'Failed to create NPC' });
-      }
-      res.json({ success: true, id: this.lastID });
-      // Alternative: res.redirect('/admin');
-    }
-  );
-});
-
-// Admin: Update existing NPC
-app.post('/admin/npcs/:id/update', requireAdmin, upload.single('image'), (req, res) => {
-  const id = req.params.id;
-  const { name, location, description, display_order } = req.body;
-
-  if (!name || name.trim() === '') {
-    return res.status(400).json({ error: 'NPC name is required' });
-  }
-
-  let query = `UPDATE npcs SET name = ?, location = ?, description = ?, display_order = ?`;
-  let params = [
-    name.trim(),
-    location?.trim() || null,
-    description?.trim() || null,
-    parseInt(display_order) || 999
-  ];
-
-  if (req.file) {
-    const imagePath = `/images/npcs/${req.file.filename}`;
-    query += `, image_path = ?`;
-    params.push(imagePath);
-  }
-
-  query += ` WHERE id = ?`;
-  params.push(id);
-
-  db.run(query, params, function (err) {
-    if (err) {
-      console.error('NPC update error:', err.message);
-      return res.status(500).json({ error: 'Failed to update NPC' });
-    }
-    if (this.changes === 0) {
-      return res.status(404).json({ error: 'NPC not found' });
-    }
-    res.json({ success: true });
-    // Alternative: res.redirect('/admin');
-  });
-});
-
-// Admin: Delete NPC (optional – add if you want delete functionality)
-app.delete('/admin/npcs/:id', requireAdmin, (req, res) => {
-  db.run('DELETE FROM npcs WHERE id = ?', [req.params.id], function (err) {
-    if (err) {
-      console.error('NPC delete error:', err.message);
-      return res.status(500).json({ error: 'Delete failed' });
-    }
-    if (this.changes === 0) {
-      return res.status(404).json({ error: 'NPC not found' });
-    }
-    res.json({ success: true });
-  });
-});
-
-// Contributor: Get own page data as JSON (for edit form/modal)
-// Contributor Dashboard – only own pages, only for contributors/admins
-app.get('/dashboard', (req, res) => {
-  if (!req.session.user) {
-    return res.redirect('/login?redirect=/dashboard');
-  }
-
-  if (!req.session.user.is_contributor && !req.session.user.is_admin) {
-    return res.status(403).send('Access denied - contributors only');
-  }
-
-  const userId = req.session.user.id;
-
-  db.all(
-    `SELECT * FROM pages 
-     WHERE author_id = ? 
-     ORDER BY status ASC, updated_at DESC`,
-    [userId],
-    (err, userPages) => {
-      if (err) {
-        console.error('Dashboard pages error:', err);
-        userPages = [];
-      }
-
-      res.render('dashboard', {
-        user: req.session.user,
-        pages: userPages,
-        isAdmin: !!req.session.user.is_admin
-      });
-    }
-  );
-});
-
-// Contributor: Create new page (protected by login + contributor check)
-app.post('/dashboard/pages', (req, res, next) => {
-  if (!req.session.user || (!req.session.user.is_contributor && !req.session.user.is_admin)) {
-    return res.status(403).json({ error: 'Only contributors can create pages' });
-  }
-  next();
-}, upload.array('screenshots', 15), (req, res) => {
-  const { title, slug, content, category, difficulty, summary, pro_tips, status } = req.body;
-  if (!title || !slug || !content) return res.status(400).json({ error: 'Missing required fields' });
-
-  const cleanSlug = slug.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-
-  // Use files from disk storage (no sharp processing needed)
-  let screenshots = [];
-  if (req.files && req.files.length > 0) {
-    screenshots = req.files.map(f => '/images/pages/' + f.filename);
-  }
-  const screenshotsJson = JSON.stringify(screenshots);
-
-  db.run(
-    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, author_id, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, req.session.user.id, status || 'published'],
-    function (err) {
-      if (err) {
-        console.error('Page creation error:', err.message);
-        return res.status(500).json({ error: 'Error saving page: ' + err.message });
-      }
-      
-      // Only announce published articles to Discord
-      if ((status || 'published') !== 'draft') {
-        try {
-          discordBot.announceNewArticle({
-            title: title,
-            slug: cleanSlug,
-            category: category || 'General',
-            difficulty: difficulty || 'Beginner',
-            summary: summary || null,
-            author: req.session.user.display_name || req.session.user.username
-          });
-        } catch (discordErr) {
-          console.error('Discord announcement error:', discordErr);
-        }
-      }
-      
-      const msg = (status || 'published') === 'draft' ? 'Draft saved!' : 'Page created successfully!';
-      res.json({ success: true, message: msg, pageId: this.lastID });
-    }
-  );
-});
-
-// Contributor: Get own page data for editing (JSON)
-app.get('/dashboard/pages/:id/edit', requireAdminOrOwner, (req, res) => {
-  db.get('SELECT * FROM pages WHERE id = ?', [req.params.id], (err, page) => {
-    if (err) return res.status(500).json({ error: 'Database error' });
-    if (!page) return res.status(404).json({ error: 'Page not found' });
-    
-    try {
-      page.screenshots = JSON.parse(page.screenshots || '[]');
-    } catch (e) {
-      page.screenshots = [];
-    }
-    res.json(page);
-  });
-});
-
-// Contributor: Update own page
-app.post(
-  '/dashboard/pages/:id/update',
-  requireAdminOrOwner,
-  upload.array('screenshots', 15),
-  (req, res) => {
-    const id = req.params.id;
-    const { title, content, category, difficulty, summary, pro_tips, status } = req.body;
-
-    if (!title || !content) {
-      return res.status(400).json({ error: 'Title and content are required' });
+    .search-empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .search-empty h2 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.7rem;
+      color: var(--yellow);
+      margin-bottom: 0.75rem;
     }
 
-    // Keep original slug (same logic as admin update)
-    db.get('SELECT slug, screenshots FROM pages WHERE id = ?', [id], (err, current) => {
-      if (err || !current) {
-        return res.status(500).json({ error: 'Database error or page not found' });
-      }
-
-      const cleanSlug = current.slug;
-
-      const handleSave = (screenshotsJson) => {
-        db.run(
-          `UPDATE pages 
-           SET title = ?, slug = ?, content = ?, category = ?, difficulty = ?, 
-               screenshots = ?, summary = ?, pro_tips = ?, status = ?, updated_at = CURRENT_TIMESTAMP 
-           WHERE id = ?`,
-          [title, cleanSlug, content, category || null, difficulty || 'Beginner',
-           screenshotsJson, summary || null, pro_tips || null, status || 'published', id],
-          function (err) {
-            if (err) {
-              console.error('Contributor update error:', err.message);
-              return res.status(500).json({ error: 'Failed to save changes' });
-            }
-            if (this.changes === 0) {
-              return res.status(404).json({ error: 'Page not found' });
-            }
-            res.json({ success: true, message: 'Page updated' });
-          }
-        );
-      };
-
-      if (req.files && req.files.length > 0) {
-        const newPaths = req.files.map(f => '/images/pages/' + f.filename);
-        // Optional: you could merge with existing screenshots here instead of replacing
-        handleSave(JSON.stringify(newPaths));
-      } else {
-        // Keep existing screenshots if no new upload
-        handleSave(current.screenshots || '[]');
-      }
-    });
-  }
-);
-
-// Contributor: Delete own page
-app.delete('/dashboard/pages/:id', requireAdminOrOwner, (req, res) => {
-  const id = req.params.id;
-  db.run('DELETE FROM pages WHERE id = ?', [id], function (err) {
-    if (err) {
-      console.error('Contributor delete error:', err);
-      return res.status(500).json({ error: 'Delete failed' });
+    .search-suggestions {
+      margin-top: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
     }
-    if (this.changes === 0) {
-      return res.status(404).json({ error: 'Page not found' });
+    .suggestion-pill {
+      font-size: 0.8rem;
+      padding: 0.3rem 0.9rem;
+      border: 1px solid rgba(0,255,255,0.3);
+      border-radius: 50px;
+      color: var(--cyan);
+      text-decoration: none;
+      background: rgba(0,255,255,0.05);
+      transition: background 0.15s;
     }
-    res.json({ success: true, message: 'Page deleted' });
-  });
-});
+    .suggestion-pill:hover { background: rgba(0,255,255,0.12); }
 
-// ─── All Posts Page ────────────────────────────────────────
-// Lists every article in the wiki (paginated later if needed)
-app.get('/all-posts', (req, res) => {
-  db.all(`
-    SELECT p.*, u.display_name as author_display_name
-    FROM pages p
-    LEFT JOIN users u ON p.author_id = u.id
-    WHERE p.status = 'published' OR p.status IS NULL
-    ORDER BY p.created_at DESC
-  `, [], (err, allPages) => {
-    if (err) {
-      console.error('All posts query error:', err);
-      allPages = [];
+    @media (max-width: 480px) {
+      .search-form { flex-direction: column; }
+      .search-form button { width: 100%; }
     }
-    res.render('all-posts', {
-      pages: allPages,
-      user: req.session.user || null
-    });
-  });
-});
-
-// GET /register - Show registration form
-app.get('/register', (req, res) => {
-  if (req.session.user) {
-    return res.redirect('/');  // Already logged in? Send home
-  }
-  res.render('register', { error: null });
-});
-
-// POST /register - Handle new user creation
-app.post('/register', authLimiter, (req, res) => {
-  const { username, email, password, display_name } = req.body;
-
-  // Basic validation
-  if (!username || !email || !password || !display_name) {
-    return res.render('register', { error: 'All required fields must be filled (username, email, password, display name)' });
-  }
-
-  // Hash password
-  bcrypt.hash(password, 10, (err, hash) => {
-    if (err) {
-      console.error('Bcrypt error:', err);
-      return res.render('register', { error: 'Server error during registration' });
-    }
-
-    // Insert new user (roles default to 0)
-    db.run(
-      `INSERT INTO users (username, email, password, display_name, is_admin, is_contributor)
-       VALUES (?, ?, ?, ?, 0, 0)`,
-      [username.trim(), email.trim(), hash, display_name.trim()],
-      function(err) {
-        if (err) {
-          if (err.message.includes('UNIQUE constraint failed')) {
-            return res.render('register', { error: 'Username or email already taken' });
-          }
-          console.error('DB insert error:', err.message);
-          return res.render('register', { error: 'Registration failed - try again' });
-        }
-
-        // Auto-login after success
-        req.session.user = {
-          id: this.lastID,
-          username,
-          display_name,
-          profile_image: '/images/default-avatar.png',
-          bio: '',
-          is_admin: 0,
-          is_contributor: 0
-        };
-
-        res.redirect('/?registered=success');
-      }
-    );
-  });
-});
-
-// Login
-app.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect('/');
-  res.render('login', { error: null, user: null });
-});
-
-app.post('/login', authLimiter, (req, res) => {
-  const { username, password } = req.body;
-  db.get('SELECT * FROM users WHERE username = ?', [username], (err, user) => {
-    if (err || !user) return res.render('login', { error: 'Invalid username or password', user: null });
-
-    bcrypt.compare(password, user.password, (err, match) => {
-      if (err) return res.render('login', { error: 'Server error', user: null });
-      if (match) {
-        req.session.user = {
-          id: user.id,
-          username: user.username,
-          display_name: user.display_name || user.username,
-          profile_image: user.profile_image || '/images/default-avatar.png',
-          bio: user.bio || '',
-          is_admin: !!user.is_admin,
-          is_contributor: !!user.is_contributor
-        };
-        return res.redirect('/');
-      }
-      res.render('login', { error: 'Invalid username or password', user: null });
-    });
-  });
-});
-
-// Logout – destroy session and redirect to home/login
-app.get('/logout', (req, res) => {
-  req.session.destroy((err) => {
-    if (err) {
-      console.error('Logout session destroy error:', err);
-      // Optional: still redirect even if error
-    }
-    res.clearCookie('connect.sid'); // optional but good – clears session cookie
-    res.redirect('/login?message=logged_out'); // or '/' for home
-  });
-});
-
-// User Profile (GET /profile) – fetch full user data every time
-app.get('/profile', (req, res) => {
-  if (!req.session.user) {
-    return res.redirect('/login?redirect=/profile');
-  }
-
-  // Fetch the complete user record from the database
-  db.get(
-    `SELECT id, username, email, display_name, bio, profile_image, social_links, tip_address, is_admin, is_contributor 
-     FROM users WHERE id = ?`,
-    [req.session.user.id],
-    (err, fullUser) => {
-      if (err) {
-        console.error('Profile fetch error:', err.message);
-        return res.status(500).send('Error loading profile data');
-      }
-      if (!fullUser) {
-        // User no longer exists? Destroy session and force re-login
-        req.session.destroy();
-        return res.redirect('/login?error=user_not_found');
-      }
-
-      // Update session with full/current data (so header, navbar, etc. show correct info)
-      req.session.user = {
-        ...req.session.user,
-        display_name: fullUser.display_name || fullUser.username,
-        bio: fullUser.bio || '',
-        profile_image: fullUser.profile_image || '/images/default-avatar.png',
-        email: fullUser.email || '',
-        social_links: fullUser.social_links || '',
-        tip_address: fullUser.tip_address || '',
-        is_contributor: !!fullUser.is_contributor
-      };
-
-      // Fetch pages authored by this user (optional)
-      db.all(
-        `SELECT * FROM pages WHERE author_id = ? ORDER BY created_at DESC`,
-        [req.session.user.id],
-        (err, userPages) => {
-          if (err) {
-            console.error('User pages fetch error:', err);
-            userPages = [];
-          }
-
-          res.render('profile', {
-            user: req.session.user,   // now complete
-            pages: userPages || []
-          });
-        }
-      );
-    }
-  );
-});
-
-// Edit profile form (GET /profile/edit) – also fetch full user
-// GET /profile/edit - show edit form (ALL users can edit basic info)
-app.get('/profile/edit', (req, res) => {
-  if (!req.session.user) {
-    return res.redirect('/login?redirect=/profile/edit');
-  }
-
-  // Everyone can access profile edit
-  db.get(
-    `SELECT id, username, email, display_name, bio, profile_image, social_links, tip_address, is_admin, is_contributor 
-     FROM users WHERE id = ?`,
-    [req.session.user.id],
-    (err, fullUser) => {
-      if (err || !fullUser) {
-        console.error('Profile fetch error:', err);
-        return res.redirect('/profile?error=load_failed');
-      }
-
-      res.render('profile-edit', {
-        user: fullUser,
-        error: null
-      });
-    }
-  );
-});
-
-// POST /profile/edit - save changes (everyone can edit basic info)
-app.post('/profile/edit', upload.single('profile_image'), async (req, res) => {
-  if (!req.session.user) return res.redirect('/login');
-
-  const userId = req.session.user.id;
-  const isEligible = !!req.session.user.is_admin || !!req.session.user.is_contributor;
-
-  const { username, email, display_name, new_password, bio, social_links, tip_address } = req.body;
-
-  let profileImagePath = req.session.user.profile_image || '/images/default-avatar.png';
-
-  // Process avatar upload (everyone can do this)
-  if (req.file) {
-    profileImagePath = `/images/profiles/${req.file.filename}`;
-  }
-
-  // Everyone can update: username, email, display_name, password, profile_image
-  let updateQuery = `UPDATE users SET username = ?, email = ?, display_name = ?, profile_image = ?`;
-  let params = [
-    username?.trim() || req.session.user.username,
-    email?.trim() || req.session.user.email,
-    display_name?.trim() || req.session.user.username,
-    profileImagePath
-  ];
-
-  // Add password if provided
-  if (new_password && new_password.trim()) {
-    const hashedPassword = await bcrypt.hash(new_password, 10);
-    updateQuery += `, password = ?`;
-    params.push(hashedPassword);
-  }
-
-  // Contributors and admins can also update: bio, social_links, tip_address
-  if (isEligible) {
-    updateQuery += `, bio = ?, social_links = ?, tip_address = ?`;
-    params.push(
-      bio?.trim() || '',
-      social_links?.trim() || '',
-      tip_address?.trim() || ''
-    );
-  }
-
-  updateQuery += ` WHERE id = ?`;
-  params.push(userId);
-
-  db.run(updateQuery, params, function (err) {
-    if (err) {
-      console.error('Profile update DB error:', err.message);
-      return res.render('profile-edit', { 
-        user: req.session.user, 
-        error: 'Failed to save changes. ' + (err.message.includes('UNIQUE') ? 'Username or email already taken.' : 'Please try again.') 
-      });
-    }
-
-    // Update session with new values
-    req.session.user.username = username?.trim() || req.session.user.username;
-    req.session.user.email = email?.trim() || req.session.user.email;
-    req.session.user.display_name = display_name?.trim() || req.session.user.username;
-    req.session.user.profile_image = profileImagePath;
-
-    if (isEligible) {
-      req.session.user.bio = bio?.trim() || '';
-      req.session.user.social_links = social_links?.trim() || '';
-      req.session.user.tip_address = tip_address?.trim() || '';
-    }
-
-    res.redirect('/profile?success=1');
-  });
-});
-
-// POST /profile/delete - Delete user account
-app.post('/profile/delete', (req, res) => {
-  if (!req.session.user) {
-    return res.status(401).json({ error: 'Not logged in' });
-  }
-
-  const userId = req.session.user.id;
-
-  // Delete user's pages first (foreign key constraint)
-  db.run('DELETE FROM pages WHERE author_id = ?', [userId], (err) => {
-    if (err) {
-      console.error('Error deleting user pages:', err);
-      return res.status(500).json({ error: 'Failed to delete account' });
-    }
-
-    // Delete user's likes
-    db.run('DELETE FROM likes WHERE user_id = ?', [userId], (err) => {
-      if (err) {
-        console.error('Error deleting user likes:', err);
-      }
-
-      // Finally delete the user
-      db.run('DELETE FROM users WHERE id = ?', [userId], function (err) {
-        if (err) {
-          console.error('Error deleting user:', err);
-          return res.status(500).json({ error: 'Failed to delete account' });
-        }
-
-        if (this.changes === 0) {
-          return res.status(404).json({ error: 'User not found' });
-        }
-
-        // Destroy session
-        req.session.destroy((err) => {
-          if (err) console.error('Session destroy error:', err);
-          res.json({ success: true, message: 'Account deleted successfully' });
-        });
-      });
-    });
-  });
-});
-
-// API: Get user stats (views, likes)
-app.get('/api/stats', (req, res) => {
-  if (!req.session.user) {
-    return res.status(401).json({ error: 'Not logged in' });
-  }
-
-  const userId = req.session.user.id;
-
-  // Get total views for user's pages
-  db.get(
-    `SELECT SUM(views) as totalViews FROM pages WHERE author_id = ?`,
-    [userId],
-    (err, viewsResult) => {
-      if (err) {
-        console.error('Stats views error:', err);
-        return res.status(500).json({ error: 'Database error' });
-      }
-
-      // Get total likes for user's pages
-      db.get(
-        `SELECT SUM(upvotes) as totalLikes FROM pages WHERE author_id = ?`,
-        [userId],
-        (err, likesResult) => {
-          if (err) {
-            console.error('Stats likes error:', err);
-            return res.status(500).json({ error: 'Database error' });
-          }
-
-          res.json({
-            totalViews: viewsResult?.totalViews || 0,
-            totalLikes: likesResult?.totalLikes || 0
-          });
-        }
-      );
-    }
-  );
-});
-
-
-// ─── Maintenance Mode Toggle ──────────────────────────────────────────────────
-app.post('/admin/toggle-maintenance', requireAdmin, (req, res) => {
-  const current = isMaintenanceOn();
-  setMaintenance(!current);
-  res.json({ enabled: !current });
-});
-
-app.get('/admin/maintenance-status', requireAdmin, (req, res) => {
-  res.json({ enabled: isMaintenanceOn() });
-});
-
-
-app.get('/admin/analytics', requireAdmin, (req, res) => {
-  // Overall all-time stats
-  db.get(
-    `SELECT COUNT(DISTINCT visitor_id) as totalUniqueVisitors, COUNT(*) as totalPageViews FROM analytics`,
-    [],
-    (err, overallStats) => {
-      if (err) return res.status(500).send('Error loading analytics');
-      overallStats = overallStats || { totalUniqueVisitors: 0, totalPageViews: 0 };
-
-      // Today's stats
-      db.get(
-        `SELECT COUNT(DISTINCT visitor_id) as todayVisitors, COUNT(*) as todayPageViews
-         FROM analytics WHERE date(created_at) = date('now')`,
-        [],
-        (err, todayStats) => {
-          if (err) todayStats = { todayVisitors: 0, todayPageViews: 0 };
-          todayStats = todayStats || { todayVisitors: 0, todayPageViews: 0 };
-
-          // This week's stats (last 7 days)
-          db.get(
-            `SELECT COUNT(DISTINCT visitor_id) as weeklyVisitors, COUNT(*) as weeklyPageViews
-             FROM analytics WHERE date(created_at) >= date('now', '-6 days')`,
-            [],
-            (err, weeklyStats) => {
-              if (err) weeklyStats = { weeklyVisitors: 0, weeklyPageViews: 0 };
-              weeklyStats = weeklyStats || { weeklyVisitors: 0, weeklyPageViews: 0 };
-
-              // This month's stats
-              db.get(
-                `SELECT COUNT(DISTINCT visitor_id) as monthlyVisitors, COUNT(*) as monthlyPageViews
-                 FROM analytics WHERE date(created_at) >= date('now', 'start of month')`,
-                [],
-                (err, monthlyStats) => {
-                  if (err) monthlyStats = { monthlyVisitors: 0, monthlyPageViews: 0 };
-                  monthlyStats = monthlyStats || { monthlyVisitors: 0, monthlyPageViews: 0 };
-
-                  // Popular pages
-                  db.all(
-                    `SELECT page_path, COUNT(*) as views FROM analytics
-                     GROUP BY page_path ORDER BY views DESC LIMIT 10`,
-                    [],
-                    (err, popularPages) => {
-                      if (err) popularPages = [];
-
-                      // Recent activity
-                      db.all(
-                        `SELECT page_path, created_at FROM analytics
-                         ORDER BY created_at DESC LIMIT 20`,
-                        [],
-                        (err, recentActivity) => {
-                          if (err) recentActivity = [];
-
-                          // Daily chart data
-                          db.all(
-                            `SELECT date, page_views FROM analytics_daily
-                             ORDER BY date DESC LIMIT 30`,
-                            [],
-                            (err, dailyStats) => {
-                              if (err) dailyStats = [];
-
-                              res.render('admin-analytics', {
-                                user: req.session.user,
-                                overallStats,
-                                todayStats,
-                                weeklyStats,
-                                monthlyStats,
-                                popularPages,
-                                recentActivity,
-                                dailyStats: dailyStats.reverse()
-                              });
-                            }
-                          );
-                        }
-                      );
-                    }
-                  );
-                }
-              );
-            }
-          );
-        }
-      );
-    }
-  );
-});
-
-
-// ─── Admin dashboard ───
-app.get('/admin', requireAdmin, (req, res) => {
-  db.all('SELECT * FROM npcs ORDER BY display_order ASC', [], (err, npcRows) => {
-    if (err) return res.status(500).send('Error loading NPCs');
-
-    db.all('SELECT * FROM pages ORDER BY created_at DESC', [], (err, pageRows) => {
-      if (err) return res.status(500).send('Error loading pages');
-
-      res.render('admin', {
-        user: req.session.user,
-        npcs: npcRows,
-        pages: pageRows,
-        maintenanceOn: isMaintenanceOn()
-      });
-    });
-  });
-});
-
-// Admin: List and manage users
-app.get('/admin/users', requireAdmin, (req, res) => {
-  db.all(`
-    SELECT id, username, email, display_name, bio, profile_image, is_admin, is_contributor 
-    FROM users 
-    ORDER BY created_at DESC
-  `, (err, users) => {
-    if (err) {
-      console.error('Error fetching users:', err);
-      return res.status(500).send('Database error');
-    }
-    res.render('admin-users', { users, user: req.session.user || null });
-  });
-});
-
-// Toggle contributor status
-app.post('/admin/users/:id/toggle-contributor', requireAdmin, (req, res) => {
-  const userId = req.params.id;
-  db.get('SELECT is_contributor FROM users WHERE id = ?', [userId], (err, row) => {
-    if (err || !row) return res.status(404).send('User not found');
-    const newStatus = row.is_contributor ? 0 : 1;
-    db.run('UPDATE users SET is_contributor = ? WHERE id = ?', [newStatus, userId], (err) => {
-      if (err) {
-        console.error('Error updating contributor status:', err);
-        return res.status(500).send('Update failed');
-      }
-      res.redirect('/admin/users');
-    });
-  });
-});
-
-// Create new page
-app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, res) => {
-  const { title, slug, content, category, difficulty, summary, pro_tips } = req.body;
-  if (!title || !slug || !content) return res.status(400).send('Missing required fields');
-
-  const cleanSlug = slug.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-
-  let screenshots = req.files?.length > 0 ? req.files.map(f => '/images/pages/' + f.filename) : [];
-  const screenshotsJson = JSON.stringify(screenshots);
-
-  db.run(
-    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, author_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, req.session.user.id],
-    (err) => {
-      if (err) return res.status(500).send('Error saving page: ' + err.message);
-      res.redirect('/admin');
-    }
-  );
-});
-
-// Get page data as JSON (for modal)
-app.get('/admin/pages/:id/edit', requireAdmin, (req, res) => {
-  db.get('SELECT * FROM pages WHERE id = ?', [req.params.id], (err, page) => {
-    if (err) return res.status(500).json({ error: 'Database error' });
-    if (!page) return res.status(404).json({ error: 'Page not found' });
-
-    page.screenshots = JSON.parse(page.screenshots || '[]');
-    res.json(page);
-  });
-});
-
-// Update page – ignore submitted slug, always keep original
-app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15), (req, res) => {
-  const id = req.params.id;
-  const { title, content, category, difficulty, summary, pro_tips } = req.body;
-  console.log('Submitted slug (should be ignored):', req.body.slug);
-  // Note: slug is intentionally NOT destructured – we ignore it
-
-  if (!title || !content) {
-    return res.status(400).json({ error: 'Missing required fields: title and content' });
-  }
-
-  // Fetch the current (original) slug – we will NOT change it
-  db.get('SELECT slug FROM pages WHERE id = ?', [id], (err, current) => {
-    if (err) {
-      console.error('Fetch original slug error:', err.message);
-      return res.status(500).json({ error: 'Database error' });
-    }
-    if (!current) {
-      return res.status(404).json({ error: 'Page not found' });
-    }
-
-    const cleanSlug = current.slug; // ← always use original slug
-
-    const save = (screenshotsJson) => {
-      db.run(
-        `UPDATE pages 
-         SET title = ?, slug = ?, content = ?, category = ?, difficulty = ?, 
-             screenshots = ?, summary = ?, pro_tips = ?, updated_at = CURRENT_TIMESTAMP 
-         WHERE id = ?`,
-        [title, cleanSlug, content, category || null, difficulty || 'Beginner',
-         screenshotsJson, summary || null, pro_tips || null, id],
-        function (err) {
-          if (err) {
-            console.error('Update failed:', err.message);
-            return res.status(500).json({ error: 'Error saving page: ' + err.message });
-          }
-          if (this.changes === 0) {
-            return res.status(404).json({ error: 'Page not found' });
-          }
-          res.json({ success: true });
-        }
-      );
-    };
-
-    if (req.files?.length > 0) {
-      const newPaths = req.files.map(f => '/images/pages/' + f.filename);
-      save(JSON.stringify(newPaths));
-    } else {
-      db.get('SELECT screenshots FROM pages WHERE id = ?', [id], (err, row) => {
-        if (err || !row) return save('[]');
-        save(row.screenshots || '[]');
-      });
-    }
-  });
-});
-
-// Public view single page (GET /pages/:slug)
-app.get('/pages/:slug', (req, res) => {
-  db.get(
-    `SELECT p.*,
-            u.display_name AS author_display_name,
-            u.username AS author_username,
-            u.profile_image AS author_profile_image,
-            u.bio AS author_bio,
-            u.social_links AS author_social_links,
-            u.tip_address AS author_tip_address,
-            u.created_at AS author_joined_date
-     FROM pages p
-     LEFT JOIN users u ON p.author_id = u.id
-     WHERE p.slug = ?`,
-    [req.params.slug],
-    (err, page) => {
-      if (err) {
-        console.error('Database error viewing page:', err.message);
-        return res.status(500).send('Server error');
-      }
-
-      if (!page) {
-        return res.status(404).send('Page not found');
-      }
-
-      // Block drafts from public — only the author or an admin can preview
-      const viewer = req.session.user || null;
-      if (page.status === 'draft') {
-        const isAuthor = viewer && viewer.id === page.author_id;
-        const isAdmin  = viewer && viewer.is_admin;
-        if (!isAuthor && !isAdmin) {
-          return res.status(404).send('Page not found');
-        }
-      }
-
-      try {
-        page.screenshots = JSON.parse(page.screenshots || '[]');
-      } catch (e) {
-        page.screenshots = [];
-      }
-
-      // Get author's post count
-      if (page.author_id) {
-        db.get(
-          `SELECT COUNT(*) as post_count FROM pages WHERE author_id = ?`,
-          [page.author_id],
-          (err, countResult) => {
-            page.author_post_count = (countResult && countResult.post_count) || 0;
-            
-            res.render('page', { 
-              page,
-              user: req.session.user || null,
-              likes: 0,
-              dislikes: 0
-            });
-          }
-        );
-      } else {
-        page.author_post_count = 0;
-        res.render('page', { 
-          page,
-          user: req.session.user || null,
-          likes: 0,
-          dislikes: 0
-        });
-      }
-    }
-  );
-});
-
-app.get('/category/:cat', (req, res) => {
-  const cat = req.params.cat;
-  db.all(
-    `SELECT p.*, 
-            u.display_name as author_display_name,
-            u.username as author_username,
-            u.profile_image as author_profile_image,
-            u.bio as author_bio,
-            u.social_links as author_social_links,
-            u.tip_address as author_tip_address
-     FROM pages p
-     LEFT JOIN users u ON p.author_id = u.id
-     WHERE p.category = ? AND (p.status = 'published' OR p.status IS NULL)
-     ORDER BY p.created_at DESC`,
-    [cat],
-    (err, pages) => {
-      if (err) {
-        console.error('Category pages error:', err);
-        pages = [];
-      }
-      res.render('category', { category: cat, pages, user: req.session.user || null });
-    }
-  );
-});
-
-// Delete page
-app.delete('/admin/pages/:id', requireAdmin, (req, res) => {
-  db.run('DELETE FROM pages WHERE id = ?', [req.params.id], function(err) {
-    if (err) return res.status(500).json({ error: 'Database error' });
-    if (this.changes === 0) return res.status(404).json({ error: 'Not found' });
-    res.json({ success: true });
-  });
-});
-
-// --- Search ---
-app.get('/search', (req, res) => {
-  const query = req.query.q || '';
-
-  if (!query.trim()) {
-    return res.render('search', {
-      query: '',
-      results: [],
-      user: req.session.user || null
-    });
-  }
-
-  const searchPattern = '%' + query + '%';
-
-  db.all(`
-    SELECT p.*, u.display_name as author_display_name
-    FROM pages p
-    LEFT JOIN users u ON p.author_id = u.id
-    WHERE 
-      (p.status = 'published' OR p.status IS NULL) AND (
-      LOWER(p.title) LIKE LOWER(?) OR 
-      LOWER(p.content) LIKE LOWER(?) OR 
-      LOWER(p.summary) LIKE LOWER(?) OR
-      LOWER(p.category) LIKE LOWER(?))
-    ORDER BY 
-      CASE WHEN LOWER(p.title) LIKE LOWER(?) THEN 1 ELSE 2 END,
-      p.created_at DESC
-    LIMIT 20
-  `, [searchPattern, searchPattern, searchPattern, searchPattern, searchPattern],
-  (err, results) => {
-    if (err) {
-      console.error('Search error:', err);
-      results = [];
-    }
-    res.render('search', {
-      query,
-      results: results || [],
-      user: req.session.user || null
-    });
-  });
-});
-
-// Chatbot 
-app.use('/chat', chatRoutes);
-
-// Improved error handler – JSON for API calls, HTML for browser pages
-app.use((err, req, res, next) => {
-  console.error('Server Error:', err.stack || err);
-
-  const status = err.status || 500;
-  const message = err.message || 'Internal Server Error';
-
-  const isApiRequest = 
-    req.xhr || 
-    req.accepts('json') === 'json' || 
-    req.path.startsWith('/admin/') || 
-    req.path.startsWith('/dashboard/') ||
-    req.headers['content-type']?.includes('application/json') ||
-    req.originalUrl.includes('/update') || req.originalUrl.includes('/delete');
-
-  if (isApiRequest) {
-    res.status(status).json({ error: message });
-  } else {
-    if (status === 403 || message.toLowerCase().includes('denied') || message.toLowerCase().includes('forbidden')) {
-      return res.status(403).render('403', { message });
-    }
-    res.status(status).render('error', {
-      message,
-      error: process.env.NODE_ENV === 'development' ? err : {}
-    });
-  }
-});
-
-// Start server
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on port ${PORT}`);
-});
-
-// ═══════════════════════════════════════════════════════════════════
-// 🤖 AMA RSS SCRAPER - Runs every Monday at 9 AM
-// PASTE THIS AT THE BOTTOM OF YOUR server.js FILE
-// (REPLACE the old scraper code if you already added it)
-// ═══════════════════════════════════════════════════════════════════
-
-const cron = require('node-cron');
-const { scrapeAMAs } = require('./ama-scraper-rss'); // ← Using RSS version now!
-
-console.log('⏰ AMA RSS Scraper: Scheduled for every Monday at 9:00 AM (SAST)');
-
-// Run every Monday at 9:00 AM
-cron.schedule('0 9 * * 1', async () => {
-  console.log('\n⏰ WEEKLY AMA SCRAPE STARTING...');
-  console.log(`📅 ${new Date().toLocaleString()}`);
-  
-  try {
-    await scrapeAMAs();
-    console.log('✅ Weekly AMA scrape completed!\n');
-  } catch (error) {
-    console.error('❌ Weekly AMA scrape failed:', error);
-  }
-}, {
-  timezone: "Africa/Johannesburg"  // Your timezone
-});
-
-console.log('✅ AMA RSS Scraper is armed and ready!\n');
-
-
-// ═══════════════════════════════════════════════════════════════════
-// TEMPORARY TEST ROUTE - Test the RSS scraper manually
-// Visit: https://your-site.com/test-ama-scraper (while logged in as admin)
-// Delete this after testing if you want!
-// ═══════════════════════════════════════════════════════════════════
-
-app.get('/test-ama-scraper', requireAdmin, async (req, res) => {
-  const { scrapeAMAs } = require('./ama-scraper-rss');
-  
-  try {
-    console.log('🧪 Manual AMA RSS scrape test triggered...');
-    await scrapeAMAs();
-    res.send(`
-      <html>
-        <head>
-          <style>
-            body { 
-              font-family: sans-serif; 
-              max-width: 600px; 
-              margin: 50px auto; 
-              padding: 20px;
-              background: #1a1a2e;
-              color: white;
-            }
-            .success { 
-              padding: 20px; 
-              background: rgba(0, 255, 255, 0.1); 
-              border-left: 4px solid #00ffff;
-              border-radius: 8px;
-            }
-            a { 
-              color: #00ffff; 
-              text-decoration: none; 
-              font-weight: bold;
-            }
-            a:hover { text-decoration: underline; }
-          </style>
-        </head>
-        <body>
-          <div class="success">
-            <h1>✅ AMA Scrape Completed!</h1>
-            <p>Check the logs above for details on what was imported.</p>
-            <p><a href="/amas">→ View AMAs Page</a></p>
-            <p><a href="/admin">→ Back to Admin</a></p>
-          </div>
-        </body>
-      </html>
-    `);
-  } catch (error) {
-    console.error('❌ Test failed:', error);
-    res.send(`
-      <html>
-        <head>
-          <style>
-            body { 
-              font-family: sans-serif; 
-              max-width: 600px; 
-              margin: 50px auto; 
-              padding: 20px;
-              background: #1a1a2e;
-              color: white;
-            }
-            .error { 
-              padding: 20px; 
-              background: rgba(255, 68, 68, 0.1); 
-              border-left: 4px solid #ff4444;
-              border-radius: 8px;
-            }
-            pre {
-              background: #000;
-              padding: 10px;
-              border-radius: 4px;
-              overflow-x: auto;
-            }
-            a { 
-              color: #00ffff; 
-              text-decoration: none; 
-              font-weight: bold;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="error">
-            <h1>❌ Error</h1>
-            <pre>${error.message}</pre>
-            <p><a href="/admin">→ Back to Admin</a></p>
-          </div>
-        </body>
-      </html>
-    `);
-  }
-});
+  </style>
+</head>
+<body>
+
+<%- include('partials/header') %>
+
+<div class="search-hero">
+  <h1>Search the Wiki</h1>
+  <form class="search-form" action="/search" method="GET">
+    <input type="text" name="q" placeholder="Search guides, skills, crafting…" value="<%= query %>" autocomplete="off" autofocus>
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+<div class="search-body">
+
+  <% if (query) { %>
+    <p class="search-meta">
+      <% if (results.length > 0) { %>
+        Found <strong><%= results.length %></strong> result<%= results.length !== 1 ? 's' : '' %> for &ldquo;<strong><%= query %></strong>&rdquo;
+      <% } else { %>
+        No results for &ldquo;<strong><%= query %></strong>&rdquo;
+      <% } %>
+    </p>
+  <% } %>
+
+  <% if (results.length > 0) { %>
+    <% results.forEach(function(page) { %>
+      <a class="result-card" href="/pages/<%= page.slug %>">
+        <div class="result-title"><%= page.title %></div>
+        <% if (page.summary) { %>
+          <div class="result-summary"><%= page.summary %></div>
+        <% } %>
+        <div class="result-meta">
+          <% if (page.category) { %><span class="result-tag"><%= page.category %></span><% } %>
+          <% if (page.difficulty) { %><span class="result-tag"><%= page.difficulty %></span><% } %>
+          <% if (page.author_display_name) { %><span class="result-author">by <%= page.author_display_name %></span><% } %>
+        </div>
+      </a>
+    <% }); %>
+  <% } else if (query) { %>
+    <div class="search-empty">
+      <div class="search-empty-icon">🔍</div>
+      <h2>Nothing found</h2>
+      <p>Try different keywords, or browse these popular topics:</p>
+      <div class="search-suggestions">
+        <a href="/search?q=farming" class="suggestion-pill">Farming</a>
+        <a href="/search?q=mining" class="suggestion-pill">Mining</a>
+        <a href="/search?q=crafting" class="suggestion-pill">Crafting</a>
+        <a href="/search?q=cooking" class="suggestion-pill">Cooking</a>
+        <a href="/search?q=beginner" class="suggestion-pill">Beginner</a>
+        <a href="/search?q=quests" class="suggestion-pill">Quests</a>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="search-empty">
+      <div class="search-empty-icon">⚡</div>
+      <p>Type something above to search the wiki.</p>
+    </div>
+  <% } %>
+
+</div>
+
+<%- include('partials/footer') %>
+
+</body>
+</html>
