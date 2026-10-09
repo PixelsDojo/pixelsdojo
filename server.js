@@ -1473,19 +1473,39 @@ app.post('/api/chat', function(req, res) {
         var seen = new Set();
         var dbRows = (!err && rows) ? rows : [];
 
-        // Priority 1: pages in the detected category (start-quests / skill slug)
+        // Detect WIKI_FALLBACK so we don't attach random keyword links to "I'm not sure" answers
+        var isWikiFallback = answer.includes("I'm not sure");
+
+        // Priority 1a: beginner topic → always lead with /pages/start-here
+        if (topic === 'start-quests') {
+          var startUrl = '/pages/start-here';
+          var startPage = dbRows.find(function(p) { return p.slug === 'start-here'; });
+          seen.add(startUrl);
+          links.push({ title: startPage ? startPage.title : 'Start Here', url: startUrl });
+        }
+
+        // Priority 1b: pages in the detected category (start-quests / skill slug)
         if (topic) {
-          dbRows.forEach(function(p) {
+          var catPages = dbRows.filter(function(p) {
+            return (p.category || '').toLowerCase() === topic;
+          });
+          // For mining: prefer articles whose title mentions "mining" (e.g. "A Rocky Start — Mining")
+          if (topic === 'mining') {
+            catPages.sort(function(a, b) {
+              var aM = a.title.toLowerCase().includes('mining') ? -1 : 0;
+              var bM = b.title.toLowerCase().includes('mining') ? -1 : 0;
+              return aM - bM;
+            });
+          }
+          catPages.forEach(function(p) {
             if (links.length >= 3) return;
-            if ((p.category || '').toLowerCase() === topic) {
-              var url = '/pages/' + p.slug;
-              if (!seen.has(url)) { seen.add(url); links.push({ title: p.title, url: url }); }
-            }
+            var url = '/pages/' + p.slug;
+            if (!seen.has(url)) { seen.add(url); links.push({ title: p.title, url: url }); }
           });
         }
 
-        // Priority 2: keyword match on title/summary for remaining slots
-        if (links.length < 3) {
+        // Priority 2: keyword match on title/summary — skipped for WIKI_FALLBACK answers
+        if (!isWikiFallback && links.length < 3) {
           dbRows.forEach(function(p) {
             if (links.length >= 3) return;
             var text = (p.title + ' ' + p.summary).toLowerCase();
@@ -1496,13 +1516,15 @@ app.post('/api/chat', function(req, res) {
           });
         }
 
-        // Priority 3: static wiki pages for remaining slots
-        _chatStaticPages.forEach(function(s) {
-          if (links.length >= 3) return;
-          if (s.words.some(function(w) { return lq.includes(w); }) && !seen.has(s.url)) {
-            seen.add(s.url); links.push({ title: s.title, url: s.url });
-          }
-        });
+        // Priority 3: static wiki pages — skipped for WIKI_FALLBACK answers
+        if (!isWikiFallback) {
+          _chatStaticPages.forEach(function(s) {
+            if (links.length >= 3) return;
+            if (s.words.some(function(w) { return lq.includes(w); }) && !seen.has(s.url)) {
+              seen.add(s.url); links.push({ title: s.title, url: s.url });
+            }
+          });
+        }
 
         links = links.slice(0, 3);
 
