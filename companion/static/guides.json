@@ -1,0 +1,289 @@
+[
+  {
+    "id": "hearth_hall",
+    "title": "Hearth Hall",
+    "keywords": [
+      "hearth hall",
+      "hearthall",
+      "wildgroves",
+      "seedwrights",
+      "reapers",
+      "faction",
+      "offering",
+      "sabotage",
+      "reactor",
+      "yieldstone"
+    ],
+    "content": "Pick a faction (union): Wildgroves, Seedwrights or Reapers. Your enemies are the other two.\n\nDuring a season, put offerings into your faction's Hearth. You can also sabotage the enemy unions. The union with the most offerings wins.\n\nGet offerings by: crafting offerings and sabotages; buying Power Offerings in the Hearth Hall shop; Taskboard orders that reward yieldstone boxes (ready to use).\n\nCrafting offerings: buy a reactor recipe in the Hearth Hall shop — single use, it must be re-bought for every craft. Craft the reactor at its station (see below), then convert it in a Yieldstone Press on an NFT land. A press on YOUR faction's land makes an offering for your Hearth; a press on an ENEMY faction's land makes a sabotage. Check a land's faction by clicking its gate. Higher press level → higher offering level (1–5).\n\nYield Reactor types and their crafting stations:\n- Celestial Reactor → Windmill\n- Hartwood Reactor → Woodwork Table\n- Clarix Reactor → Metalworking Station\n- Bloompetal Reactor → Kitchen (cooking station)\n- Pearlstream Reactor → Sushi Station\n\nEach reactor needs a rare drop you can't produce on purpose — you get it by chance while gathering at higher levels (Pearly Swirl, Mirage Egg, Sunbloom, Ashnut, Gloomshard).\n\nHint: save up offerings for 1 or 2 seasons and then put them in together — your Pixel rewards will be better."
+  },
+  {
+    "id": "neon_zone",
+    "title": "Neon Zone",
+    "keywords": [
+      "neon zone",
+      "neonzone",
+      "zonez tokens",
+      "stuff stubs",
+      "neon zone leaderboard",
+      "neon zone games"
+    ],
+    "content": "Neon Zone is a weekly mini-game leaderboard. Scores reset every Monday. Play daily to rank well — only your first 5 ranked games PER GAME per day count toward the weekly leaderboard (playing the same game 10 times only earns 5 ranked entries for that game). Pets are beneficial.\n\nZonez Tokens and payouts: 250 tokens = 45 Pixels; 100 tokens = 20 Pixels; 10 tokens = 45,000 Coins.\n\nGames: Living Labyrinth (5 tokens), Squish the Fish (10 tokens), Bunny Baiter (10 tokens), Veggie Vexer (10 tokens), Higher Lower (costs tokens, luck-based), Da Bomb (100 tokens or 5,000 Stuff Stubs).\n\nStuff Stubs: earned by playing games. Spend them in the Neon Zone store, the Wheel of Fortune (2,500 stubs), or the Pool Table (400 stubs). Your weekly score = total points/stubs won in the week."
+  },
+  {
+    "id": "living_labyrinth",
+    "title": "Living Labyrinth",
+    "keywords": [
+      "living labyrinth"
+    ],
+    "content": "Living Labyrinth is a maze puzzle in the Neon Zone — earns 5 Zonez Tokens per play. It is the cheapest Neon Zone game.\n\nStrategy: find the switch first, then find the gate to the treasure. Learn the path by playing often — the layout becomes familiar quickly."
+  },
+  {
+    "id": "squish_the_fish",
+    "title": "Squish the Fish",
+    "keywords": [
+      "squish the fish",
+      "squish fish"
+    ],
+    "content": "Squish the Fish is a whack-a-mole style game in the Neon Zone — earns 10 Zonez Tokens per play.\n\nTips: best played with a pet (extra reach), not on a phone. Zoom the screen out, stand above the middle hole, and move side to side only. Click gold and silver fish — never bronze. A common Stacked App task is \"score 90\"."
+  },
+  {
+    "id": "bunny_baiter",
+    "title": "Bunny Baiter",
+    "keywords": [
+      "bunny baiter"
+    ],
+    "content": "Bunny Baiter is a click game in the Neon Zone — earns 10 Zonez Tokens per play.\n\nTip: needs quick reflexes. Hit the moles, not the bunnies."
+  },
+  {
+    "id": "veggie_vexer",
+    "title": "Veggie Vexer",
+    "keywords": [
+      "veggie vexer"
+    ],
+    "content": "Veggie Vexer is a Mastermind-style guessing game in the Neon Zone — earns 10 Zonez Tokens per play. 4 spots, 10 vegetable options.\n\nStrategy: test all 10 vegetables across rows 1–3 (4+4+2 placements). Use row 3's last two spaces to move yellows into position. Solve by row 4–5."
+  },
+  {
+    "id": "higher_lower",
+    "title": "Higher Lower",
+    "keywords": [
+      "higher lower"
+    ],
+    "content": "Higher Lower is a card-guessing game in the Neon Zone. Predict whether the next card is higher, lower, or the same value — each try costs 10 Zonez Tokens and is pure luck. You can win tokens or lose them. Unlimited plays per day.\n\nBe careful: it is easy to lose more tokens than you win. Set a token limit before you start."
+  },
+  {
+    "id": "da_bomb",
+    "title": "Da Bomb",
+    "keywords": [
+      "da bomb"
+    ],
+    "content": "Da Bomb is a Minesweeper-style game in the Neon Zone — costs 100 Zonez Tokens or 5,000 Stuff Stubs to play.\n\nTip: pick one bomb location and click 3 blocks — this approach is usually profitable over time."
+  },
+  {
+    "id": "animal_care",
+    "title": "Animal Care",
+    "keywords": [
+      "animal care",
+      "coop",
+      "apiary",
+      "sluggery",
+      "hatch",
+      "hatching",
+      "incubator",
+      "baby animal",
+      "gathering basket",
+      "potion table",
+      "composter",
+      "apimix",
+      "farmamix",
+      "algamix",
+      "mystic mix",
+      "animal feed",
+      "feeding animals",
+      "moomunch",
+      "moo munch"
+    ],
+    "content": "Animal Care is the skill for all animal products. Item levels and recipes come from the catalog.\n\nBuildings: Coop (chickens → eggs), Apiary (bees → honey, beeswax, royal jelly), Sluggery (silk slugs). Cows, sheep, goats, pigs, ducks, turkeys and dragons are separate animals you place on your land.\n\nCertain animals only become available to harvest from once you reach a certain Animal Care level.\n\nTo collect from animals you need a Gathering Basket, bought at the Pet Store.\n\nFeeding animals: each animal type needs its own specific feed. Each unit of feed is consumed after a set number of feedings — once it runs out you must make another. Feed is made at the Composter (some components at a Stove). The current feeds are:\n- Apimix (itm_apimix): for bees and silk slugs (large and small). Crafted at the Composter.\n- Farmamix (itm_farmamix): for cows, goats and chickens. Crafted at the Composter.\n- Algamix (itm_algamix): for ducks. Crafted at the Composter.\n- Mystic Mix (itm_mysticMix): for dragons. Crafted at the Composter.\n- Pigs and goats also eat Choco Sauce: craft an empty Choco Sauce Bottle on a Stove, then fill it at a Choco Sauce Fountain.\n\nMooMunch (and Barrel of MooMunch) is the OLD cow food and is no longer used to feed cows. Use Farmamix for cows now. MooMunch is still used as an ingredient in other crafting recipes — check the catalog for current uses.\n\nChicken Feed looks like an old event item — it is not current animal feed.\n\nFor exact recipe ingredients and required Animal Care levels, check the catalog (/catalog) and search for the feed item by name.\n\nSometimes animals drop EGGS (yes, even non-birds). Hatch them in an Incubator (from the Pet Store). Hatching needs 5 potions over 4–5 days, crafted at a Potion Table (an entry-level one is in the Pet Store). The potion's base ingredient changes weekly — click the NPC for the hint.\n\nA hatched egg gives a BABY animal. Babies produce rare resources you can't get from adult animals. They don't become adult animals — they grow up and leave after a certain number of feedings.\n\nYou can't keep an adult animal on a speck, but you CAN hatch and keep a baby animal there — a bonus for non-NFT holders, giving them easy access to animal products."
+  },
+  {
+    "id": "energy",
+    "title": "Energy",
+    "keywords": [
+      "energy",
+      "regen",
+      "regenerate",
+      "restore energy",
+      "sauna",
+      "sleep",
+      "energy drink",
+      "vip energy",
+      "energy cap",
+      "more energy",
+      "energy pool",
+      "max energy",
+      "how to get energy",
+      "refill energy"
+    ],
+    "content": "Energy regenerates automatically while you're idle — about 0.333 energy per minute, up to a cap of 1,000.\n\nWays to restore energy faster:\n- Sleep in a bed: +300 energy.\n- Sauna pool: +120 energy.\n- Sauna rocks: +1,000 energy.\n- Energy drinks: roughly 100 energy for ~5,000 coins, or 500 energy for ~25,000 coins. Buy them on the marketplace.\n- Wine also restores energy, but it costs energy to craft — usually not worth it unless you already have the ingredients.\n\nStacking above the cap: if your energy is nearly full, sleep or sauna can push you above the 1,000 cap. How much extra depends on VIP tier — VIP 1–3: +400 over cap; VIP 4: +700; VIP 5: +1,200; VIP 6: +2,000. You must use sleep or sauna while already close to full energy for the stack to apply.\n\nTip: before logging off, use all your energy so your passive regeneration isn't wasted while you're away."
+  },
+  {
+    "id": "fishing",
+    "title": "Fishing",
+    "keywords": [
+      "fishing",
+      "fish",
+      "fishing rod",
+      "fish pond",
+      "fishing pond",
+      "how to fish",
+      "exploration skill",
+      "fishing guide",
+      "where to fish",
+      "fishing level",
+      "higher tier fish",
+      "fishing rod tier",
+      "exploration xp fishing"
+    ],
+    "content": "Fishing levels your Exploration skill.\n\nYou need a fishing rod. Higher-tier rods do NOT unlock higher-tier fish — they give you more casts before wearing out. Get a starter rod from the marketplace or the in-game store.\n\nHigher-tier fish unlock with your Exploration level, not your rod tier. Raise Exploration by fishing, making sushi, or using sushi stations — anything that gives Exploration XP.\n\nFish at a fishing pond. Ponds differ by land type:\n- Grass/land ponds catch one set of fish.\n- Water land ponds catch a different set.\n- Space land ponds catch yet another set.\nEach land type has different fish available, including different tiers.\n\nSome fish can only be caught on specks (non-NFT lands). Fishing ponds for a speck or NFT land are purchased from the Seaside Stash at the Merchant Boat store.\n\nIndividual fish, their tiers, and required levels are in the catalog — ask 'where do I get [fish name]' for details on any specific fish."
+  },
+  {
+    "id": "tools",
+    "title": "Tools",
+    "keywords": [
+      "tools",
+      "axe",
+      "axes",
+      "pickaxe",
+      "pickaxes",
+      "shears",
+      "watering can",
+      "tool tier",
+      "tool wears out",
+      "tool uses",
+      "upgrade tool",
+      "craft tool",
+      "tool durability",
+      "tool break",
+      "how many uses",
+      "uses left",
+      "tool upgrade",
+      "next tier tool",
+      "irontite shears",
+      "adamaxium shears"
+    ],
+    "content": "Tools and their tiers\n\nA tool's tier determines which resources you can gather: a tier 3 tool lets you harvest tiers 1, 2 and 3. You do not need a separate tool for each tier — a higher-tier tool covers everything below it.\n\nHigher-tier tools also have more uses before wearing out, so they last longer between replacements.\n\nAll tools wear out with use, except the watering can. Hover over a tool to see its remaining-uses counter.\n\nA nearly used-up tool is an ingredient for crafting the next tier up — for example, Adamaxium Shears require 1× Irontite Shears. So when a tool is almost finished, stop using it and store it instead of letting it break. You will need it to craft the upgrade.\n\nWhen you are ready to craft the next tier, check the recipe in the catalog (/catalog) for the exact ingredients and required skill level."
+  },
+  {
+    "id": "vip",
+    "title": "VIP",
+    "keywords": [
+      "vip",
+      "vip benefits",
+      "vip tier",
+      "vip perks",
+      "vip pass",
+      "is vip good",
+      "vip subscription",
+      "vip t1",
+      "vip t2",
+      "vip t3",
+      "vip t4",
+      "vip t5",
+      "vip t6",
+      "vip energy",
+      "vip fee",
+      "vip marketplace",
+      "get vip",
+      "buy vip"
+    ],
+    "content": "VIP greatly enhances gameplay and opens access to more earning possibilities.\n\nVIP gives you perks while active, across 6 tiers (T1–T6). Your tier depends on how many VIP sources you have stacked — e.g. owning NFT land gives automatic VIP 1, and buying VIP on top makes VIP 2.\n\nPerks by tier (T1 / T2 / T3 / T4 / T5 / T6):\n- Bookmarks: +2 / +8 / +26 / +44 / +95 / +120\n- Marketplace listings: +5 / +10 / +15 / +55 / +95 / +145\n- Sauna Rocks recovery: 24 h / 12 h / 8 h / 6 h / 4 h / 4 h\n- Reputation: +600 / +1,500 / +1,500 / +2,000 / +3,500 / +4,000\n- Inventory slots: — / +6 / +12 / +18 / +24 / +30\n- Max stack size (above base 99): — / +100 / +200 / +400 / +600 / +900\n- Wardrobe slots: — / — / 18 / 36 / 72 / 108\n- Stacking energy above 1,000 cap: +400 / +400 / +400 / +700 / +1,200 / +2,000\n\nStacking energy: when your energy is near full, sleeping in a bed or using the sauna pushes it above the normal 1,000 cap by the amount shown for your tier above.\n\nHow to get VIP: buy a VIP pass from the VIP Shop — located in Terra Villa below the fountain, or via the Player menu → VIP Benefits → Buy/Extend VIP.\n\nVIP shop prices (Pixels):\n- 1 Month: 2,600 Pixels\n- 3 Months: 6,000 Pixels\n- 6 Months: 10,300 Pixels\n- 12 Months: 17,200 Pixels\n\nThese prices are set by the game and may change with updates."
+  },
+  {
+    "id": "potions",
+    "title": "Potions",
+    "keywords": [
+      "potion",
+      "potions",
+      "potion table",
+      "speed potion",
+      "yield boost",
+      "speed boost",
+      "boost potion",
+      "alchemic forge",
+      "alchemic",
+      "forge",
+      "yield boost",
+      "speed boost",
+      "more durable",
+      "durable tool",
+      "farming boost",
+      "forestry boost",
+      "mining boost",
+      "cooking boost",
+      "metalworking boost",
+      "fishing boost",
+      "stoneshaping boost",
+      "woodworking boost",
+      "winery boost",
+      "animal care boost",
+      "mixed speed boost"
+    ],
+    "content": "There are two categories of potions, made at different stations:\n\nHatching potions (Incuvite Potions): crafted at a Potion Table. An entry-level Potion Table is sold in the Pet Store. You need 5 potions over 4–5 days to hatch an egg in an Incubator. The potion's base ingredient changes weekly — click the NPC at the Potion Table for a hint.\n\nBoost potions (Speed Boosts and Yield Boosts): crafted at the Alchemic Forge. The Alchemic Forge makes boosts in 4 tiers for each gathering/crafting skill:\n- Skills with boosts: Farming, Forestry, Mining, Cooking, Metalworking, Animal Care, Fishing, Stoneshaping, Winery, Woodworking\n- Also: Mixed Speed Boost (applies to all gathering skills)\n- \"More Durable\" tier-2 tools: axe, pickaxe, shears\n\nExample: Forestry Yield Boost 1 — 20h craft, 120 energy.\n\nCheck the catalog for specific recipes, ingredients, and skill requirements — search by skill name + \"boost\" (e.g. \"Forestry Yield Boost\") or \"More Durable\"."
+  },
+  {
+    "id": "movement",
+    "title": "Movement Speed",
+    "keywords": [
+      "move faster",
+      "run faster",
+      "walk faster",
+      "movement speed",
+      "how to move faster",
+      "how to run",
+      "running shoes",
+      "sneakers",
+      "speed",
+      "move speed",
+      "faster movement"
+    ],
+    "content": "To move faster, wear running shoes or sneakers — keep them in your inventory and your avatar moves at increased speed.\n\nA pet gives you extra reach without moving your avatar faster — useful for gathering without as many steps.\n\nRunning shoes (Genesis Runners) can be crafted at a Textile Mill from 12× Silk Cloth, or bought on the marketplace. Ask 'how much do running shoes cost' for current market prices."
+  },
+  {
+    "id": "reputation",
+    "title": "Reputation",
+    "keywords": [
+      "reputation",
+      "trust score",
+      "rep",
+      "cred credit",
+      "how to get reputation",
+      "improve reputation",
+      "increase reputation",
+      "increase trust score",
+      "what is trust score",
+      "marketplace fee",
+      "my reputation",
+      "my trust score"
+    ],
+    "content": "Your trust score (reputation) affects your marketplace access and transaction fee. You cannot use the marketplace until your reputation reaches a certain level. Once unlocked, a higher trust score reduces your marketplace transaction fee — this stacks with landowner discounts.\n\nHow to build reputation: complete all in-game quests — open the top-right menu and check the note pinned with a thumbtack. Timed and seasonal quests also give reputation. Having VIP, owning pets, and owning land all help as well."
+  },
+  {
+    "id": "farm_charm",
+    "title": "Farm Charm",
+    "keywords": [
+      "farm charm",
+      "farmcharm",
+      "farm charm crystal",
+      "discoverability crystal",
+      "mega farm charm",
+      "charm points",
+      "surplus bonus",
+      "charm surplus",
+      "nft bonus",
+      "land bonus",
+      "30 day depletion",
+      "recharge farm charm",
+      "charm tier"
+    ],
+    "content": "Farm Charm boosts the discoverability of your land (how often visitors find it). Points come from Farm Charm Crystals (500 pts each) and Mega Farm Charm items (10,000 pts each). Requires Farming level 10 to use.\n\nFarm Charm Crystals are purchased from the in-game store (specific store unconfirmed from game data — check the in-game shop). They are NOT craftable.\n\nSurplus bonus tiers (for NFT land owners — points above your land's base capacity give a visitor/drop bonus):\n- 20,000 pts surplus → +3%\n- 40,000 pts surplus → +6%\n- 60,000 pts surplus → +9%\n- 80,000 pts surplus → +12%\n- 100,000 pts surplus → +15%\n- 120,000 pts surplus → +18%\n\nFarm Charm depletes over 30 days — it is not permanent. Keep recharging your farm charm to maintain the bonus. Check your current charm level and keep topping it up regularly."
+  }
+]

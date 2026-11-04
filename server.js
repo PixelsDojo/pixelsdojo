@@ -48,6 +48,38 @@ setTimeout(function() {
 
 const app = express();
 
+// ─── Pixels Dojo Companion backend (merged from the content-hq service) ──────
+// Switch: COMPANION_ENABLED=true. Anything else = not mounted, no jobs, and the
+// site behaves exactly as before (wiki pages + chat keep using content-hq).
+//
+// Mounted HERE, above the maintenance page, helmet CSP, xss-clean, rate
+// limiters, sessions and analytics, so none of them touch companion traffic.
+// The companion router brings its own CORS rules and JSON body parser.
+//
+// If the compiled companion (companion/dist, built by `npm run build`) is
+// missing or fails to load, it is logged with [companion] and the site carries
+// on without it.
+var COMPANION_ENABLED = process.env.COMPANION_ENABLED === 'true';
+var COMPANION_BASE_PATH = '/api/companion';
+var CONTENT_HQ_PUBLIC_URL = 'https://content-hq-production.up.railway.app';
+var companionModule = null;
+if (COMPANION_ENABLED) {
+  try {
+    companionModule = require('./companion/dist/index.js');
+    app.use(COMPANION_BASE_PATH, companionModule.createCompanionRouter());
+    console.log('[companion] mounted at ' + COMPANION_BASE_PATH);
+  } catch (err) {
+    companionModule = null;
+    console.error('[companion] failed to load, companion disabled, site keeps running:', (err && err.stack) ? err.stack : err);
+  }
+} else {
+  console.log('[companion] COMPANION_ENABLED is not "true", companion not mounted');
+}
+// true only when the local companion is actually mounted and working
+var COMPANION_LOCAL = !!companionModule;
+// Used by the wiki pages + companion page (views read locals.companionApiBase)
+app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ_PUBLIC_URL;
+
 // ─── Maintenance Mode ─────────────────────────────────────────────────────────
 const MAINTENANCE_FILE = path.join(__dirname, 'maintenance.json');
 
@@ -184,8 +216,10 @@ app.use(helmet({
                    "https://wenmint.art", "https://*.wenmint.art",
                    // delegate.xyz — on-chain delegation checks (Ronin Mainnet)
                    "https://api.delegate.xyz", "https://*.delegate.xyz",
-                   // Pixels Dojo backend — wiki pages + companion chat widget
-                   "https://content-hq-production.up.railway.app"],
+                   // Pixels Dojo backend — wiki pages + companion chat widget.
+                   // Local /api/companion is covered by 'self'; content-hq only
+                   // when the merged companion is not enabled.
+                   ].concat(COMPANION_LOCAL ? [] : [CONTENT_HQ_PUBLIC_URL]),
       frameSrc: ["'self'",
                  "https://translate.google.com", "https://translate.googleapis.com",
                  "https://*.google.com",
@@ -1388,6 +1422,8 @@ app.get('/api/wiki-index', function(req, res) {
 // beginners, skill slug for skill questions) → keyword title/summary match →
 // static wiki pages.  Per-session topic memory via sessionId from client.
 var _CHAT_HQ_URL = (process.env.CONTENT_HQ_URL || 'https://content-hq-production.up.railway.app') + '/api/website-ask';
+// When the merged companion is enabled, the chat calls it inside this server.
+var _CHAT_LOCAL_URL = 'http://127.0.0.1:' + (process.env.PORT || 3000) + COMPANION_BASE_PATH + '/api/website-ask';
 
 var _chatStaticPages = [
   { title: 'Planting Guide', url: '/wiki/planting-guide', words: ['plant','crop','farm','grow','seed','harvest','farming','soil','crops'] },
@@ -1466,9 +1502,15 @@ app.post('/api/chat', function(req, res) {
   var ac = new AbortController();
   var timer = setTimeout(function() { ac.abort(); }, 6000);
 
-  fetch(_CHAT_HQ_URL, {
+  var chatHeaders = { 'Content-Type': 'application/json' };
+  if (COMPANION_LOCAL) {
+    // Pass the real visitor IP so the companion's 20-per-hour limit stays per visitor
+    chatHeaders['X-Forwarded-For'] = req.ip || 'unknown';
+  }
+
+  fetch(COMPANION_LOCAL ? _CHAT_LOCAL_URL : _CHAT_HQ_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: chatHeaders,
     body: JSON.stringify({ question }),
     signal: ac.signal,
   }).then(function(r) {
@@ -2226,6 +2268,13 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
+  if (companionModule) {
+    try {
+      companionModule.startCompanionJobs();
+    } catch (err) {
+      console.error('[companion] failed to start jobs, site keeps running:', (err && err.stack) ? err.stack : err);
+    }
+  }
 });
 
 // ═══════════════════════════════════════════════════════════════════

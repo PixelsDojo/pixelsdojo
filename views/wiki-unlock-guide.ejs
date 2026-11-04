@@ -135,7 +135,7 @@
 
   <script>
   (function() {
-    var API = 'https://content-hq-production.up.railway.app';
+    var API = '<%= (locals.companionApiBase ? locals.companionApiBase : 'https://content-hq-production.up.railway.app') %>';
     var allSkills = [];
     var activeKey = '';
     var searchQ = '';
