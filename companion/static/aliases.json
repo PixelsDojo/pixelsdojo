@@ -1,0 +1,1642 @@
+{
+  "_readme": "Player words -> real item names. Add your own words under \"curated\" (key = what players type, value = list of exact in-game item names). \"generated\" is rewritten by `npm run build && npm run build:aliases` from the game catalog; \"curated\" is never touched and wins over \"generated\". A name that is not in the catalog is skipped (and logged) so a typo cannot break anything.",
+  "curated": {
+    "iron": [
+      "Irontite Ore"
+    ],
+    "iron ore": [
+      "Irontite Ore"
+    ],
+    "iron bar": [
+      "Irontite Bar"
+    ],
+    "copper": [
+      "Copperite Ore"
+    ],
+    "copper ore": [
+      "Copperite Ore"
+    ],
+    "copper bar": [
+      "Copperite Bar"
+    ],
+    "bronze": [
+      "Bronzenite Ore"
+    ],
+    "bronze ore": [
+      "Bronzenite Ore"
+    ],
+    "bronze bar": [
+      "Bronzenite Bar"
+    ],
+    "plank": [
+      "Whittlewood Plank",
+      "Craftbark Plank",
+      "Sawstump Plank",
+      "Borebranch Plank",
+      "Hammeroot Plank"
+    ],
+    "planks": [
+      "Whittlewood Plank",
+      "Craftbark Plank",
+      "Sawstump Plank",
+      "Borebranch Plank",
+      "Hammeroot Plank"
+    ],
+    "wood": [
+      "Whittlewood Log",
+      "Craftbark Log",
+      "Sawstump Log",
+      "Borebranch Log",
+      "Hammeroot Log",
+      "Timberwood Log"
+    ],
+    "wool": [
+      "Wool Wad"
+    ],
+    "milk": [
+      "Cow Milk",
+      "Goat Milk",
+      "Pig Milk"
+    ],
+    "bread": [
+      "Yarnyam Bread Rolls",
+      "Meadow Milk Grilled Bread"
+    ],
+    "flour": [
+      "Grainbow Flour"
+    ],
+    "pickaxe": [
+      "Basic Pick"
+    ],
+    "pickaxes": [
+      "Basic Pick"
+    ],
+    "pick": [
+      "Basic Pick"
+    ],
+    "axe": [
+      "Basic Axe"
+    ],
+    "axes": [
+      "Basic Axe"
+    ],
+    "shears": [
+      "Basic Shears"
+    ],
+    "clayum": [
+      "Clayum Matrix"
+    ],
+    "clay": [
+      "Clayum Matrix"
+    ]
+  },
+  "generated": {
+    "adamaxium": [
+      "Adamaxium Nail",
+      "Adamaxium Ore"
+    ],
+    "aero": [
+      "Aero-fin"
+    ],
+    "aether": [
+      "Aether Thread"
+    ],
+    "aetherforge": [
+      "Aetherforge Ore"
+    ],
+    "alfredo": [
+      "Slothmato Alfredo"
+    ],
+    "alpine": [
+      "Alpine Rug"
+    ],
+    "ancient": [
+      "Ancient Squidoodle"
+    ],
+    "animal": [
+      "Animal Care Speed Boost I",
+      "Animal Care Speed Boost II",
+      "Animal Care Speed Boost III",
+      "Animal Care Speed Boost IV",
+      "Animal Care Yield Boost I",
+      "Animal Care Yield Boost II",
+      "Animal Care Yield Boost III",
+      "Animal Care Yield Boost IV"
+    ],
+    "aqua": [
+      "Aqua Flower Seeds"
+    ],
+    "artisan": [
+      "Artisan Paint Brush"
+    ],
+    "astra": [
+      "Astra Flower Seeds"
+    ],
+    "astral": [
+      "Astral Feast"
+    ],
+    "astronaut": [
+      "Astronaut Spacefish"
+    ],
+    "aurora": [
+      "Aurora Boat"
+    ],
+    "baadown": [
+      "Baadown Insulation"
+    ],
+    "baby": [
+      "Baby Bee Wings",
+      "Baby Pig Wings"
+    ],
+    "bacon": [
+      "Veggie Bacon"
+    ],
+    "barney": [
+      "Barney's BBQ Kit"
+    ],
+    "base": [
+      "BBQ Base"
+    ],
+    "basket": [
+      "Puff-lined Basket",
+      "Sweetfiber Basket"
+    ],
+    "baste": [
+      "Caramelized Slime Imbued Baste",
+      "Lanolin Oil Grill-Baste"
+    ],
+    "batter": [
+      "Space-Egg Aerated Batter"
+    ],
+    "beam": [
+      "Borebranch Beam",
+      "Craftbark Beam",
+      "Hammeroot Beam",
+      "Sawstump Beam",
+      "Sunhorn Frame Beam",
+      "Whittlewood Beam"
+    ],
+    "bedrock": [
+      "Bedrock Matrix"
+    ],
+    "bench": [
+      "Wooden Bench"
+    ],
+    "bento": [
+      "Spectrum Bento"
+    ],
+    "berry": [
+      "Java Berry"
+    ],
+    "birdhouse": [
+      "Borebranch Birdhouse",
+      "Craftbark Birdhouse",
+      "Hammeroot Birdhouse",
+      "Sawstump Birdhouse",
+      "Whittlewood Birdhouse"
+    ],
+    "black": [
+      "Black Colorpot"
+    ],
+    "blade": [
+      "Feather-Edge Quill Blade"
+    ],
+    "blanket": [
+      "Blanket Weave"
+    ],
+    "blessing": [
+      "Fire Blessing"
+    ],
+    "bluzberry": [
+      "Bluzberry Cotton Candy"
+    ],
+    "bluzzleberry": [
+      "Bluzzleberry Swirl Cotton Candy"
+    ],
+    "board": [
+      "Featherlight Resin Boards"
+    ],
+    "boat": [
+      "Aurora Boat",
+      "Horizon Boat",
+      "Nebula Boat",
+      "Ocean Breeze Boat"
+    ],
+    "bomb": [
+      "Bomb Shell"
+    ],
+    "bone": [
+      "Bone Hut 2"
+    ],
+    "borebranch": [
+      "Borebranch Log"
+    ],
+    "borsch": [
+      "Butterberry Borsch"
+    ],
+    "bottle": [
+      "Glass Bottle",
+      "Mythrilite Glass Bottle",
+      "Polished Glass Bottle",
+      "Tempered Glass Bottle",
+      "Tinted Glass Bottle"
+    ],
+    "boulder": [
+      "Roughcut Garden Boulder"
+    ],
+    "bowl": [
+      "Hammeroot Flame Bowl",
+      "Radiant Bowl"
+    ],
+    "brandy": [
+      "Pixelplum Brandy"
+    ],
+    "bread": [
+      "Meadow Milk Grilled Bread"
+    ],
+    "brick": [
+      "Bedrock Brick",
+      "Claricite Brick",
+      "Clayum Brick",
+      "Dairy Tempered Brick",
+      "Eclipsium Brick",
+      "Marbleite Brick"
+    ],
+    "brisket": [
+      "Starry Butterberry Brisket"
+    ],
+    "bristle": [
+      "Rainbow Turkey Bristles"
+    ],
+    "bronzeite": [
+      "Bronzeite Hardware"
+    ],
+    "bronzenite": [
+      "Bronzenite Nail",
+      "Bronzenite Ore"
+    ],
+    "brown": [
+      "Brown Colorpot",
+      "Brown Sweatpants"
+    ],
+    "brush": [
+      "Artisan Paint Brush"
+    ],
+    "bucket": [
+      "Copper Bucket"
+    ],
+    "bulk": [
+      "Bulk MooMunch Recipe"
+    ],
+    "burger": [
+      "Moist Broiled Muckchuck Burgers"
+    ],
+    "cabbabage": [
+      "Cabbabage Hotpot",
+      "Cabbabage Kombucha",
+      "Cabbabage Stir-Fry"
+    ],
+    "cake": [
+      "Festival Cotton Candy Cake",
+      "Slice of Scarrot Cake"
+    ],
+    "candle": [
+      "Very Burny Tallow Candle"
+    ],
+    "candy": [
+      "Bluzberry Cotton Candy"
+    ],
+    "caramelized": [
+      "Caramelized Slime Imbued Baste"
+    ],
+    "cast": [
+      "Mud Cast"
+    ],
+    "catalyst": [
+      "Seltsam Catalyst"
+    ],
+    "cattail": [
+      "Cattail Fish"
+    ],
+    "celestial": [
+      "Celestial Wrap"
+    ],
+    "charm": [
+      "Mega Farm Charm"
+    ],
+    "charr": [
+      "Golden Ember Charré"
+    ],
+    "cheese": [
+      "Cheese Clump"
+    ],
+    "cherroop": [
+      "Cherroop Goop"
+    ],
+    "chest": [
+      "Colossal Hammeroot Chest",
+      "Featherlight Storage Chest",
+      "Huge Borebranch Chest",
+      "Large Sawstump Chest",
+      "Lucky Storage Chest",
+      "Medium Craftbark Chest",
+      "Small Whittlewood Chest",
+      "Waterweed Storage Chest"
+    ],
+    "chime": [
+      "Horn-Flake Chimes"
+    ],
+    "chop": [
+      "Dry Honey-Kissed Popberry Chops",
+      "Moist Honey-Kissed Grumpkin Chops",
+      "Starry Honey-Kissed Scarrot Chops"
+    ],
+    "claricite": [
+      "Claricite Matrix"
+    ],
+    "clayum": [
+      "Clayum Matrix"
+    ],
+    "cloth": [
+      "Featherwoven Cloth",
+      "Red Wool Cloth",
+      "Silk Cloth",
+      "Wool Cloth"
+    ],
+    "cloveregano": [
+      "4-Leaf Cloveregano"
+    ],
+    "clump": [
+      "Cheese Clump",
+      "Grass Clump"
+    ],
+    "coal": [
+      "Ever-searing Grill Coal"
+    ],
+    "cobbler": [
+      "Pixelplum Cobbler"
+    ],
+    "colorful": [
+      "Colorful Feather"
+    ],
+    "colorpot": [
+      "Black Colorpot",
+      "Blue Colorpot",
+      "Brown Colorpot",
+      "Green Colorpot",
+      "Rainbow Colorpot",
+      "Red Colorpot",
+      "White Colorpot"
+    ],
+    "colossal": [
+      "Colossal Hammeroot Chest"
+    ],
+    "comet": [
+      "Comet Serpent"
+    ],
+    "composite": [
+      "Landowner's Composite"
+    ],
+    "compound": [
+      "Volatile Yolk Compound"
+    ],
+    "cone": [
+      "Construction Cone"
+    ],
+    "construction": [
+      "Construction Cone",
+      "Construction Powder"
+    ],
+    "cooking": [
+      "Cooking Speed Boost I",
+      "Cooking Speed Boost II",
+      "Cooking Speed Boost III",
+      "Cooking Speed Boost IV"
+    ],
+    "copper": [
+      "Copper Bucket"
+    ],
+    "copperite": [
+      "Copperite Ore"
+    ],
+    "core": [
+      "Prismatic Core"
+    ],
+    "cotton": [
+      "Cotton Candy Seeds",
+      "Cotton Candy Fiber",
+      "Cotton Candy Pancakes",
+      "Cotton Candy Spirits"
+    ],
+    "couch": [
+      "Turquoise Couch"
+    ],
+    "craftbark": [
+      "Craftbark Log"
+    ],
+    "cream": [
+      "Whipped Cream"
+    ],
+    "creamed": [
+      "Creamed Cubecumber"
+    ],
+    "crunch": [
+      "Eclipse Crunch",
+      "Leafy Crunch"
+    ],
+    "crystal": [
+      "Farm Charm Crystal"
+    ],
+    "curtain": [
+      "Elegant Wall Curtains"
+    ],
+    "custard": [
+      "Custard Rich Toffee Glaze",
+      "Seltsam Egg Grilled Custard"
+    ],
+    "dairy": [
+      "Dairy Fat"
+    ],
+    "decoration": [
+      "Log Decoration"
+    ],
+    "delight": [
+      "NFT Delight"
+    ],
+    "display": [
+      "Baby Bee Wing Display"
+    ],
+    "dough": [
+      "Buttermilk Dough"
+    ],
+    "dowel": [
+      "Borebranch Dowel",
+      "Craftbark Dowel",
+      "Hammeroot Dowel",
+      "Sawstump Dowel",
+      "Whittlewood Dowel"
+    ],
+    "draconic": [
+      "Draconic Essence"
+    ],
+    "dragon": [
+      "Dragon Scale"
+    ],
+    "dragonfire": [
+      "Dragonfire Pit BBQ Sauce"
+    ],
+    "dragonthread": [
+      "Dragonthread Weave"
+    ],
+    "dust": [
+      "Mini Hoof Dust"
+    ],
+    "earth": [
+      "Earth-Oven Baking Slab"
+    ],
+    "eclipse": [
+      "Eclipse Crunch"
+    ],
+    "eclipsium": [
+      "Eclipsium Matrix"
+    ],
+    "elegant": [
+      "Elegant Wall Curtains"
+    ],
+    "ember": [
+      "Ember Shard"
+    ],
+    "empty": [
+      "Empty Barrel",
+      "Empty Choco Sauce"
+    ],
+    "enchanted": [
+      "Enchanted Fiber Roll"
+    ],
+    "encumber": [
+      "Encumber Wine"
+    ],
+    "enriched": [
+      "Enriched Soil"
+    ],
+    "essence": [
+      "Draconic Essence"
+    ],
+    "eternal": [
+      "Eternal Flame Lantern"
+    ],
+    "ever": [
+      "Ever-searing Grill Coal"
+    ],
+    "extract": [
+      "Lucky Feather Extract"
+    ],
+    "farm": [
+      "Farm Charm Crystal"
+    ],
+    "farming": [
+      "Farming Speed Boost I",
+      "Farming Speed Boost II",
+      "Farming Speed Boost III",
+      "Farming Speed Boost IV",
+      "Farming Yield Boost I",
+      "Farming Yield Boost II",
+      "Farming Yield Boost III",
+      "Farming Yield Boost IV"
+    ],
+    "fastener": [
+      "Featherlight Fastener"
+    ],
+    "faux": [
+      "Faux-Pork Sizzle Platter"
+    ],
+    "feast": [
+      "Astral Feast"
+    ],
+    "feather": [
+      "Blue Feather",
+      "Colorful Feather",
+      "Duck Feather",
+      "Lucky Feather"
+    ],
+    "featherlight": [
+      "Featherlight Fastener",
+      "Featherlight Resin Boards",
+      "Featherlight Storage Chest"
+    ],
+    "featherwoven": [
+      "Featherwoven Cloth"
+    ],
+    "fence": [
+      "Green Fence",
+      "Magnoot Fence",
+      "Pink Fence"
+    ],
+    "festival": [
+      "Festival Cotton Candy Cake"
+    ],
+    "fiber": [
+      "Silk Fiber"
+    ],
+    "fire": [
+      "Fire Blessing"
+    ],
+    "fisherman": [
+      "Fishermans Breakfast Grill"
+    ],
+    "fishing": [
+      "Fishing Speed Boost I",
+      "Fishing Speed Boost II",
+      "Fishing Speed Boost III",
+      "Fishing Speed Boost IV",
+      "Fishing Yield Boost I",
+      "Fishing Yield Boost II",
+      "Fishing Yield Boost III",
+      "Fishing Yield Boost IV"
+    ],
+    "flake": [
+      "Tiny Horn Flakes"
+    ],
+    "flame": [
+      "Flame Seared Pond Greens"
+    ],
+    "flour": [
+      "Grainbow Flour"
+    ],
+    "flower": [
+      "Pixels Aqua Flower",
+      "Pixels Astra Flower",
+      "Pixels Terra Flower"
+    ],
+    "fluff": [
+      "Feather Fluff"
+    ],
+    "flyer": [
+      "Low Flyer"
+    ],
+    "fondue": [
+      "Goat Milk Grill-Fondue"
+    ],
+    "forestry": [
+      "Forestry Speed Boost I",
+      "Forestry Speed Boost II",
+      "Forestry Speed Boost III",
+      "Forestry Speed Boost IV",
+      "Forestry Yield Boost I",
+      "Forestry Yield Boost II",
+      "Forestry Yield Boost III",
+      "Forestry Yield Boost IV"
+    ],
+    "forge": [
+      "Grade II Alchemic Forge",
+      "Grade III Alchemic Forge"
+    ],
+    "fortified": [
+      "Fortified Soil"
+    ],
+    "fountain": [
+      "Statue Fountain",
+      "Triple Fountain"
+    ],
+    "fruit": [
+      "Tato Fruit"
+    ],
+    "full": [
+      "Full Black and White Suit"
+    ],
+    "gamma": [
+      "Gamma Ray"
+    ],
+    "garden": [
+      "Garden Magnifique"
+    ],
+    "gear": [
+      "Adamaxium Gear",
+      "Bronzenite Gear",
+      "Copperite Gear",
+      "Gear Grease",
+      "Irontite Gear",
+      "Unobtainium Gear"
+    ],
+    "glaze": [
+      "Custard Rich Toffee Glaze"
+    ],
+    "goat": [
+      "Goat Milk",
+      "Goat Mohair"
+    ],
+    "golden": [
+      "Golden Ember Charré"
+    ],
+    "goop": [
+      "Cherroop Goop"
+    ],
+    "grade": [
+      "Grade I Alchemic Forge Kit",
+      "Grade II Alchemic Forge",
+      "Grade III Alchemic Forge"
+    ],
+    "grass": [
+      "Grass Clump"
+    ],
+    "grassclump": [
+      "Grassclump Skewers"
+    ],
+    "gravelglass": [
+      "Gravelglass Matrix"
+    ],
+    "grease": [
+      "Gear Grease"
+    ],
+    "grill": [
+      "Fishermans Breakfast Grill"
+    ],
+    "growth": [
+      "Growth Lab Kit"
+    ],
+    "grumpkin": [
+      "Blue Grumpkin",
+      "Orange Grumpkin"
+    ],
+    "gummy": [
+      "Gummy Trash Can"
+    ],
+    "hammeroot": [
+      "Hammeroot Log"
+    ],
+    "hanging": [
+      "Hanging Clothes Rack"
+    ],
+    "hardware": [
+      "Adamaxium Hardware",
+      "Bronzeite Hardware",
+      "Copperite Hardware",
+      "Irontite Hardware",
+      "Unobtainium Hardware"
+    ],
+    "hardwood": [
+      "Hardwood Smoked BBQ Sauce"
+    ],
+    "hash": [
+      "Tato Hash"
+    ],
+    "herb": [
+      "Herb-Buttermilk Grilled Tatos"
+    ],
+    "horizon": [
+      "Horizon Boat"
+    ],
+    "horn": [
+      "Horn-Flake Abrasive Powder",
+      "Horn-Flake Chimes"
+    ],
+    "hotplate": [
+      "Instant-Sizzle Hotplate"
+    ],
+    "hotpot": [
+      "Cabbabage Hotpot"
+    ],
+    "huge": [
+      "Huge Borebranch Chest"
+    ],
+    "hundred": [
+      "Fish Finder Five Hundred"
+    ],
+    "illuminated": [
+      "Illuminated Ray"
+    ],
+    "impossible": [
+      "Impossible Stew"
+    ],
+    "infini": [
+      "Infini-Portable"
+    ],
+    "insta": [
+      "Insta-Java Packet"
+    ],
+    "instant": [
+      "Instant-Sizzle Hotplate"
+    ],
+    "insulation": [
+      "Baadown Insulation"
+    ],
+    "irontite": [
+      "Irontite Nail",
+      "Irontite Ore"
+    ],
+    "jacket": [
+      "Red Hoodie Jacket"
+    ],
+    "java": [
+      "Java Berry"
+    ],
+    "jelly": [
+      "Jelly Milky Weifish",
+      "Royal Jelly"
+    ],
+    "jerky": [
+      "Savory Earth-Jerky"
+    ],
+    "kebab": [
+      "Moist Scarrot and Butterberry Kebabs"
+    ],
+    "kielbasa": [
+      "Starry Grilled Hotato Kielbasa"
+    ],
+    "kiko": [
+      "Kiko's Popberry Pancakes"
+    ],
+    "knotted": [
+      "Knotted Wool"
+    ],
+    "kombucha": [
+      "Cabbabage Kombucha"
+    ],
+    "lamp": [
+      "Adamaxium Lamp",
+      "Bronzenite Lamp",
+      "Copperite Lamp",
+      "Irontite Lamp",
+      "Unobtainium Lamp"
+    ],
+    "landowner": [
+      "Landowner's Composite",
+      "Landowner's Medley"
+    ],
+    "lanolin": [
+      "Lanolin Oil"
+    ],
+    "lantern": [
+      "Eternal Flame Lantern"
+    ],
+    "leaf": [
+      "Leaf Eel"
+    ],
+    "leafy": [
+      "Leafy Crunch"
+    ],
+    "lighthouse": [
+      "Seeking Lighthouse"
+    ],
+    "lightning": [
+      "Lightning Rod Cod"
+    ],
+    "limestone": [
+      "Paving Stones, Limestone"
+    ],
+    "loaf": [
+      "Blue Grumpkin Loaf",
+      "Cubecumber Loaf",
+      "Popberry Loaf",
+      "Scarrot Loaf"
+    ],
+    "lucky": [
+      "Lucky Feather"
+    ],
+    "lunar": [
+      "Lunar Fish"
+    ],
+    "lush": [
+      "Lush Soil"
+    ],
+    "magnetite": [
+      "Magnetite Ore"
+    ],
+    "magnifique": [
+      "Garden Magnifique"
+    ],
+    "marbleite": [
+      "Marbleite Matrix"
+    ],
+    "marshland": [
+      "Marshland Medley"
+    ],
+    "mash": [
+      "Clover Mash",
+      "Napricot Mash",
+      "Popberry Mash",
+      "Squishy Slime Mash",
+      "Sunbloom Mash"
+    ],
+    "mastic": [
+      "Pondslime Stone Mastic"
+    ],
+    "matrix": [
+      "Bedrock Matrix",
+      "Claricite Matrix",
+      "Clayum Matrix",
+      "Eclipsium Matrix",
+      "Gravelglass Matrix",
+      "Marbleite Matrix",
+      "Ochrux Matrix"
+    ],
+    "mayo": [
+      "Pond-Reed Mayo"
+    ],
+    "mead": [
+      "Muckchuck Mead"
+    ],
+    "meadow": [
+      "Meadow Milk Grilled Bread",
+      "Meadow Roll"
+    ],
+    "medium": [
+      "Medium Craftbark Chest"
+    ],
+    "medley": [
+      "Landowner's Medley",
+      "Marshland Medley",
+      "Seaside Medley"
+    ],
+    "mega": [
+      "Mega Farm Charm"
+    ],
+    "mesh": [
+      "Straining Mesh"
+    ],
+    "metalworking": [
+      "Metalworking Speed Boost I",
+      "Metalworking Speed Boost II",
+      "Metalworking Speed Boost III",
+      "Metalworking Speed Boost IV"
+    ],
+    "meteor": [
+      "Meteor Morsel"
+    ],
+    "milk": [
+      "Cow Milk",
+      "Goat Milk",
+      "Pig Milk"
+    ],
+    "mining": [
+      "Mining Speed Boost I",
+      "Mining Speed Boost II",
+      "Mining Speed Boost III",
+      "Mining Speed Boost IV",
+      "Mining Yield Boost I",
+      "Mining Yield Boost II",
+      "Mining Yield Boost III",
+      "Mining Yield Boost IV"
+    ],
+    "mode": [
+      "Popberry à la Mode"
+    ],
+    "mohair": [
+      "Goat Mohair"
+    ],
+    "moist": [
+      "Moist Broiled Muckchuck Burgers",
+      "Moist Honey-Kissed Grumpkin Chops",
+      "Moist Maple-Glazed Scarrot Slabs",
+      "Moist Salt-Encrusted Popberry Skewers",
+      "Moist Scarrot and Butterberry Kebabs"
+    ],
+    "morsel": [
+      "Meteor Morsel"
+    ],
+    "mortared": [
+      "Mortared Planter Box"
+    ],
+    "mould": [
+      "Borebranch Mould",
+      "Craftbark Mould",
+      "Hammeroot Mould",
+      "Sawstump Mould",
+      "Whittlewood Mould"
+    ],
+    "mound": [
+      "Eel Mound",
+      "Lunar Mound"
+    ],
+    "mousse": [
+      "Muckchuck Mousse"
+    ],
+    "mulberry": [
+      "Mulberry Mullet"
+    ],
+    "mullet": [
+      "Mulberry Mullet"
+    ],
+    "mushroom": [
+      "Pond Slime Seared Mushrooms"
+    ],
+    "mutated": [
+      "Mutated Plant"
+    ],
+    "mysterious": [
+      "Mysterious Package"
+    ],
+    "mystic": [
+      "Mystic Mix"
+    ],
+    "mythrilite": [
+      "Mythrilite Ore"
+    ],
+    "nail": [
+      "Adamaxium Nail",
+      "Bronzenite Nail",
+      "Irontite Nail"
+    ],
+    "nebula": [
+      "Nebula Boat"
+    ],
+    "nigiri": [
+      "Prism Nigiri",
+      "Submafin Nigiri",
+      "Wiggly Fluppy Nigiri"
+    ],
+    "noodle": [
+      "Yarnyam Noodles"
+    ],
+    "ocean": [
+      "Ocean Breeze Boat"
+    ],
+    "ochrux": [
+      "Ochrux Matrix"
+    ],
+    "omelet": [
+      "Seltsam Omelet",
+      "Spicy Omelet"
+    ],
+    "orange": [
+      "Orange Grumpkin"
+    ],
+    "organic": [
+      "Organic Paste"
+    ],
+    "package": [
+      "Mysterious Package"
+    ],
+    "packet": [
+      "Insta-Java Packet"
+    ],
+    "paste": [
+      "Cheese Paste",
+      "Organic Paste",
+      "Slothmato Paste"
+    ],
+    "pathway": [
+      "Valley Pathways"
+    ],
+    "paving": [
+      "Paving Stones, Limestone"
+    ],
+    "phat": [
+      "Phat Sea Cat"
+    ],
+    "pick": [
+      "Adamaxium Pick",
+      "Basic Pick",
+      "Bronzenite Pick",
+      "Irontite Pick",
+      "Unobtainium Pick"
+    ],
+    "pickaxe": [
+      "More Durable T2 Pickaxe",
+      "More Durable T3 Pickaxe",
+      "More Durable T4 Pickaxe",
+      "More Durable T5 Pickaxe"
+    ],
+    "pigmilk": [
+      "Pigmilk Emulsified Putty"
+    ],
+    "pixel": [
+      "Pixels Aqua Flower",
+      "Pixels Astra Flower",
+      "Pixels Terra Flower"
+    ],
+    "pizza": [
+      "Slice of Slothmato Pizza"
+    ],
+    "plank": [
+      "Borebranch Plank",
+      "Craftbark Plank",
+      "Hammeroot Plank",
+      "Rainbow Planks",
+      "Sawstump Plank",
+      "Whittlewood Plank"
+    ],
+    "plant": [
+      "Mutated Plant"
+    ],
+    "platter": [
+      "Dry Pulled Muckchuck Platter",
+      "Faux-Pork Sizzle Platter",
+      "Jelly Milky Weifish Platter",
+      "Scale-Smoked Feast Platter"
+    ],
+    "polished": [
+      "Polished Glass",
+      "Polished Glass Bottle"
+    ],
+    "pond": [
+      "Pond Slime"
+    ],
+    "pondslime": [
+      "Pondslime Stone Mastic"
+    ],
+    "portable": [
+      "Infini-Portable"
+    ],
+    "powder": [
+      "Bedrock Powder",
+      "Claricite Powder",
+      "Clayum Powder",
+      "Construction Powder",
+      "Eclipsium Powder",
+      "Fine Grit Polishing Powder",
+      "Horn-Flake Abrasive Powder",
+      "Marbleite Powder"
+    ],
+    "preservation": [
+      "Preservation Rune"
+    ],
+    "prism": [
+      "Prism Nigiri"
+    ],
+    "prismatic": [
+      "Prismatic Core"
+    ],
+    "protein": [
+      "Seltsam Egg Protein"
+    ],
+    "puff": [
+      "Fine Baby Wool Puff"
+    ],
+    "puree": [
+      "Blue Grumpkin Puree",
+      "Orange Grumpkin Puree",
+      "Scarrot Puree"
+    ],
+    "purple": [
+      "Barrel of Purple"
+    ],
+    "putty": [
+      "Pigmilk Emulsified Putty"
+    ],
+    "rack": [
+      "Hanging Clothes Rack"
+    ],
+    "radiant": [
+      "Radiant Bowl"
+    ],
+    "rainbow": [
+      "Rainbow Turkey Bristles"
+    ],
+    "reactor": [
+      "Yield Reactor"
+    ],
+    "recipe": [
+      "Bulk MooMunch Recipe"
+    ],
+    "relish": [
+      "Cubecumber Relish"
+    ],
+    "rendered": [
+      "Rendered Dairy Fat"
+    ],
+    "resin": [
+      "Bee Pollen Resin",
+      "Duck Feather Resin"
+    ],
+    "riverbank": [
+      "Riverbank Fry"
+    ],
+    "roast": [
+      "Royal Veggie Crown Roast"
+    ],
+    "roll": [
+      "Enchanted Fiber Roll",
+      "Jelly Jiggle Roll",
+      "Meadow Roll",
+      "Skywater Roll",
+      "Spicy Stuffed Cabbabage Rolls",
+      "Stainless Magnet Roll",
+      "Ulta Roll",
+      "Wavelength Roll"
+    ],
+    "rope": [
+      "Silk Rope",
+      "Sturdy Wool Rope"
+    ],
+    "roughcut": [
+      "Roughcut Garden Boulder"
+    ],
+    "royal": [
+      "Royal Jelly"
+    ],
+    "rune": [
+      "Preservation Rune"
+    ],
+    "salad": [
+      "Colorful Feather Fire Salad"
+    ],
+    "sauce": [
+      "Dragonfire Pit BBQ Sauce",
+      "Empty Choco Sauce",
+      "Hardwood Smoked BBQ Sauce",
+      "Honey BBQ Sauce",
+      "Hot Sauce",
+      "Spicy BBQ Sauce",
+      "Tangy BBQ Sauce",
+      "Traditional BBQ Sauce"
+    ],
+    "savory": [
+      "Savory Earth-Jerky"
+    ],
+    "sawstump": [
+      "Sawstump Log"
+    ],
+    "scale": [
+      "Dragon Scale"
+    ],
+    "schnapp": [
+      "Slothmato Schnapps"
+    ],
+    "scramble": [
+      "Hotato Scramble",
+      "Tato Scramble"
+    ],
+    "screen": [
+      "Sifting Screen"
+    ],
+    "screw": [
+      "Copperite Screw"
+    ],
+    "sealant": [
+      "Royal Sealant"
+    ],
+    "seaside": [
+      "Seaside Medley"
+    ],
+    "seeking": [
+      "Seeking Lighthouse"
+    ],
+    "seltsam": [
+      "Seltsam Catalyst",
+      "Seltsam Egg Grilled Custard",
+      "Seltsam Egg Protein",
+      "Seltsam Omelet"
+    ],
+    "serpent": [
+      "Comet Serpent"
+    ],
+    "shard": [
+      "Ember Shard"
+    ],
+    "shark": [
+      "Villa Shark"
+    ],
+    "shear": [
+      "Adamaxium Shears",
+      "Basic Shears",
+      "Bronzenite Shears",
+      "Irontite Shears",
+      "More Durable T2 Shears",
+      "More Durable T3 Shears",
+      "More Durable T4 Shears",
+      "More Durable T5 Shears"
+    ],
+    "shedded": [
+      "Shedded Goat Fur"
+    ],
+    "shell": [
+      "Bomb Shell"
+    ],
+    "shirt": [
+      "Pixels Navy Blue T-Shirt"
+    ],
+    "sifting": [
+      "Sifting Screen"
+    ],
+    "silk": [
+      "Silk Fiber",
+      "Silk Slug Slime",
+      "Silk Slug Spider"
+    ],
+    "sizzled": [
+      "Sizzled Veggie Bacon"
+    ],
+    "skewer": [
+      "Dry Salt-Encrusted Scarrot Skewers",
+      "Grassclump Skewers",
+      "Moist Salt-Encrusted Popberry Skewers",
+      "Salt-Cured Yolk Skewer",
+      "Starry Salt-Encrusted Grumpkin Skewers"
+    ],
+    "skywater": [
+      "Skywater Roll"
+    ],
+    "slab": [
+      "Dry Maple-Glazed Grumpkin Slabs",
+      "Earth-Oven Baking Slab",
+      "Moist Maple-Glazed Scarrot Slabs",
+      "Starry Maple-Glazed Popberry Slabs"
+    ],
+    "slice": [
+      "Slice of Scarrot Cake",
+      "Slice of Slothmato Pizza"
+    ],
+    "slime": [
+      "Pond Slime",
+      "Silk Slug Slime"
+    ],
+    "slimewood": [
+      "Sticky Slimewood"
+    ],
+    "snack": [
+      "Seaweed Snack"
+    ],
+    "snuggle": [
+      "Snuggle Veil"
+    ],
+    "soft": [
+      "Soft Packing Kit"
+    ],
+    "soil": [
+      "Basic Soil",
+      "Enriched Soil",
+      "Fortified Soil",
+      "Lush Soil",
+      "Verdant Soil"
+    ],
+    "space": [
+      "Space Egg"
+    ],
+    "spacefish": [
+      "Astronaut Spacefish"
+    ],
+    "spaceshark": [
+      "Spaceshark Stack"
+    ],
+    "speck": [
+      "Speck House Kit"
+    ],
+    "speckled": [
+      "Speckled Streamer"
+    ],
+    "spectrum": [
+      "Spectrum Bento"
+    ],
+    "spicy": [
+      "Spicy BBQ Sauce",
+      "Spicy Omelet",
+      "Spicy Stuffed Cabbabage Rolls"
+    ],
+    "spider": [
+      "Silk Slug Spider"
+    ],
+    "spiderbound": [
+      "Spiderbound Shard"
+    ],
+    "spire": [
+      "Prismatic Viewing Spire"
+    ],
+    "spirit": [
+      "Cotton Candy Spirits"
+    ],
+    "splash": [
+      "Splash Set"
+    ],
+    "spool": [
+      "Mohair Thread Spool"
+    ],
+    "squidoodle": [
+      "Ancient Squidoodle"
+    ],
+    "squishy": [
+      "Squishy Slime Mash"
+    ],
+    "stainless": [
+      "Stainless Eel"
+    ],
+    "starbound": [
+      "Starbound Ore"
+    ],
+    "starry": [
+      "Starry Butterberry Brisket",
+      "Starry Grilled Hotato Kielbasa",
+      "Starry Honey-Kissed Scarrot Chops",
+      "Starry Maple-Glazed Popberry Slabs",
+      "Starry Salt-Encrusted Grumpkin Skewers"
+    ],
+    "statue": [
+      "Statue Fountain",
+      "Waterland Statue"
+    ],
+    "stew": [
+      "Draconic Essence Searing Stew",
+      "Impossible Stew"
+    ],
+    "sticky": [
+      "Sticky Slimewood"
+    ],
+    "stone": [
+      "Bedrock Grinding Stone",
+      "Claricite Grinding Stone",
+      "Clayum Grinding Stone",
+      "Marbleite Grinding Stone",
+      "Mythrilite Grinding Stone"
+    ],
+    "stoneshaping": [
+      "Stoneshaping Speed Boost I",
+      "Stoneshaping Speed Boost II",
+      "Stoneshaping Speed Boost III",
+      "Stoneshaping Speed Boost IV"
+    ],
+    "stool": [
+      "Wooden Stool"
+    ],
+    "stormcloud": [
+      "Stormcloud Ray"
+    ],
+    "straining": [
+      "Straining Mesh"
+    ],
+    "streamer": [
+      "Speckled Streamer"
+    ],
+    "stroganoff": [
+      "Scarrot Stroganoff"
+    ],
+    "sturdy": [
+      "Sturdy Wool Rope"
+    ],
+    "submafin": [
+      "Yellow Submafin"
+    ],
+    "suit": [
+      "Full Black and White Suit"
+    ],
+    "sunbaked": [
+      "Sunbaked Horn Tip"
+    ],
+    "sundial": [
+      "Bedrock Sundial",
+      "Claricite Sundial",
+      "Clayum Sundial",
+      "Eclipsium Sundial",
+      "Marbleite Sundial"
+    ],
+    "sunhorn": [
+      "Sunhorn Frame Beam"
+    ],
+    "sweatpant": [
+      "Brown Sweatpants"
+    ],
+    "sweetfiber": [
+      "Sweetfiber Basket",
+      "Sweetfiber Fruit Mix"
+    ],
+    "tangy": [
+      "Tangy BBQ Sauce"
+    ],
+    "tart": [
+      "Grainbow Tart"
+    ],
+    "tato": [
+      "Tato Fruit"
+    ],
+    "telescope": [
+      "Adamaxium Telescope",
+      "Bronzenite Telescope",
+      "Copperite Telescope",
+      "Irontite Telescope",
+      "Unobtainium Telescope"
+    ],
+    "tempered": [
+      "Tempered Glass",
+      "Tempered Glass Bottle"
+    ],
+    "tent": [
+      "Blue Tent",
+      "Green Tent",
+      "Red Tent"
+    ],
+    "tequila": [
+      "Astracactus Tequila"
+    ],
+    "terra": [
+      "Terra Flower Seeds"
+    ],
+    "textile": [
+      "Textile Station Kit"
+    ],
+    "thousand": [
+      "Fish Finder Five Thousand"
+    ],
+    "thread": [
+      "Aether Thread"
+    ],
+    "throne": [
+      "Underwater Throne",
+      "Wooden Throne"
+    ],
+    "thunderstrike": [
+      "Thunderstrike Wrap"
+    ],
+    "timber": [
+      "Wool-Bound Timber"
+    ],
+    "timberwood": [
+      "Timberwood Log"
+    ],
+    "tinted": [
+      "Tinted Glass",
+      "Tinted Glass Bottle"
+    ],
+    "tiny": [
+      "Tiny Horn Flakes"
+    ],
+    "toddy": [
+      "Napricot Toddy"
+    ],
+    "tool": [
+      "Barrel of Tools"
+    ],
+    "traditional": [
+      "Traditional BBQ Sauce"
+    ],
+    "trash": [
+      "Trash Can"
+    ],
+    "treat": [
+      "Pet Treat"
+    ],
+    "tree": [
+      "Tree Ray"
+    ],
+    "triple": [
+      "Triple Fountain"
+    ],
+    "turkey": [
+      "Turkey Egg Powder"
+    ],
+    "turquoise": [
+      "Turquoise Couch"
+    ],
+    "ulta": [
+      "Ulta Roll"
+    ],
+    "underwater": [
+      "Underwater Throne"
+    ],
+    "unobtainium": [
+      "Unobtainium Ore"
+    ],
+    "valley": [
+      "Valley Pathways"
+    ],
+    "veggie": [
+      "Veggie Bacon"
+    ],
+    "veil": [
+      "Snuggle Veil"
+    ],
+    "verdant": [
+      "Verdant Soil"
+    ],
+    "villa": [
+      "Villa Shark"
+    ],
+    "vodka": [
+      "Yarnyam Vodka"
+    ],
+    "volatile": [
+      "Volatile Yolk Compound"
+    ],
+    "watcher": [
+      "Watcher Ray"
+    ],
+    "waterland": [
+      "Waterland Statue"
+    ],
+    "wavelength": [
+      "Wavelength Roll"
+    ],
+    "weave": [
+      "Blanket Weave",
+      "Dragonthread Weave"
+    ],
+    "weifish": [
+      "Jelly Milky Weifish"
+    ],
+    "wheel": [
+      "Borebranch Wheel",
+      "Craftbark Wheel",
+      "Hammeroot Wheel",
+      "Sawstump Wheel",
+      "Whittlewood Wheel"
+    ],
+    "whipped": [
+      "Whipped Cream"
+    ],
+    "whiskey": [
+      "Watermint Whiskey"
+    ],
+    "white": [
+      "White Colorpot"
+    ],
+    "whittlewood": [
+      "Whittlewood Log"
+    ],
+    "wiggly": [
+      "Wiggly Fluppy Nigiri"
+    ],
+    "wine": [
+      "Blue Grumpkin Wine",
+      "Encumber Wine",
+      "Popberry Wine",
+      "Scarrot Wine"
+    ],
+    "winery": [
+      "Winery Speed Boost I",
+      "Winery Speed Boost II",
+      "Winery Speed Boost III",
+      "Winery Speed Boost IV"
+    ],
+    "wing": [
+      "Baby Bee Wings",
+      "Baby Pig Wings"
+    ],
+    "winged": [
+      "Winged Storage Chest"
+    ],
+    "wooden": [
+      "Wooden Bench",
+      "Wooden Stool",
+      "Wooden Throne"
+    ],
+    "woodworking": [
+      "Woodworking Speed Boost I",
+      "Woodworking Speed Boost II",
+      "Woodworking Speed Boost III",
+      "Woodworking Speed Boost IV"
+    ],
+    "wool": [
+      "Knotted Wool",
+      "Wool Wad"
+    ],
+    "woolen": [
+      "Woolen Thread"
+    ],
+    "woolslime": [
+      "Woolslime Storage Chest"
+    ],
+    "woolyweed": [
+      "Woolyweed Seeds"
+    ],
+    "wrap": [
+      "Aero-Dynamic Wrap",
+      "Celestial Wrap",
+      "Gamma Wrap",
+      "Thunderstrike Wrap"
+    ],
+    "yellow": [
+      "Yellow Submafin"
+    ],
+    "yield": [
+      "Yield Reactor"
+    ]
+  }
+}

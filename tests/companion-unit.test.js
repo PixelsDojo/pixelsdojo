@@ -22,8 +22,11 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 var files = fs.readdirSync(SRC_DIR).filter(function(f) { return /\.test\.ts$/.test(f); }).sort();
 
-test('companion unit tests were carried over (7 files)', function() {
-  assert.strictEqual(files.length, 7, files.join(', '));
+test('companion unit tests were carried over (the 7 from pixels-assistant, plus any added here)', function() {
+  assert.ok(files.length >= 7, files.join(', '));
+  ['catalogPage', 'coinStrategyFilters', 'craftingHaveCounts', 'honeySource', 'inventoryPhrasing', 'marketDemand', 'taskboardExtraction'].forEach(function(n) {
+    assert.ok(files.indexOf(n + '.test.ts') !== -1, n + '.test.ts is missing');
+  });
 });
 
 files.forEach(function(file) {

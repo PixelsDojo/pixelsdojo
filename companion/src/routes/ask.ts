@@ -5703,9 +5703,9 @@ router.post("/ask", async (req: Request, res: Response) => {
     console.log("=== PLAYER CONTEXT SECTION (isolated) ===");
     console.log(formatContext(ctx) ?? "(empty — no player context resolved)");
     console.log("=== END PLAYER CONTEXT SECTION ===");
-    console.log("=== FULL PROMPT SENT TO OLLAMA ===");
+    console.log("=== FULL PROMPT SENT TO THE LLM ===");
     console.log(prompt);
-    console.log("=== END FULL PROMPT SENT TO OLLAMA ===");
+    console.log("=== END FULL PROMPT SENT TO THE LLM ===");
   }
 
   const isStrategyLlm = SKILL_BALANCE_RE.test(cleanQuestion) &&
@@ -5840,107 +5840,7 @@ router.post("/ask", async (req: Request, res: Response) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// GET /api/debug/llm-health — tests each provider and reports ok/fail + latency
-// Protected by ?key= query param (DEBUG_KEY env var — disabled if unset).
-// ---------------------------------------------------------------------------
-
-router.get("/api/debug/llm-health", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
-    res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
-    return;
-  }
-
-  const probe = "Reply with the word ok";
-  type HealthResult = { ok: boolean; model?: string; reply?: string; latencyMs?: number; error?: string; models?: string[] };
-  const results: Record<string, HealthResult> = {};
-
-  const { resolveGroqModel, resolveGeminiFlashModel, getGroqChatModels } = await import("../services/llm");
-
-  // Groq
-  {
-    const t0 = Date.now();
-    try {
-      const apiKey = process.env.GROQ_API_KEY;
-      if (!apiKey) throw new Error("GROQ_API_KEY not set");
-
-      // resolveGroqModel handles exclusion filtering and caching
-      const model = await resolveGroqModel(apiKey);
-      if (!model) throw new Error("no suitable chat model found in Groq model list");
-
-      const chatUrl = "https://api.groq.com/openai/v1/chat/completions";
-      const resp = await fetch(chatUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
-        body: JSON.stringify({ model, messages: [{ role: "user", content: probe }], max_tokens: 10, temperature: 0 }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (resp.status === 429) throw new Error("rate limit (429)");
-      if (!resp.ok) {
-        const snippet = (await resp.text().catch(() => "")).slice(0, 300);
-        throw new Error(`HTTP ${resp.status} body=${snippet}`);
-      }
-      const body = await resp.json() as { choices?: Array<{ message?: { content?: string } }> };
-      const reply = (body?.choices?.[0]?.message?.content ?? "").trim();
-      if (!reply) throw new Error("empty reply from model");
-      results.groq = { ok: true, model: `groq/${model}`, reply, latencyMs: Date.now() - t0, models: getGroqChatModels() };
-      console.log(`[llm-health] groq ok ${Date.now() - t0}ms model=${model} reply="${reply}"`);
-    } catch (err) {
-      results.groq = { ok: false, error: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - t0 };
-    }
-  }
-
-  // Gemini — resolveGeminiFlashModel tests candidates internally; use its verified model
-  {
-    const t0 = Date.now();
-    try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) throw new Error("GEMINI_API_KEY not set");
-
-      // This runs test calls internally and returns the first working model
-      const model = await resolveGeminiFlashModel(apiKey);
-
-      const gemUrl = `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${apiKey}`;
-      const resp = await fetch(gemUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: probe }] }], generationConfig: { maxOutputTokens: 10, temperature: 0 } }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (resp.status === 429) throw new Error("rate limit (429)");
-      if (!resp.ok) {
-        const snippet = (await resp.text().catch(() => "")).slice(0, 300);
-        throw new Error(`HTTP ${resp.status} body=${snippet}`);
-      }
-      const body = await resp.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-      const reply = (body?.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim();
-      if (!reply) throw new Error("empty reply from model");
-      results.gemini = { ok: true, model: `gemini/${model}`, reply, latencyMs: Date.now() - t0 };
-      console.log(`[llm-health] gemini ok ${Date.now() - t0}ms model=${model} reply="${reply}"`);
-    } catch (err) {
-      results.gemini = { ok: false, error: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - t0 };
-    }
-  }
-
-  // Local (Ollama)
-  {
-    const t0 = Date.now();
-    try {
-      const { askOllama: _askOllama } = await import("../services/ollama");
-      const reply = (await _askOllama(probe, { numPredict: 10 })).trim();
-      if (!reply) throw new Error("empty reply from local model");
-      const model = process.env.OLLAMA_MODEL ?? "qwen2.5:3b";
-      results.local = { ok: true, model: `local/${model}`, reply, latencyMs: Date.now() - t0 };
-      console.log(`[llm-health] local ok ${Date.now() - t0}ms reply="${reply}"`);
-    } catch (err) {
-      results.local = { ok: false, error: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - t0 };
-    }
-  }
-
-  const chain = (process.env.LLM_PROVIDER ?? "auto").toLowerCase().trim();
-  res.json({ chain, results, checkedAt: new Date().toISOString() });
-});
+// (GET /api/debug/llm-health and the status page /api/debug/llm live in llmStatus.ts)
 
 // ---------------------------------------------------------------------------
 // GET /api/debug/prompt-config  — full prompt config dump for inspection

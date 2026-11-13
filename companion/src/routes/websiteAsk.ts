@@ -1,8 +1,14 @@
 import { Router, Request, Response } from "express";
-import { db, WikiEntry, countCatalogRows, getCatalogRow, getCatalogRowsByDisplayName, getMarketPrice } from "../db/database";
+import { CatalogRow, countCatalogRows, getCatalogRow, getCatalogRowsByDisplayName } from "../db/database";
 import { askLLM, LLMUnavailableError } from "../services/llm";
 import { rebuildCatalogIfNeeded, fuzzyResolveName, fuzzyResolveNameStrict, generateFastAnswer } from "../services/gameCatalog";
 import { guardJob } from "../services/guard";
+import { normalizeText } from "../services/text";
+import { findAliasInQuestion } from "../services/aliases";
+import {
+  Intent, KnowledgeHit, detectIntent, findItemByNameInQuestion, findItemsByWord, knownItemNames, searchKnowledge, usedInSentence,
+} from "../services/knowledge";
+import { validateRephrase } from "../services/rephraseValidator";
 
 const router = Router();
 
@@ -26,12 +32,13 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-setInterval(guardJob("website-ask:rate-limit-cleanup", () => {
+const rateLimitCleanup = setInterval(guardJob("website-ask:rate-limit-cleanup", () => {
   const now = Date.now();
   for (const [k, v] of ipWindows) {
     if (now > v.resetAt) ipWindows.delete(k);
   }
 }), WINDOW_MS);
+rateLimitCleanup.unref();   // housekeeping must never keep a process alive
 
 // ---------------------------------------------------------------------------
 // Personal / in-game-only query detection
@@ -158,37 +165,6 @@ const CURRENCY_RE =
   /\b(?:coins?|pixels?|buoy[\s_]bucks?|earn(?:ing)?|income|currency|currencies|convert|exchange)\b/i;
 
 // ---------------------------------------------------------------------------
-// Wiki search
-// ---------------------------------------------------------------------------
-
-function extractKeywords(q: string): string[] {
-  return [
-    ...new Set(
-      q.toLowerCase()
-        .split(/\s+/)
-        .map((w) => w.replace(/[^a-z0-9]/g, ""))
-        .filter((w) => w.length >= 3),
-    ),
-  ];
-}
-
-function searchWiki(keywords: string[]): WikiEntry[] {
-  if (!keywords.length) return [];
-  const clauses = keywords.map(() => "(topic LIKE ? OR content LIKE ?)").join(" OR ");
-  const params  = keywords.flatMap((kw) => [`%${kw}%`, `%${kw}%`]);
-  const matches = db
-    .prepare<unknown[], WikiEntry>(`SELECT * FROM wiki_entries WHERE ${clauses}`)
-    .all(...params);
-  const scored = matches.map((e) => {
-    const hay   = `${e.topic} ${e.content}`.toLowerCase();
-    const score = keywords.filter((kw) => hay.includes(kw)).length;
-    return { e, score };
-  });
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 2).map((x) => x.e);
-}
-
-// ---------------------------------------------------------------------------
 // Catalog helpers
 // ---------------------------------------------------------------------------
 
@@ -221,125 +197,299 @@ function lookupSynonymExpansion(candidate: string, q: string): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Core handler — exported for in-process testing from the debug page
+// Answer building. Code works out every fact; the model (when there is one)
+// only phrases text that code already wrote, and its reply is checked against
+// those facts before anyone sees it.
 // ---------------------------------------------------------------------------
 
-export async function handleWebsiteQuestion(question: string): Promise<string> {
+const WARMING =
+  "Pixin is still warming up — please ask again in a few seconds.";
+
+export interface WebsiteAnswer {
+  answer: string;
+  mode:   "code" | "llm" | "cache" | "redirect" | "fallback" | "warming";
+  model?: string;
+  ms:     number;
+}
+
+const BUDGET_MS = (() => {
+  const n = parseInt(process.env.WEBSITE_ASK_BUDGET_MS ?? "", 10);
+  return Number.isFinite(n) && n >= 500 ? n : 4500;   // the site gives up at 6 s
+})();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => { const t = setTimeout(resolve, ms); if (t.unref) t.unref(); });
+}
+
+// --- repeat-question cache (only phrased answers; never the "model is down" case) ---
+const CACHE_TTL_MS = 6 * 60 * 60_000;
+const CACHE_MAX = 500;
+const answerCache = new Map<string, { answer: string; model: string; at: number }>();
+const stats = { requests: 0, cacheHits: 0, llmAnswers: 0, codeAnswers: 0, fallbacks: 0, llmRejected: 0 };
+
+function cacheKey(q: string): string { return normalizeText(q); }
+function cacheGet(q: string): { answer: string; model: string } | null {
+  const k = cacheKey(q);
+  const e = answerCache.get(k);
+  if (!e) return null;
+  if (Date.now() - e.at > CACHE_TTL_MS) { answerCache.delete(k); return null; }
+  return e;
+}
+function cacheSet(q: string, answer: string, model: string): void {
+  if (answerCache.size >= CACHE_MAX) {
+    const oldest = answerCache.keys().next().value;
+    if (oldest !== undefined) answerCache.delete(oldest);
+  }
+  answerCache.set(cacheKey(q), { answer, model, at: Date.now() });
+}
+
+export function websiteAskStats(): Record<string, number> {
+  return { ...stats, cached: answerCache.size };
+}
+export function _resetWebsiteAskForTests(): void {
+  answerCache.clear();
+  for (const k of Object.keys(stats)) (stats as Record<string, number>)[k] = 0;
+}
+
+// --- item answers (code only) ---
+
+const MAX_LISTED_ITEMS = 6;
+
+function itemFact(row: CatalogRow, q: string, intent: Intent): string {
+  if (intent === "usedFor") {
+    const used = usedInSentence(row);
+    const source = generateFastAnswer(row, "where do I get " + row.display_name) ?? "";
+    if (used) return [used, source].filter(Boolean).join("\n");
+  }
+  return generateFastAnswer(row, q) ?? generateFastAnswer(row, row.display_name) ?? "";
+}
+
+function answerForRows(rows: CatalogRow[], q: string, intent: Intent): string {
+  const lines: string[] = [];
+  for (const r of rows.slice(0, MAX_LISTED_ITEMS)) {
+    const f = itemFact(r, q, intent);
+    if (f && !lines.includes(f)) lines.push(f);
+  }
+  if (lines.length === 0) return "";
+  if (lines.length === 1 && rows.length === 1) return lines[0];
+  let out = "There are " + rows.length + " matching items:\n" + lines.join("\n");
+  if (rows.length > MAX_LISTED_ITEMS) {
+    out += "\n…and " + (rows.length - MAX_LISTED_ITEMS) + " more: " +
+      rows.slice(MAX_LISTED_ITEMS, MAX_LISTED_ITEMS + 8).map((r) => r.display_name).join(", ") + ".";
+  }
+  return out;
+}
+
+// --- knowledge (guides / wiki / tips) answers ---
+
+const HARD_RE =
+  /\b(?:worth|better|best|compare|comparison|versus|vs|difference|should\s+i|why|strategy|recommend|pros|cons|is\s+it\s+good|advice|optimi[sz]e|efficient|profit|income)\b/i;
+
+function isHardQuestion(q: string, hits: KnowledgeHit[], facts: string): boolean {
+  if (HARD_RE.test(q)) return true;
+  if (hits.length >= 2 && hits[0].id !== hits[1].id && hits[1].strong) return true;
+  return facts.length > 1500;
+}
+
+function trimText(s: string, max: number): string {
+  const t = s.trim();
+  return t.length <= max ? t : t.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
+
+// Code-written answer from a guide/wiki entry: its first sentences. Used when no
+// model is available, when the model is too slow, and when its reply fails the check.
+function summaryOf(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  const sentences = flat.split(/(?<=[.!?])\s+/);
+  let out = "";
+  for (const s of sentences) {
+    if (out && (out + " " + s).length > 520) break;
+    out = out ? out + " " + s : s;
+    if (out.length >= 300) break;
+  }
+  return trimText(out || flat, 560);
+}
+
+const FORBIDDEN_CLAIM_RES: RegExp[] = [
+  /merchant\s+ships/i,
+  /coins?\b.{0,40}\b(?:convert|exchange)\w*\b.{0,20}\bpixels?\b/i,
+];
+
+// Is the model's reply safe to show? It may rephrase and shorten, but it may not
+// add numbers, item names or claims that the code's facts do not contain.
+export function checkRephrase(facts: string, reply: string, confident: boolean): { ok: boolean; text: string; why?: string } {
+  let text = reply.replace(/\r/g, "").replace(/[*`#]+/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  text = text.replace(/^(?:hi\s+(?:there)?!?\s*|welcome\s+to\s+pixels[^!]*!?\s*)/i, "").trim();
+  if (!text) return { ok: false, text, why: "empty" };
+  if (text.length > 900) return { ok: false, text, why: "too long" };
+  if (/https?:\/\//i.test(text) && !/pixelsdojo\.xyz/i.test(text)) return { ok: false, text, why: "foreign link" };
+  if (confident && /i'?m not sure about that one/i.test(text)) return { ok: false, text, why: "refused despite facts" };
+  for (const re of FORBIDDEN_CLAIM_RES) if (re.test(text) && !re.test(facts)) return { ok: false, text, why: "forbidden claim" };
+  const v = validateRephrase(facts, text, knownItemNames());
+  // Summaries may leave facts out; they may not add any.
+  if (v.extraNumbers.length || v.extraNames.length || v.inventedReason) {
+    return { ok: false, text, why: "added facts" };
+  }
+  return { ok: true, text };
+}
+
+async function phraseKnowledge(
+  q: string, hits: KnowledgeHit[], extra: string, deadline: number,
+): Promise<{ answer: string; mode: "llm" | "code"; model?: string }> {
+  const blocks = hits.map((h) => "[" + h.source + ": " + h.title + "]\n" + trimText(h.text, 1400));
+  if (extra) blocks.push(extra);
+  const facts = blocks.join("\n\n---\n");
+  const confident = hits.some((h) => h.strong);
+  const codeAnswer = hits.length ? summaryOf(hits[0].text) : "";
+
+  const prompt = [
+    PIXIN_INTRO, "", STANDING_INSTRUCTIONS, "", "---", "Knowledge base:", facts, "---", "", "Question: " + q,
+  ].join("\n");
+
+  try {
+    const r = await askLLM(prompt, {
+      numPredict: 300,
+      tier: isHardQuestion(q, hits, facts) ? "strong" : "fast",
+      deadlineAt: deadline,
+    });
+    const checked = checkRephrase(facts, r.text, confident);
+    if (checked.ok) return { answer: checked.text, mode: "llm", model: r.model };
+    stats.llmRejected++;
+    console.warn("[website-ask] model reply rejected (" + checked.why + ") — using the code-written answer");
+  } catch (err) {
+    if (!(err instanceof LLMUnavailableError)) throw err;
+  }
+  if (codeAnswer) return { answer: codeAnswer, mode: "code" };
+  return { answer: WIKI_FALLBACK, mode: "code" };
+}
+
+// ---------------------------------------------------------------------------
+// Core handler — exported for in-process testing and the debug page
+// ---------------------------------------------------------------------------
+
+export async function handleWebsiteQuestionDetailed(question: string, opts?: { budgetMs?: number }): Promise<WebsiteAnswer> {
+  const t0 = Date.now();
+  const deadline = t0 + (opts?.budgetMs ?? BUDGET_MS);
+  stats.requests++;
+  const done = (answer: string, mode: WebsiteAnswer["mode"], model?: string): WebsiteAnswer => {
+    if (mode === "code") stats.codeAnswers++;
+    else if (mode === "llm") stats.llmAnswers++;
+    else if (mode === "fallback") stats.fallbacks++;
+    return { answer, mode, model, ms: Date.now() - t0 };
+  };
+
   const q = question.trim().slice(0, 500);
-  if (!q) return WIKI_FALLBACK;
+  if (!q) return done(WIKI_FALLBACK, "fallback");
 
   // Personal / in-game-only queries → companion redirect
-  if (PERSONAL_RE.test(q)) return COMPANION_REDIRECT;
+  if (PERSONAL_RE.test(q)) return done(COMPANION_REDIRECT, "redirect");
 
-  // Detect skill/topic category first — skill-specific queries (e.g. "how do I start mining")
+  // Skill/topic category first — skill-specific queries (e.g. "how do I start mining")
   // must not be swallowed by the beginner check below.
   const topicCategory = detectTopicCategory(q);
 
   // Beginner / new-player questions → code-written ladder (links added by pixelsdojo /api/chat)
-  if (!topicCategory && BEGINNER_RE.test(q)) {
-    return BEGINNER_GUIDE;
-  }
+  if (!topicCategory && BEGINNER_RE.test(q)) return done(BEGINNER_GUIDE, "code");
 
   // Mining-starter questions → code-written guide
-  if (topicCategory === "mining" && MINING_STARTER_RE.test(q)) {
-    return MINING_GUIDE;
+  if (topicCategory === "mining" && MINING_STARTER_RE.test(q)) return done(MINING_GUIDE, "code");
+
+  const cached = cacheGet(q);
+  if (cached) { stats.cacheHits++; return done(cached.answer, "cache", cached.model); }
+
+  // First request after a fresh start: give the catalog a moment, never hold the visitor
+  if (countCatalogRows() === 0) {
+    await Promise.race([rebuildCatalogIfNeeded().catch(() => undefined), sleep(2500)]);
+    if (countCatalogRows() === 0) return done(WARMING, "warming");
   }
 
-  if (countCatalogRows() === 0) await rebuildCatalogIfNeeded();
-
-  // Try catalog fast path
+  const intent = detectIntent(q);
   const itemCandidate = extractItemQuery(q);
-  let catalogSection = "";
 
-  // Synonym expansion: single-word queries that can't fuzzy-match multi-word catalog names
+  // 1) Tier / family words that need several answers ("tree kit", "soil", "mine kit")
   if (itemCandidate.length >= 2) {
     const synonymAnswer = lookupSynonymExpansion(itemCandidate, q);
-    if (synonymAnswer) return synonymAnswer;
+    if (synonymAnswer) return done(synonymAnswer, "code");
   }
 
+  // 2) The question names an item exactly ("what is Clayum Matrix for", "how do I make a popberry pie")
+  let rows: CatalogRow[] = [];
   if (itemCandidate.length >= 2) {
-    // Priority: 1) exact display-name, 2) strict full-name fuzzy (typos only),
-    // 3) word-level fuzzy only for multi-word queries (avoids "glass" → "Adamaxium Magnifying Glass")
+    const exactRows = getCatalogRowsByDisplayName(itemCandidate).filter((r) => r.category !== null);
+    if (exactRows.length) rows = [exactRows[0]];
+  }
+  if (rows.length === 0) rows = findItemByNameInQuestion(q).filter((r) => r.category !== null);
+
+  const itemAnswer = (rs: CatalogRow[]): string => answerForRows(rs, q, intent);
+  if (rows.length) {
+    const a = itemAnswer(rows);
+    if (a) return done(a, "code");
+  }
+
+  // Guides, wiki entries and tips that really match (never matched on common words)
+  const kb = searchKnowledge(q);
+  const kbStrong = kb.length > 0 && kb[0].strong;
+
+  // 3) Plain "what is / how does" questions about a guide topic ("VIP", "energy", "taskboard")
+  if (kbStrong && (intent === "other" || intent === "about")) {
+    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
+    return done(r.answer, r.mode, r.model);
+  }
+
+  // 4) Player words from static/aliases.json ("iron ore", "planks", "Clayum")
+  const alias = findAliasInQuestion(normalizeText(q));
+  if (alias) {
+    const a = itemAnswer(alias.rows);
+    if (a) return done(a, "code");
+  }
+
+  // 5) Typos: whole-name fuzzy match (and word-level fuzzy for longer names)
+  if (itemCandidate.length >= 2) {
     let matchItemId: string | null = null;
-    const exactRows = getCatalogRowsByDisplayName(itemCandidate);
-    if (exactRows.length > 0) {
-      matchItemId = exactRows[0].item_id;
-    } else {
-      const strict = fuzzyResolveNameStrict(itemCandidate, 1);
-      if (strict) {
-        matchItemId = strict.itemId;
-      } else if (itemCandidate.split(/\s+/).length >= 2) {
-        const loose = fuzzyResolveName(itemCandidate, 2);
-        if (loose) matchItemId = loose.itemId;
-      }
+    const strict = fuzzyResolveNameStrict(itemCandidate, 1);
+    if (strict) matchItemId = strict.itemId;
+    else if (itemCandidate.split(/\s+/).length >= 2) {
+      const loose = fuzzyResolveName(itemCandidate, 2);
+      if (loose) matchItemId = loose.itemId;
     }
     if (matchItemId) {
       const row = getCatalogRow(matchItemId);
-      // Skip unclassified internal items (category null) — they return unhelpful
-      // "I haven't classified this item" messages (e.g. decorative "Land Tree 1")
       if (row && row.category !== null) {
-        // generateFastAnswer handles recipe, source, grow time, level questions
-        const fast = generateFastAnswer(row, q);
-        if (fast) return fast;
-
-        // Build catalog context section for LLM
-        let ctx = `Item: ${row.display_name}`;
-        if (row.category) ctx += ` (category: ${row.category})`;
-        if (row.skill && row.level_required) ctx += `. Requires ${row.skill} level ${row.level_required}`;
-        if (row.recipe_inputs) {
-          try {
-            const inputs = JSON.parse(row.recipe_inputs) as Array<{ name: string; qty: number }>;
-            ctx += `. Recipe: ${inputs.map((i) => `${i.qty}× ${i.name}`).join(", ")}`;
-            if (row.recipe_station) ctx += ` at ${row.recipe_station}`;
-          } catch { /* ignore */ }
-        }
-        if (row.grow_time_minutes) ctx += `. Grow time: ${row.grow_time_minutes} min`;
-        const mp = getMarketPrice(row.item_id);
-        if (mp && mp.min_price > 0) ctx += `. Market price: ~${mp.min_price.toLocaleString()} coins`;
-        catalogSection = ctx;
+        const a = itemAnswer([row]);
+        if (a) return done(a, "code");
       }
     }
   }
 
-  // Wiki search
-  const keywords    = extractKeywords(q);
-  const wikiEntries = searchWiki(keywords);
-  const wikiSection = wikiEntries.map((e) => `[topic: ${e.topic}]\n${e.content}`).join("\n\n");
-
-  const isCurrencyQ     = CURRENCY_RE.test(q);
-  const currencySection = isCurrencyQ ? `\n\nCurrency flows:\n${CURRENCY_FLOWS}` : "";
-
-  const knowledgeSection = [catalogSection, wikiSection].filter(Boolean).join("\n\n---\n");
-  // Currency questions always reach the LLM even when no catalog/wiki match
-  if (!knowledgeSection && !isCurrencyQ) return WIKI_FALLBACK;
-
-  const prompt = [
-    PIXIN_INTRO,
-    "",
-    STANDING_INSTRUCTIONS,
-    "",
-    "---",
-    "Knowledge base:",
-    knowledgeSection,
-    currencySection,
-    "---",
-    "",
-    `Question: ${q}`,
-  ].join("\n");
-
-  try {
-    const llmResult = await askLLM(prompt, { numPredict: 300 });
-    const answer = llmResult.text.trim();
-    if (!answer) return WIKI_FALLBACK;
-    // Strip greeting-then-not-sure pattern: "Hi there! ... I'm not sure" → just the not-sure line
-    const greetingStripped = answer.replace(/^(?:hi\s+(?:there)?!?\s*|welcome\s+to\s+pixels[^!]*!?\s*)/i, "");
-    return greetingStripped;
-  } catch (err) {
-    if (err instanceof LLMUnavailableError) {
-      return "My apologies, I cannot think clearly right now.";
-    }
-    throw err;
+  // 6) A guide/wiki entry matches strongly even though the wording was "how do I get …"
+  if (kbStrong) {
+    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
+    return done(r.answer, r.mode, r.model);
   }
+
+  // 7) A rare word that sits inside a few item names ("bread", "flour")
+  const byWord = findItemsByWord(q);
+  if (byWord) {
+    const a = itemAnswer(byWord.rows);
+    if (a) return done(a, "code");
+  }
+
+  // 8) Weaker guide/wiki matches, and currency questions (always answered from the canonical flows)
+  const isCurrencyQ = CURRENCY_RE.test(q);
+  if (kb.length || isCurrencyQ) {
+    const r = await phraseKnowledge(q, kb, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
+    return done(r.answer, r.mode, r.model);
+  }
+
+  // Nothing relevant found: say so — never hand the model unrelated text
+  return done(WIKI_FALLBACK, "fallback");
+}
+
+export async function handleWebsiteQuestion(question: string): Promise<string> {
+  return (await handleWebsiteQuestionDetailed(question)).answer;
 }
 
 // ---------------------------------------------------------------------------
@@ -369,8 +519,9 @@ router.post("/api/website-ask", async (req: Request, res: Response) => {
   }
 
   try {
-    const answer = await handleWebsiteQuestion(question);
-    res.json({ answer });
+    const r = await handleWebsiteQuestionDetailed(question);
+    console.log("[website-ask] mode=" + r.mode + (r.model ? " model=" + r.model : "") + " " + r.ms + "ms q=" + JSON.stringify(question.trim().slice(0, 80)));
+    res.json({ answer: r.answer });
   } catch (err) {
     console.error("[website-ask]", err);
     res.status(500).json({ error: "internal error" });

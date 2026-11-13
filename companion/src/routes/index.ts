@@ -15,6 +15,7 @@ import landReadyRouter from "./landReady";
 import seedTableRouter from "./seedTable";
 import unlockGuideRouter from "./unlockGuide";
 import websiteAskRouter from "./websiteAsk";
+import llmStatusRouter from "./llmStatus";
 
 const router = Router();
 
@@ -34,5 +35,6 @@ router.use(marketDataRouter);
 router.use(seedTableRouter);
 router.use(unlockGuideRouter);
 router.use(websiteAskRouter);
+router.use(llmStatusRouter);
 
 export default router;

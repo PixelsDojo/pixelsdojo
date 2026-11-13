@@ -1014,7 +1014,8 @@ export function generateFastAnswer(
   }
 
   // tool requirement
-  if (/\b(?:tool|shears|pickaxe|axe)\b/.test(q) && row.tool_type && row.tool_min_tier) {
+  // (not for the tool items themselves: "where do I get a Basic Axe" is a source question, answered below)
+  if (/\b(?:tool|shears|pickaxe|axe)\b/.test(q) && row.tool_type && row.tool_min_tier && row.category !== "tool") {
     return `${name} requires a ${row.tool_type} tier ${row.tool_min_tier} or better.`;
   }
 

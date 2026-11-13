@@ -1,0 +1,9 @@
+{
+  "_readme": "Language-model providers for Pixin. A provider is used when the environment variable named in keyEnv is set (set it in Railway; keys never go in this file). To add a provider that speaks the OpenAI chat format, add an entry with kind \"openai\" and its baseUrl. Optional per provider: \"include\" / \"exclude\" = lists of regular expressions matched against model ids (use them to pin or ban models after looking at the status page), \"maxCandidates\" = how many models to test per probe (default 8), \"freeOnly\" = only models that are free of charge (id ends in :free AND zero price). Model names are never listed here: at start-up and every 6 hours the site asks each provider which models it has, tests them, and keeps only those that answered correctly. LLM_PROVIDER=name1,name2 limits which providers are used.",
+  "providers": [
+    { "name": "groq",       "kind": "openai", "baseUrl": "https://api.groq.com/openai/v1",                    "keyEnv": "GROQ_API_KEY" },
+    { "name": "gemini",     "kind": "gemini", "baseUrl": "https://generativelanguage.googleapis.com/v1beta", "keyEnv": "GEMINI_API_KEY" },
+    { "name": "openrouter", "kind": "openai", "baseUrl": "https://openrouter.ai/api/v1",                      "keyEnv": "OPENROUTER_API_KEY", "freeOnly": true },
+    { "name": "nvidia",     "kind": "openai", "baseUrl": "https://integrate.api.nvidia.com/v1",               "keyEnv": "NVIDIA_API_KEY" }
+  ]
+}

@@ -204,7 +204,17 @@ async function safeCrawl(): Promise<void> {
   }
 }
 
+// The land crawler makes about 10,000 requests per pass to the Pixels server and is only
+// needed for the in-game companion's land search. It is OFF unless COMPANION_CRAWLER=true.
+export function crawlerEnabled(): boolean {
+  return (process.env.COMPANION_CRAWLER ?? "").trim().toLowerCase() === "true";
+}
+
 export function startCrawler(): void {
+  if (!crawlerEnabled()) {
+    console.log("[crawler] disabled (set COMPANION_CRAWLER=true to turn it on)");
+    return;
+  }
   console.log(
     `[crawler] scheduled — first run in 10 s, then every ${CRAWL_REPEAT_MS / 3_600_000} h`
   );

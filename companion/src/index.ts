@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import { createApp, createCompanionRouter } from "./app";
 import { startCrawler } from "./services/crawler";
+import { startProbeSchedule } from "./services/llmProbe";
 import { startLocaleRefresh } from "./services/gameLibrary";
 import { rebuildCatalogIfNeeded } from "./services/gameCatalog";
 import { loadStaticData } from "./db/database";
@@ -52,8 +53,10 @@ export function startCompanionJobs(): void {
   void runGuarded("wiki-seed", runSeed);
   // 2. Tips + guides from static/.
   void runGuarded("load-static-data", loadStaticData);
-  // 3. Land crawler (first run after 10 s, then every 4 h).
+  // 3. Land crawler (first run after 10 s, then every 4 h) — only when COMPANION_CRAWLER=true.
   void runGuarded("crawler:start", startCrawler);
+  // 3b. Language-model probe: list each provider's models, test them, keep the ones that pass (at start, then every 6 h).
+  void runGuarded("llm:probe-schedule", startProbeSchedule);
   // 4. Game locale (seed from file, then refresh every 24 h).
   void runGuarded("locale:start", startLocaleRefresh);
   // 5. Game catalog — on start-up, then every 24 h.
