@@ -1966,7 +1966,7 @@ function loadAnalytics() {
   .then(function(r) { return r.json(); })
   .then(function(data) {
     if (!data || data.error) {
-      el.innerHTML = '<div style="text-align:center;padding:3rem;"><p style="color:rgba(255,255,255,0.4);margin-bottom:1rem;">Analytics data endpoint not yet set up.</p><a href="/admin/analytics" target="_blank" class="btn-primary" style="text-decoration:none;">Open Analytics Page →</a></div>';
+      el.innerHTML = '<div style="text-align:center;padding:3rem;"><p style="color:rgba(255,255,255,0.4);margin-bottom:1rem;">Could not load analytics data.</p><a href="/admin/analytics" target="_blank" class="btn-primary" style="text-decoration:none;">Open Analytics Page →</a></div>';
       return;
     }
     renderAnalytics(el, data);
@@ -1974,6 +1974,14 @@ function loadAnalytics() {
   .catch(function() {
     el.innerHTML = '<div style="text-align:center;padding:3rem;"><a href="/admin/analytics" target="_blank" class="btn-primary" style="text-decoration:none;">Open Analytics Page →</a></div>';
   });
+}
+
+// Page paths, referrers and user fields come from visitors: always escape them
+// before they go into HTML.
+function escHtml(v) {
+  return String(v == null ? '' : v)
+    .split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;')
+    .split('"').join('&quot;').split("'").join('&#39;');
 }
 
 function statCard(label, val, color) {
@@ -1990,8 +1998,15 @@ function renderAnalytics(el, data) {
   var popular = data.popularPages  || [];
   var recent  = data.recentActivity || [];
   var daily   = data.dailyStats    || [];
+  var last30  = data.last30Stats   || {};
+  var refs    = data.topReferrers  || [];
+  var since   = data.trackingSince ? new Date(data.trackingSince).toLocaleDateString() : 'no visits recorded yet';
 
   el.innerHTML =
+    '<p style="color:#999;font-size:0.78rem;margin:0 0 1rem;">Tracking since <strong style="color:#ddd;">' + escHtml(since) + '</strong>' +
+      ' · Last 30 days: <strong style="color:#ddd;">' + Number(last30.last30Visitors||0).toLocaleString() + '</strong> visitors, ' +
+      '<strong style="color:#ddd;">' + Number(last30.last30PageViews||0).toLocaleString() + '</strong> page views' +
+      ' · Days are UTC. Admin visits are not counted.</p>' +
     '<div class="stats-grid">' +
       statCard('📅 Today Visitors', today.todayVisitors, '#41e114') +
       statCard('📅 Today Views', today.todayPageViews, '#41e114') +
@@ -2007,15 +2022,22 @@ function renderAnalytics(el, data) {
       '<div class="panel-box"><h3>Top Pages</h3>' +
         '<table class="data-table"><thead><tr><th>#</th><th>Page</th><th style="text-align:right;">Views</th></tr></thead><tbody>' +
         popular.slice(0,8).map(function(p,i) {
-          return '<tr><td>' + (i+1) + '</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + p.page_path + '">' + p.page_path + '</td><td style="text-align:right;"><strong>' + Number(p.views||0).toLocaleString() + '</strong></td></tr>';
+          return '<tr><td>' + (i+1) + '</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escHtml(p.page_path) + '">' + escHtml(p.page_path) + '</td><td style="text-align:right;"><strong>' + Number(p.views||0).toLocaleString() + '</strong></td></tr>';
         }).join('') +
         '</tbody></table>' +
       '</div>' +
     '</div>' +
+    '<div style="margin-top:1.25rem;" class="panel-box"><h3>Top Referrers (Last 30 Days)</h3>' +
+      (refs.length ? '<table class="data-table"><thead><tr><th>#</th><th>Where visitors came from</th><th style="text-align:right;">Visits</th></tr></thead><tbody>' +
+        refs.map(function(r,i) {
+          return '<tr><td>' + (i+1) + '</td><td>' + escHtml(r.referrer) + '</td><td style="text-align:right;"><strong>' + Number(r.visits||0).toLocaleString() + '</strong></td></tr>';
+        }).join('') +
+        '</tbody></table>' : '<p style="color:#888;font-size:0.82rem;margin:0;">No referrer data yet.</p>') +
+    '</div>' +
     '<div style="margin-top:1.25rem;" class="panel-box"><h3>Recent Activity</h3>' +
       '<div style="max-height:280px;overflow-y:auto;">' +
         recent.slice(0,15).map(function(a) {
-          return '<div class="activity-item"><strong>' + a.page_path + '</strong><div class="activity-time">' + new Date(a.created_at).toLocaleString() + '</div></div>';
+          return '<div class="activity-item"><strong>' + escHtml(a.page_path) + '</strong><div class="activity-time">' + new Date(a.created_at).toLocaleString() + '</div></div>';
         }).join('') +
       '</div></div>';
 
@@ -2024,7 +2046,7 @@ function renderAnalytics(el, data) {
     if (ctx) {
       new Chart(ctx.getContext('2d'), {
         type: 'line',
-        data: { labels: daily.map(function(d){ return d.date; }), datasets: [{ label: 'Page Views', data: daily.map(function(d){ return d.page_views; }), borderColor: '#00ffff', backgroundColor: 'rgba(0,255,255,0.08)', tension: 0.4, fill: true }] },
+        data: { labels: daily.map(function(d){ return d.date; }), datasets: [{ label: 'Page Views', data: daily.map(function(d){ return d.page_views; }), borderColor: '#00ffff', backgroundColor: 'rgba(0,255,255,0.08)', tension: 0.4, fill: true }, { label: 'Visitors', data: daily.map(function(d){ return d.visitors; }), borderColor: '#41e114', backgroundColor: 'rgba(65,225,20,0.08)', tension: 0.4, fill: false }] },
         options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#00ffff', font: { size: 10 } } } }, scales: { y: { beginAtZero: true, ticks: { color: '#bbb', font: { size: 10 } }, grid: { color: 'rgba(0,255,255,0.1)' } }, x: { ticks: { color: '#bbb', font: { size: 10 } }, grid: { color: 'rgba(0,255,255,0.1)' } } } }
       });
     }
@@ -2046,13 +2068,13 @@ function loadUsers() {
       '<thead><tr><th>ID</th><th>Username</th><th>Display Name</th><th>Email</th><th>Admin</th><th>Contributor</th><th>Action</th></tr></thead><tbody>';
     d.users.forEach(function(u) {
       html += '<tr>' +
-        '<td>' + u.id + '</td>' +
-        '<td style="color:var(--cyan);">' + u.username + '</td>' +
-        '<td>' + (u.display_name || u.username) + '</td>' +
-        '<td style="color:#aaa;">' + (u.email || 'N/A') + '</td>' +
+        '<td>' + Number(u.id) + '</td>' +
+        '<td style="color:var(--cyan);">' + escHtml(u.username) + '</td>' +
+        '<td>' + escHtml(u.display_name || u.username) + '</td>' +
+        '<td style="color:#aaa;">' + escHtml(u.email || 'N/A') + '</td>' +
         '<td style="color:' + (u.is_admin ? '#ff00ff' : '#555') + ';">' + (u.is_admin ? '✅' : '—') + '</td>' +
         '<td style="color:' + (u.is_contributor ? '#41e114' : '#555') + ';">' + (u.is_contributor ? '✅' : '—') + '</td>' +
-        '<td><form action="/admin/users/' + u.id + '/toggle-contributor" method="POST" style="display:inline;">' +
+        '<td><form action="/admin/users/' + Number(u.id) + '/toggle-contributor" method="POST" style="display:inline;">' +
           '<button type="submit" style="padding:0.3rem 0.75rem;border:none;border-radius:5px;cursor:pointer;font-weight:700;font-size:0.75rem;' +
             'background:' + (u.is_contributor ? 'rgba(255,68,68,0.2)' : 'rgba(65,225,20,0.2)') + ';' +
             'color:' + (u.is_contributor ? '#ff4444' : '#41e114') + ';">' +

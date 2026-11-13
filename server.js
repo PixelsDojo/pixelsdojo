@@ -22,6 +22,7 @@ const fs = require('fs');
 const db = require('./database.js');
 const merchRoutes     = require('./routes/merch');
 const companionRoutes = require('./routes/companion');
+const adminData       = require('./routes/admin-data');
 const newsRoutes      = require('./routes/news');
 
 // Security imports
@@ -1783,6 +1784,10 @@ app.get('/admin/analytics', requireAdmin, (req, res) => {
     }
   );
 });
+
+// Data for the Analytics and Users tabs of the admin dashboard (read-only JSON)
+app.get('/admin/analytics-data', requireAdmin, adminData.analyticsData);
+app.get('/admin/users-data',     requireAdmin, adminData.usersData);
 
 // ─── Admin dashboard ───
 app.get('/admin', requireAdmin, (req, res) => {
