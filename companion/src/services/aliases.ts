@@ -26,8 +26,9 @@ export interface AliasFile {
 }
 
 export interface AliasHit {
-  key:  string;          // the alias phrase that matched, e.g. "iron ore"
-  rows: CatalogRow[];    // real catalog rows it points at (usable ones only)
+  key:     string;       // the alias phrase that matched, e.g. "iron ore"
+  rows:    CatalogRow[]; // real catalog rows it points at (usable ones only)
+  curated: boolean;      // from the hand-edited "curated" part (true) or built from the catalog (false)
 }
 
 function aliasFilePath(): string {
@@ -35,7 +36,7 @@ function aliasFilePath(): string {
   return override && override.trim() !== "" ? path.resolve(override) : path.join(STATIC_DIR, "aliases.json");
 }
 
-let cache: { file: string; mtimeMs: number; map: Map<string, string[]>; sizeCurated: number; sizeGenerated: number } | null = null;
+let cache: { file: string; mtimeMs: number; map: Map<string, string[]>; curatedKeys: Set<string>; sizeCurated: number; sizeGenerated: number } | null = null;
 const warned = new Set<string>();
 
 function warnOnce(msg: string): void {
@@ -82,7 +83,7 @@ function loadMap(): Map<string, string[]> {
   const map = new Map<string, string[]>();
   for (const [k, v] of Object.entries(parsed.generated)) map.set(k, v);
   for (const [k, v] of Object.entries(parsed.curated)) map.set(k, v); // curated wins
-  cache = { file, mtimeMs, map, sizeCurated: Object.keys(parsed.curated).length, sizeGenerated: Object.keys(parsed.generated).length };
+  cache = { file, mtimeMs, map, curatedKeys: new Set(Object.keys(parsed.curated)), sizeCurated: Object.keys(parsed.curated).length, sizeGenerated: Object.keys(parsed.generated).length };
   return map;
 }
 
@@ -126,7 +127,7 @@ export function findAliasInQuestion(questionNormalized: string): AliasHit | null
   }
   if (bestKey === null) return null;
   const rows = resolveAlias(bestKey);
-  return rows.length ? { key: bestKey, rows } : null;
+  return rows.length ? { key: bestKey, rows, curated: !!cache && cache.curatedKeys.has(bestKey) } : null;
 }
 
 // All keys, for tests and the status page

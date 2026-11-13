@@ -76,6 +76,11 @@ const CASES: Case[] = [
   // energy: worked before (right wiki entry), now also from the guide
   { q: "how does energy work",                  has: ["energy"],                               label: "energy" },
   { q: "how do I get more energy",              has: ["energy"],                               label: "more energy" },
+  // guides asked as "how do I get ...": the guide, not a loosely related item
+  { q: "how do I get a fishing rod",            has: ["fishing rod"], hasNot: ["Fishing Speed Boost", "Fishing Pond"], label: "guide beats a fuzzy item guess: fishing rod" },
+  { q: "where do I get a farm charm",           has: ["discoverab"], hasNot: ["Needs Farming level"], label: "guide beats a fuzzy item guess: farm charm" },
+  { q: "how do I get reputation",               has: ["trust score"],                          label: "guide: reputation" },
+  { q: "how do I get VIP",                      has: ["VIP", "tier"],                          label: "guide: VIP asked as 'how do I get'" },
   // a bug found on the way: a tool item itself, asked as a source question
   { q: "where do I get a Basic Axe",            has: ["Basic Axe", "Woodwork Table"], hasNot: ["requires a axe tier"], label: "tool item source question" },
 ];
@@ -108,7 +113,9 @@ async function main() {
       if (rows.length === 0) { bad.push(key + " (no usable target)"); continue; }
       const r = await ask("where do I get " + key);
       const named = rows.some((row: any) => lower(r.answer).includes(lower(row.display_name)));
-      if (r.mode !== "code" || !named) bad.push(key + " -> " + r.mode + ": " + r.answer.slice(0, 60).replace(/\n/g, " "));
+      // a word that is also the name of a guide ("fishing") is answered by that guide
+      const guideTopic = knowledge.searchKnowledge("where do I get " + key).some((h: any) => h.strong);
+      if (r.mode !== "code" || (!named && !guideTopic)) bad.push(key + " -> " + r.mode + ": " + r.answer.slice(0, 60).replace(/\n/g, " "));
     }
     assert.strictEqual(bad.length, 0, bad.slice(0, 5).join(" | "));
   });
@@ -150,6 +157,15 @@ async function main() {
       assert.strictEqual(r.mode, "fallback", q + " -> " + r.mode + ": " + r.answer.slice(0, 60));
     }
     assert.strictEqual(llmCalls, 0, "the model was called for questions with no knowledge");
+  });
+
+  await test("a game question with no real match gets the honest wiki line, not a loosely related entry", async () => {
+    for (const q of ["how do I trade with other players", "how do I sell items", "how do I join a guild", "what is stacked app",
+                     "how do I get land", "how do I get a pet", "best crop for money"]) {
+      const r = await ask(q);
+      assert.strictEqual(r.mode, "fallback", q + " -> " + r.mode + ": " + r.answer.slice(0, 80));
+      assert.ok(/i'?m not sure about that one/i.test(r.answer), q);
+    }
   });
 
   await test("personal and beginner questions keep their old answers", async () => {

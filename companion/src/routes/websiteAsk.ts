@@ -335,12 +335,14 @@ export function checkRephrase(facts: string, reply: string, confident: boolean):
 
 async function phraseKnowledge(
   q: string, hits: KnowledgeHit[], extra: string, deadline: number,
-): Promise<{ answer: string; mode: "llm" | "code"; model?: string }> {
+): Promise<{ answer: string; mode: "llm" | "code" | "fallback"; model?: string }> {
   const blocks = hits.map((h) => "[" + h.source + ": " + h.title + "]\n" + trimText(h.text, 1400));
   if (extra) blocks.push(extra);
   const facts = blocks.join("\n\n---\n");
   const confident = hits.some((h) => h.strong);
-  const codeAnswer = hits.length ? summaryOf(hits[0].text) : "";
+  // Code's own answer only from an entry that really matches. A loosely related entry is shown
+  // only if a model judged it fit; with no model the honest answer is the wiki line.
+  const codeAnswer = confident ? summaryOf(hits[0].text) : "";
 
   const prompt = [
     PIXIN_INTRO, "", STANDING_INSTRUCTIONS, "", "---", "Knowledge base:", facts, "---", "", "Question: " + q,
@@ -353,14 +355,17 @@ async function phraseKnowledge(
       deadlineAt: deadline,
     });
     const checked = checkRephrase(facts, r.text, confident);
-    if (checked.ok) return { answer: checked.text, mode: "llm", model: r.model };
+    if (checked.ok) {
+      // a model that says it is not sure is a valid answer for a weak match, but not worth remembering
+      return { answer: checked.text, mode: /i'?m not sure about that one/i.test(checked.text) ? "fallback" : "llm", model: r.model };
+    }
     stats.llmRejected++;
     console.warn("[website-ask] model reply rejected (" + checked.why + ") — using the code-written answer");
   } catch (err) {
     if (!(err instanceof LLMUnavailableError)) throw err;
   }
   if (codeAnswer) return { answer: codeAnswer, mode: "code" };
-  return { answer: WIKI_FALLBACK, mode: "code" };
+  return { answer: WIKI_FALLBACK, mode: "fallback" };
 }
 
 // ---------------------------------------------------------------------------
@@ -438,14 +443,16 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   }
 
   // 4) Player words from static/aliases.json ("iron ore", "planks", "Clayum")
+  // (a word built from the catalog never overrides a guide that matches the question: "how do I get a fishing rod" is the Fishing guide, not fishing boosts)
   const alias = findAliasInQuestion(normalizeText(q));
-  if (alias) {
+  if (alias && (alias.curated || !kbStrong)) {
     const a = itemAnswer(alias.rows);
     if (a) return done(a, "code");
   }
 
-  // 5) Typos: whole-name fuzzy match (and word-level fuzzy for longer names)
-  if (itemCandidate.length >= 2) {
+  // 5) Typos: whole-name fuzzy match (and word-level fuzzy for longer names).
+  //    A guess, so a guide that matches the question outranks it.
+  if (!kbStrong && itemCandidate.length >= 2) {
     let matchItemId: string | null = null;
     const strict = fuzzyResolveNameStrict(itemCandidate, 1);
     if (strict) matchItemId = strict.itemId;
