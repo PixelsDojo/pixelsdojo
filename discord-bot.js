@@ -139,8 +139,8 @@ client.on('messageCreate', async (message) => {
       if (results.length === 0) {
         return message.reply(
           '🤔 I couldn\'t find any guides about that. Try:\n' +
-          '• Check our wiki: https://pixelsdojo-production.up.railway.app\n' +
-          '• Browse all guides: https://pixelsdojo-production.up.railway.app/all-posts\n' +
+          '• Check our wiki: https://www.pixelsdojo.xyz\n' +
+          '• Browse all guides: https://www.pixelsdojo.xyz/all-posts\n' +
           '• Ask in the community - someone might know!'
         );
       }
@@ -160,7 +160,7 @@ client.on('messageCreate', async (message) => {
         
         embed.addFields({
           name: `${index + 1}. ${page.title}`,
-          value: `${excerpt}\n[Read Guide](https://pixelsdojo-production.up.railway.app/pages/${page.slug})`,
+          value: `${excerpt}\n[Read Guide](https://www.pixelsdojo.xyz/pages/${page.slug})`,
           inline: false
         });
       });
@@ -235,7 +235,7 @@ async function announceNewArticle(articleData) {
         { name: '⚡ Difficulty', value: articleData.difficulty || 'Beginner', inline: true },
         { name: '✍️ Author', value: articleData.author || 'Pixels Dojo', inline: true }
       )
-      .setURL(`https://pixelsdojo-production.up.railway.app/pages/${articleData.slug}`)
+      .setURL(`https://www.pixelsdojo.xyz/pages/${articleData.slug}`)
       .setFooter({ text: 'Click the title to read the full guide!' })
       .setTimestamp();
     

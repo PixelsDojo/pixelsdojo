@@ -1,5 +1,5 @@
 # 🎮 Pixels Dojo Wiki
-🌐 **Live site:** https://pixelsdojo-production.up.railway.app
+🌐 **Live site:** https://www.pixelsdojo.xyz
 A beautiful, feature-rich community wiki for Pixels Online with NPC management, user authentication, and dynamic content.
 
 ![Pixels Dojo Banner](./public/images/banner_with_pixels_dojo_in_white.png)

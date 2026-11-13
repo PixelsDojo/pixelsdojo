@@ -252,7 +252,6 @@
     <button class="tab-btn"        id="tab-btn-analytics" onclick="switchTab('analytics')">📊 Analytics</button>
     <button class="tab-btn"        id="tab-btn-users"     onclick="switchTab('users')">👥 Users</button>
     <button class="tab-btn"        id="tab-btn-site"      onclick="switchTab('site')">📢 Site</button>
-    <button class="tab-btn"        id="tab-btn-rentals"   onclick="switchTab('rentals')">🎮 Rentals</button>
   </div>
 
   <!-- ═══ TAB: PAGES ═══ -->
@@ -622,70 +621,6 @@
     </div>
   </div>
 
-  <!-- ═══ TAB: RENTALS ═══ -->
-  <div class="tab-panel" id="tab-rentals">
-    <div class="section-hd">
-      <h2>🎮 Rental NFT Whitelist</h2>
-    </div>
-    <p style="color:rgba(255,255,255,0.45);font-size:0.82rem;line-height:1.7;margin-bottom:1.25rem;max-width:700px;">
-      Only NFTs from contracts listed here will appear in players' profile "Renting Out" tab.
-      Farm Lands and Pets are seeded automatically on first run.
-      Add new PFP collections here as they launch — they appear in profiles immediately.
-    </p>
-
-    <!-- ── Add contract form ── -->
-    <div style="background:rgba(0,255,255,0.04);border:1px solid rgba(0,255,255,0.15);border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;max-width:860px;">
-      <h3 style="color:var(--cyan);font-size:0.82rem;margin:0 0 1rem;">➕ Add Contract to Whitelist</h3>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.75rem;">
-        <div>
-          <label style="display:block;font-size:0.7rem;color:rgba(0,255,255,0.55);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Contract Address *</label>
-          <input id="wlContractAddr" type="text" placeholder="0x..."
-            style="width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(0,255,255,0.2);border-radius:8px;color:#fff;padding:0.6rem 0.8rem;font-family:monospace;font-size:0.78rem;box-sizing:border-box;outline:none;">
-        </div>
-        <div>
-          <label style="display:block;font-size:0.7rem;color:rgba(0,255,255,0.55);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Display Name *</label>
-          <input id="wlName" type="text" placeholder="e.g. Pixels Origin PFP"
-            style="width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(0,255,255,0.2);border-radius:8px;color:#fff;padding:0.6rem 0.8rem;font-family:'Share Tech Mono',monospace;font-size:0.82rem;box-sizing:border-box;outline:none;">
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:160px 1fr;gap:0.75rem;margin-bottom:1rem;">
-        <div>
-          <label style="display:block;font-size:0.7rem;color:rgba(0,255,255,0.55);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Asset Type *</label>
-          <select id="wlAssetType"
-            style="width:100%;background:rgba(0,0,0,0.4);border:1px solid rgba(0,255,255,0.2);border-radius:8px;color:#fff;padding:0.6rem 0.5rem;font-family:'Share Tech Mono',monospace;font-size:0.82rem;outline:none;cursor:pointer;">
-            <option value="land">🌾 Land</option>
-            <option value="pet">🐾 Pet</option>
-            <option value="pfp" selected>👤 PFP</option>
-            <option value="other">🎮 Other</option>
-          </select>
-        </div>
-        <div>
-          <label style="display:block;font-size:0.7rem;color:rgba(0,255,255,0.55);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.35rem;">Description (optional)</label>
-          <input id="wlDescription" type="text" placeholder="e.g. Official Pixels Origin PFP collection"
-            style="width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(0,255,255,0.2);border-radius:8px;color:#fff;padding:0.6rem 0.8rem;font-family:'Share Tech Mono',monospace;font-size:0.82rem;box-sizing:border-box;outline:none;">
-        </div>
-      </div>
-
-      <div style="display:flex;align-items:center;gap:0.75rem;">
-        <button onclick="adminWlAdd()" class="btn-primary">✅ Add to Whitelist</button>
-        <span id="wlAddMsg" style="font-size:0.78rem;font-family:'Share Tech Mono',monospace;"></span>
-      </div>
-    </div>
-
-    <!-- ── Current whitelist table ── -->
-    <div style="max-width:860px;">
-      <div class="section-hd" style="margin-bottom:0.75rem;">
-        <h3 style="margin:0;color:var(--cyan);font-size:0.88rem;">Current Whitelist</h3>
-        <button onclick="adminWlLoad()" class="btn-tool" style="font-size:0.75rem;">🔄 Refresh</button>
-      </div>
-      <div id="wlTableWrap">
-        <span style="color:rgba(255,255,255,0.25);font-size:0.82rem;">Loading whitelist…</span>
-      </div>
-    </div>
-  </div>
-
 </div><!-- /.admin-wrap -->
 
 <!-- ═══════════ MODALS ═══════════ -->
@@ -868,8 +803,7 @@ function showToast(msg, ok) {
 }
 
 // ── Tab switching ──────────────────────────────────────────────
-var TABS = ['pages','npcs','picks','products','discounts','orders','analytics','users','site','rentals'];
-var rentalsWlLoaded = false;
+var TABS = ['pages','npcs','picks','products','discounts','orders','analytics','users','site'];
 function switchTab(name) {
   TABS.forEach(function(t) {
     var btn   = document.getElementById('tab-btn-' + t);
@@ -884,7 +818,6 @@ function switchTab(name) {
   if (name === 'products'    && !productsLoaded)      { loadNftConfigs().then(function(){ loadProducts(); }); productsLoaded = true; }
   if (name === 'discounts'   && !discountsLoaded)     { loadDiscountCodes(); discountsLoaded  = true; }
   if (name === 'site'        && !announcementLoaded)  { loadAnnouncement(); }
-  if (name === 'rentals'     && !rentalsWlLoaded)     { adminWlLoad(); rentalsWlLoaded = true; }
 }
 
 // ── Modal helpers ──────────────────────────────────────────────
@@ -2344,159 +2277,6 @@ async function saveAnnouncement() {
   } catch(err) {
     status.style.color = '#ff5555';
     status.textContent = '❌ ' + err.message;
-  }
-}
-
-// ══════════════════════════════════════════════════════════════
-// RENTAL NFT WHITELIST — admin management functions
-// API routes: GET/POST /rental/api/admin/whitelist
-//             PATCH /rental/api/admin/whitelist/:id/toggle
-//             DELETE /rental/api/admin/whitelist/:id
-// ══════════════════════════════════════════════════════════════
-
-async function adminWlLoad() {
-  var wrap = document.getElementById('wlTableWrap');
-  if (!wrap) return;
-  wrap.innerHTML = '<span style="color:rgba(255,255,255,0.25);font-size:0.82rem;">Loading…</span>';
-  try {
-    var resp = await fetch('/rental/api/admin/whitelist');
-    var data = await resp.json();
-    if (!data.success) throw new Error(data.error);
-    var rows = data.whitelist || [];
-
-    if (!rows.length) {
-      wrap.innerHTML = '<p style="color:rgba(255,255,255,0.25);font-size:0.82rem;">No contracts whitelisted yet. Farm Lands and Pets are seeded automatically on first visit to the Rentals page.</p>';
-      return;
-    }
-
-    var typeEmoji = { land:'🌾', pet:'🐾', pfp:'👤', other:'🎮' };
-    var typeColour = {
-      land:  'rgba(65,225,20,0.12);border:1px solid rgba(65,225,20,0.25);color:#41e114',
-      pet:   'rgba(237,255,132,0.1);border:1px solid rgba(237,255,132,0.2);color:#edff84',
-      pfp:   'rgba(0,255,255,0.08);border:1px solid rgba(0,255,255,0.2);color:#00ffff',
-      other: 'rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.25);color:#c084fc'
-    };
-
-    var html = '<div style="overflow-x:auto;"><table class="data-table">' +
-      '<thead><tr>' +
-        '<th>Contract Address</th>' +
-        '<th>Name</th>' +
-        '<th>Type</th>' +
-        '<th>Description</th>' +
-        '<th>Status</th>' +
-        '<th>Actions</th>' +
-      '</tr></thead><tbody>';
-
-    rows.forEach(function(r) {
-      var tc  = typeColour[r.asset_type] || typeColour.other;
-      var em  = typeEmoji[r.asset_type]  || '🎮';
-      var activeLabel = r.is_active ? '<span style="color:#41e114;font-size:0.78rem;">● Active</span>' : '<span style="color:rgba(255,255,255,0.2);font-size:0.78rem;">○ Hidden</span>';
-      var toggleLabel = r.is_active ? 'Disable' : 'Enable';
-      var toggleBg    = r.is_active
-        ? 'background:rgba(65,225,20,0.1);border:1px solid rgba(65,225,20,0.3);color:#41e114;'
-        : 'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.35);';
-      var safeAddr = (r.contract_address || '').replace(/'/g, '');
-      var safeName = (r.name || '').replace(/'/g, '');
-
-      html += '<tr>' +
-        '<td><span style="font-family:monospace;font-size:0.72rem;color:rgba(0,255,255,0.7);">' + (r.contract_address || '—') + '</span></td>' +
-        '<td style="color:#fff;font-weight:600;">' + (r.name || '—') + '</td>' +
-        '<td><span style="display:inline-block;padding:0.18rem 0.55rem;border-radius:20px;font-size:0.6rem;font-weight:700;background:' + tc + ';">' + em + ' ' + (r.asset_type || 'other') + '</span></td>' +
-        '<td style="color:rgba(255,255,255,0.4);font-size:0.8rem;">' + (r.description || '—') + '</td>' +
-        '<td>' + activeLabel + '</td>' +
-        '<td style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
-          '<button class="btn-action" style="' + toggleBg + '" onclick="adminWlToggle(' + r.id + ', this)">' + toggleLabel + '</button>' +
-          '<button class="btn-action btn-delete" onclick="adminWlDelete(' + r.id + ', \'' + safeName + '\', this)">🗑️ Delete</button>' +
-        '</td>' +
-      '</tr>';
-    });
-
-    html += '</tbody></table></div>';
-    wrap.innerHTML = html;
-
-  } catch(e) {
-    wrap.innerHTML = '<p style="color:#ff6b6b;font-size:0.82rem;">Could not load whitelist: ' + (e.message || 'unknown error') + '</p>';
-  }
-}
-
-async function adminWlAdd() {
-  var addr  = (document.getElementById('wlContractAddr').value || '').trim().toLowerCase();
-  var name  = (document.getElementById('wlName').value || '').trim();
-  var type  = document.getElementById('wlAssetType').value;
-  var desc  = (document.getElementById('wlDescription').value || '').trim();
-  var msgEl = document.getElementById('wlAddMsg');
-
-  msgEl.style.color = 'rgba(255,255,255,0.4)';
-  msgEl.textContent = '';
-
-  if (!addr || addr.length !== 42 || addr.indexOf('0x') !== 0) {
-    msgEl.style.color = '#ff6b6b';
-    msgEl.textContent = '❌ Invalid address — must be 0x... (42 chars)';
-    return;
-  }
-  if (!name) {
-    msgEl.style.color = '#ff6b6b';
-    msgEl.textContent = '❌ Name is required';
-    return;
-  }
-
-  msgEl.textContent = 'Saving…';
-
-  try {
-    var resp = await fetch('/rental/api/admin/whitelist', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contract_address: addr, name: name, asset_type: type, description: desc })
-    });
-    var data = await resp.json();
-    if (!data.success) throw new Error(data.error);
-
-    msgEl.style.color = '#41e114';
-    msgEl.textContent = '✅ ' + (data.message || 'Saved!');
-
-    // Clear form fields
-    document.getElementById('wlContractAddr').value = '';
-    document.getElementById('wlName').value = '';
-    document.getElementById('wlDescription').value = '';
-    document.getElementById('wlAssetType').value = 'pfp';
-
-    // Reload the table after a short pause
-    setTimeout(function() { adminWlLoad(); msgEl.textContent = ''; }, 1000);
-
-  } catch(e) {
-    msgEl.style.color = '#ff6b6b';
-    msgEl.textContent = '❌ ' + (e.message || 'Could not save');
-  }
-}
-
-async function adminWlToggle(id, btn) {
-  btn.disabled = true;
-  var prev = btn.textContent;
-  btn.textContent = '…';
-  try {
-    var resp = await fetch('/rental/api/admin/whitelist/' + id + '/toggle', { method: 'PATCH' });
-    var data = await resp.json();
-    if (!data.success) throw new Error(data.error);
-    adminWlLoad();
-  } catch(e) {
-    btn.disabled = false;
-    btn.textContent = prev;
-    showToast('Toggle failed: ' + (e.message || 'unknown error'), false);
-  }
-}
-
-async function adminWlDelete(id, name, btn) {
-  if (!confirm('Remove "' + name + '" from the whitelist?\n\nThis hides these NFTs from all player profiles immediately.')) return;
-  btn.disabled = true;
-  try {
-    var resp = await fetch('/rental/api/admin/whitelist/' + id, { method: 'DELETE' });
-    var data = await resp.json();
-    if (!data.success) throw new Error(data.error);
-    showToast('Removed: ' + name, true);
-    adminWlLoad();
-  } catch(e) {
-    btn.disabled = false;
-    showToast('Delete failed: ' + (e.message || 'unknown error'), false);
   }
 }
 </script>

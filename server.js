@@ -21,7 +21,6 @@ const multer = require('multer');
 const fs = require('fs');
 const db = require('./database.js');
 const merchRoutes     = require('./routes/merch');
-const rentalRoutes    = require('./routes/rental');
 const companionRoutes = require('./routes/companion');
 const newsRoutes      = require('./routes/news');
 
@@ -296,6 +295,16 @@ const staticOpts = {
     }
   }
 };
+
+// Default avatar: the DB default and many views point at /images/default-avatar.png,
+// but the file shipped in public/images is default_avatar.webp. Serve that image at
+// the old address so users without a picture get the default avatar instead of a
+// broken image (the views' onerror fallback points at the same address).
+app.get('/images/default-avatar.png', function(req, res) {
+  res.type('image/webp');
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'public', 'images', 'default_avatar.webp'));
+});
 
 app.use(express.static(path.join(__dirname, 'public'), staticOpts));
 
@@ -2109,7 +2118,6 @@ app.get('/search', (req, res) => {
 });
 
 app.use('/merch',     merchRoutes);
-app.use('/rental',    rentalRoutes);
 app.use('/companion', companionRoutes);
 app.use('/news',      newsRoutes);
 
