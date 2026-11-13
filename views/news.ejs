@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixels News — Pixels Dojo</title>
+  <meta name="description" content="The latest Pixels Online news from The Pixels Post — events, updates and AMAs, with links to read each post in full.">
+  <link rel="canonical" href="https://www.pixelsdojo.xyz/news">
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    /* Brand variables come from public/css/style.css:
+       --dark-bg #0a0e1a  --cyan #00ffff  --yellow #edff84  --purple #7c3aed */
+    .news-body {
+      background: linear-gradient(135deg, var(--dark-bg) 0%, #16213e 100%);
+      color: #e4e4e4;
+      min-height: 60vh;
+      padding-bottom: 3rem;
+    }
+    .news-wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 1rem;
+    }
+    .news-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(1rem, 2.4vw, 1.6rem);
+      color: #fff;
+      line-height: 1.6;
+      margin: 0 0 0.75rem;
+      text-align: center;
+      text-shadow: 0 0 18px rgba(237,255,132,0.35);
+    }
+    .news-title span { color: var(--yellow); }
+    .news-subtitle {
+      color: rgba(255,255,255,0.7);
+      text-align: center;
+      font-size: 0.95rem;
+      margin: 0 0 2rem;
+      line-height: 1.5;
+    }
+    .news-subtitle a { color: var(--cyan); }
+    .news-list { list-style: none; margin: 0; padding: 0; }
+    .news-card {
+      background: rgba(255,255,255,0.04);
+      border: 1.5px solid rgba(0,255,255,0.15);
+      border-radius: 14px;
+      padding: 1.25rem 1.4rem;
+      margin-bottom: 1rem;
+    }
+    .news-card h2 {
+      font-size: 1.1rem;
+      line-height: 1.45;
+      margin: 0 0 0.35rem;
+      color: #fff;
+    }
+    .news-date {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--yellow);
+      margin-bottom: 0.6rem;
+      letter-spacing: 0.03em;
+    }
+    .news-excerpt {
+      color: rgba(255,255,255,0.75);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin: 0 0 0.8rem;
+    }
+    .news-link {
+      color: var(--cyan);
+      font-weight: 600;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .news-link:hover { text-decoration: underline; color: #fff; }
+    .news-empty {
+      text-align: center;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.8rem;
+      color: var(--cyan);
+      padding: 2.5rem 1rem;
+      line-height: 1.8;
+    }
+    .news-stale {
+      text-align: center;
+      color: rgba(255,255,255,0.5);
+      font-size: 0.82rem;
+      margin: 0 0 1.25rem;
+    }
+  </style>
+</head>
+<body>
+
+  <%- include('partials/header') %>
+
+  <div class="news-body">
+    <div class="news-wrap">
+      <h1 class="news-title">Pixels <span>News</span></h1>
+      <p class="news-subtitle">
+        The latest posts from <a href="https://pixelspost.substack.com" target="_blank" rel="noopener noreferrer">The Pixels Post</a>.
+      </p>
+
+      <% if (!posts || posts.length === 0) { %>
+        <p class="news-empty">News is taking a break</p>
+      <% } else { %>
+        <% if (stale) { %>
+          <p class="news-stale">Showing the last news we fetched — The Pixels Post is not answering right now.</p>
+        <% } %>
+        <ul class="news-list">
+          <% posts.forEach(function(post) { %>
+            <li class="news-card">
+              <h2><%= post.title %></h2>
+              <% if (post.date) { %>
+                <time class="news-date" datetime="<%= post.isoDate %>"><%= post.date %></time>
+              <% } %>
+              <% if (post.excerpt) { %>
+                <p class="news-excerpt"><%= post.excerpt %></p>
+              <% } %>
+              <a class="news-link" href="<%= post.link %>" target="_blank" rel="noopener noreferrer">Read on The Pixels Post &#8599;</a>
+            </li>
+          <% }); %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+
+  <%- include('partials/footer') %>
+
+</body>
+</html>

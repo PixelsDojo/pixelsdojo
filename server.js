@@ -23,6 +23,7 @@ const db = require('./database.js');
 const merchRoutes     = require('./routes/merch');
 const rentalRoutes    = require('./routes/rental');
 const companionRoutes = require('./routes/companion');
+const newsRoutes      = require('./routes/news');
 
 // Security imports
 const helmet = require('helmet');
@@ -2110,6 +2111,7 @@ app.get('/search', (req, res) => {
 app.use('/merch',     merchRoutes);
 app.use('/rental',    rentalRoutes);
 app.use('/companion', companionRoutes);
+app.use('/news',      newsRoutes);
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
 
@@ -2210,6 +2212,7 @@ app.get('/sitemap.xml', function(req, res) {
         { loc: base + '/',                   lastmod: null, priority: '1.0' },
         { loc: base + '/companion',          lastmod: null, priority: '0.9' },
         { loc: base + '/tweets',             lastmod: null, priority: '0.7' },
+        { loc: base + '/news',               lastmod: null, priority: '0.7' },
         { loc: base + '/wiki/recipes',       lastmod: null, priority: '0.8' },
         { loc: base + '/wiki/unlock-guide',  lastmod: null, priority: '0.8' },
         { loc: base + '/wiki/planting-guide',lastmod: null, priority: '0.8' },
