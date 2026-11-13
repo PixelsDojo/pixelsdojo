@@ -671,6 +671,9 @@ try { db.exec("ALTER TABLE game_catalog ADD COLUMN land_type TEXT"); } catch { /
 // Migration: add recipe unlock columns.
 try { db.exec("ALTER TABLE game_catalog ADD COLUMN recipe_unlock_item TEXT"); } catch { /* already exists */ }
 try { db.exec("ALTER TABLE game_catalog ADD COLUMN recipe_unlock_source TEXT"); } catch { /* already exists */ }
+// Migration: what kind of item it is, for items without a recipe/gather/crop classification.
+try { db.exec("ALTER TABLE game_catalog ADD COLUMN kind TEXT"); } catch { /* already exists */ }
+try { db.exec("ALTER TABLE game_catalog ADD COLUMN kind_detail TEXT"); } catch { /* already exists */ }
 
 db.exec(`CREATE INDEX IF NOT EXISTS idx_catalog_industry ON game_catalog (industry, tier)`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_catalog_skill ON game_catalog (skill, level_required)`);
@@ -714,6 +717,10 @@ export interface CatalogRow {
   recipe_unlock_source: string | null; // human-readable source for the unlock item
   library_ver:          string | null;
   updated_at:           number;
+  // What kind of thing an item is when it has no recipe/gather/crop classification (decor, outfit, box …).
+  // category stays null for these on purpose: every older feature treats "category null" as "not a recipe item".
+  kind?:                string | null;
+  kind_detail?:         string | null;   // JSON with the facts that kind is based on
 }
 
 const upsertCatalogRowStmt = db.prepare<[
@@ -721,20 +728,20 @@ const upsertCatalogRowStmt = db.prepare<[
   string|null, number|null, string|null, number|null,
   string|null, string|null, number|null, number|null, number|null, number|null,
   string|null, string|null, number|null, number|null, number|null, number|null,
-  number, string|null, string|null, string|null, string|null, string|null, number
+  number, string|null, string|null, string|null, string|null, string|null, string|null, string|null, number
 ]>(`
   INSERT INTO game_catalog (
     item_id, display_name, category, industry, tier,
     skill, level_required, tool_type, tool_min_tier,
     seed_id, seed_name, grow_time_minutes, plant_energy, harvest_energy, harvest_xp,
     recipe_station, recipe_inputs, recipe_output_qty, craft_time_minutes, craft_energy, craft_xp,
-    is_event_recipe, all_recipes, land_type, recipe_unlock_item, recipe_unlock_source, library_ver, updated_at
+    is_event_recipe, all_recipes, land_type, recipe_unlock_item, recipe_unlock_source, kind, kind_detail, library_ver, updated_at
   ) VALUES (
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?
   )
   ON CONFLICT(item_id) DO UPDATE SET
     display_name          = excluded.display_name,
@@ -762,6 +769,8 @@ const upsertCatalogRowStmt = db.prepare<[
     land_type             = excluded.land_type,
     recipe_unlock_item    = excluded.recipe_unlock_item,
     recipe_unlock_source  = excluded.recipe_unlock_source,
+    kind                  = excluded.kind,
+    kind_detail           = excluded.kind_detail,
     library_ver           = excluded.library_ver,
     updated_at            = excluded.updated_at
 `);
@@ -774,6 +783,7 @@ export function upsertCatalogRow(row: Omit<CatalogRow, "updated_at">): void {
     row.recipe_station, row.recipe_inputs, row.recipe_output_qty, row.craft_time_minutes, row.craft_energy, row.craft_xp,
     row.is_event_recipe, row.all_recipes, row.land_type ?? null,
     row.recipe_unlock_item ?? null, row.recipe_unlock_source ?? null,
+    row.kind ?? null, row.kind_detail ?? null,
     row.library_ver, Date.now(),
   );
 }

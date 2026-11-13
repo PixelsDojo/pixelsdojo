@@ -7,7 +7,7 @@ import {
 } from "../db/database";
 
 // Bump this whenever builder logic or schema changes so Railway auto-rebuilds.
-const CATALOG_BUILDER_VERSION = "18";
+const CATALOG_BUILDER_VERSION = "19";
 
 // ---------------------------------------------------------------------------
 // Damerau-Levenshtein distance (optimal string alignment)
@@ -260,6 +260,7 @@ function buildCatalogRow(
     craft_time_minutes: null, craft_energy: null, craft_xp: null,
     is_event_recipe: 0, all_recipes: null, land_type: null,
     recipe_unlock_item: null, recipe_unlock_source: null,
+    kind: null, kind_detail: null,
     library_ver: libraryVer,
   };
 
@@ -522,8 +523,140 @@ function buildCatalogRow(
     return { ...base, category: "tool", skill: toolFallback.skill, level_required: lvl };
   }
 
-  // No classification found — include in catalog as unknown so we can answer honestly
+  // No recipe / gather / crop classification. Say what KIND of item it is when the game data tells us
+  // (category stays null on purpose: every older feature treats null as "not a recipe item").
+  const other = classifyOther(itemId, item, allItems, allAchievements, nameMap);
+  if (other) return { ...base, category: null, kind: other.kind, kind_detail: JSON.stringify(other.detail) };
   return { ...base, category: null };
+}
+
+// ---------------------------------------------------------------------------
+// Kinds of item that have no recipe: worked out only from what the game library says
+// (onUse, labels, categories, whether recipes use the item). Order matters: the most
+// specific signal wins.
+// ---------------------------------------------------------------------------
+
+const ingredientCache = new WeakMap<object, Set<string>>();
+function ingredientIds(allAchievements: Record<string, any>): Set<string> {
+  let set = ingredientCache.get(allAchievements);
+  if (set) return set;
+  set = new Set<string>();
+  for (const ach of Object.values(allAchievements)) {
+    for (const ri of (ach as any)?.craftable?.requiredItems ?? []) if (ri?.id) set.add(ri.id);
+  }
+  ingredientCache.set(allAchievements, set);
+  return set;
+}
+
+export interface KindResult { kind: string; detail: Record<string, unknown> }
+
+function classifyOther(
+  itemId: string, item: any, allItems: Record<string, any>, allAchievements: Record<string, any>, nameMap: Record<string, string>,
+): KindResult | null {
+  if (!item) return null;
+  const onUse = item.onUse ?? {};
+  const types: string[] = Array.isArray(onUse.types) ? onUse.types : [];
+  const cats: string[] = Array.isArray(item.categories) ? item.categories : [];
+  const labels: string[] = Array.isArray(item.labels) ? item.labels : [];
+  const tradable = item.trade?.disableTrading === true ? false : undefined;
+  const withTrade = (d: Record<string, unknown>): Record<string, unknown> => (tradable === false ? { ...d, tradable: false } : d);
+
+  if (onUse.membership) {
+    const ms = onUse.membership as { id?: string; duration?: number };
+    return { kind: "membership", detail: withTrade({ membership: ms.id ?? null, days: typeof ms.duration === "number" ? Math.round(ms.duration / 86_400_000) : null }) };
+  }
+  if (onUse.gacha) return { kind: "box", detail: withTrade({}) };
+  if (onUse.achievement?.id) {
+    const ach = allAchievements[onUse.achievement.id];
+    const unlocks: string[] = [];
+    for (const ri of ach?.craftable?.result?.items ?? []) {
+      const n = nameMap[ri?.id] ?? allItems[ri?.id]?.name;
+      if (n && !unlocks.includes(n)) unlocks.push(n);
+    }
+    return { kind: "blueprint", detail: withTrade({ unlocks }) };
+  }
+  if (types.includes("energy") && typeof onUse.energy?.value === "number") {
+    return { kind: "consumable", detail: withTrade({ effect: "energy", energy: onUse.energy.value }) };
+  }
+  if (types.includes("execute")) {
+    const trig: string = onUse.execute?.trigger ?? "";
+    const effect = trig === "giveXP" ? "xp" : trig === "giveStuffStubs" ? "stuff stubs" : "special";
+    return { kind: "consumable", detail: withTrade({ effect }) };
+  }
+  for (const t of ["water", "harvest", "fertilize", "removeObject", "removeEntity"]) {
+    if (types.includes(t)) return { kind: "consumable", detail: withTrade({ effect: t }) };
+  }
+  if (labels.includes("cosmetic") || cats.includes("avatarDecoration")) return { kind: "outfit", detail: withTrade({}) };
+  if (cats.includes("pets") || /^itm_(?:baby|offspring)/i.test(itemId)) return { kind: "pet", detail: withTrade({}) };
+  if (types.includes("placeObject") || types.includes("placeEntity") ||
+      cats.some((c) => c === "decoration" || c === "interiorDecorations" || c === "exteriorDecorations")) {
+    const interior = cats.includes("interiorDecorations");
+    const exterior = cats.includes("exteriorDecorations");
+    return { kind: "decor", detail: withTrade({ where: interior && !exterior ? "inside" : exterior && !interior ? "outside" : null }) };
+  }
+  if (ingredientIds(allAchievements).has(itemId)) return { kind: "material", detail: withTrade({}) };
+  if (cats.includes("consumables")) return { kind: "consumable", detail: withTrade({ effect: "unknown" }) };
+  if (cats.includes("service")) return { kind: "service", detail: withTrade({}) };
+  if (cats.includes("blueprintsKitsRecipes")) return { kind: "blueprint", detail: withTrade({ unlocks: [] }) };
+  return null;
+}
+
+// Code-written facts for an item that has a kind but no recipe/gather classification. Only what the
+// game data supports; where the data is silent it says so instead of guessing.
+export function describeKind(row: CatalogRow): string {
+  const name = row.display_name;
+  let d: Record<string, unknown> = {};
+  try { d = row.kind_detail ? JSON.parse(row.kind_detail) as Record<string, unknown> : {}; } catch { /* keep empty */ }
+  let text: string;
+  let sourceKnown = false;
+  switch (row.kind) {
+    case "membership":
+      text = typeof d.days === "number" && d.days > 0
+        ? `${name} is a VIP pass: using it gives ${d.days} day${d.days === 1 ? "" : "s"} of VIP.`
+        : `${name} is a VIP pass.`;
+      break;
+    case "box":
+      text = `${name} is a box — opening it gives a random reward.`;
+      break;
+    case "blueprint": {
+      const unlocks = Array.isArray(d.unlocks) ? (d.unlocks as string[]) : [];
+      text = unlocks.length
+        ? `${name} is a recipe item: using it unlocks the recipe for ${unlocks.join(", ")}.`
+        : `${name} is a recipe/blueprint item: using it unlocks a recipe.`;
+      break;
+    }
+    case "consumable":
+      if (d.effect === "energy" && typeof d.energy === "number") text = `${name} is a consumable: using it restores ${d.energy} energy.`;
+      else if (d.effect === "xp") text = `${name} is a consumable: using it gives skill XP.`;
+      else if (d.effect === "stuff stubs") text = `${name} is a consumable: using it gives Stuff Stubs.`;
+      else text = `${name} is a consumable item.`;
+      break;
+    case "outfit":
+      text = `${name} is a cosmetic item for your avatar.`;
+      break;
+    case "pet":
+      text = `${name} is a pet or baby-animal item.`;
+      break;
+    case "decor":
+      text = `${name} is a decoration you can place${d.where === "inside" ? " inside" : d.where === "outside" ? " outside" : ""}.`;
+      break;
+    case "material":
+      text = `${name} is a crafting ingredient.`;
+      break;
+    case "service":
+      text = `${name} is a service item: it changes something about your account or pets when used.`;
+      break;
+    default:
+      text = `${name} is an item.`;
+  }
+  const used = findRecipesUsingItem(row.item_id);
+  if (used.length > 0) {
+    sourceKnown = true;
+    text += " Used to craft: " + used.slice(0, 8).map((u) => `${u.consumerName} (${u.qty} each)`).join(", ") + (used.length > 8 ? `, and ${used.length - 8} more` : "") + ".";
+  }
+  if (d.tradable === false) text += " It can't be traded.";
+  if (!sourceKnown || row.kind !== "material") text += " The game data doesn't say how to get it — check the marketplace, shops and events.";
+  return text;
 }
 
 // ---------------------------------------------------------------------------
@@ -543,6 +676,8 @@ export interface CatalogBreakdown {
   retired: number;
   skipped_no_name: number;
   unclassified: number;
+  /** Of the unclassified, how many are at least known by kind (decor, outfit, box …) */
+  kinds?: Record<string, number>;
 }
 
 export async function rebuildCatalogIfNeeded(
@@ -613,7 +748,10 @@ export async function rebuildCatalogIfNeeded(
     else if (row.category === "retired") breakdown.retired++;
     else if (row.category === null) {
       breakdown.unclassified++;
-      if (RAW_MATERIAL_RE.test(itemId) || RAW_MATERIAL_RE.test(row.display_name)) {
+      if (row.kind) {
+        const kinds = breakdown.kinds ?? (breakdown.kinds = {});
+        kinds[row.kind] = (kinds[row.kind] ?? 0) + 1;
+      } else if (RAW_MATERIAL_RE.test(itemId) || RAW_MATERIAL_RE.test(row.display_name)) {
         unknownRawMaterialIds.push(`${itemId} (${row.display_name})`);
       }
     }
@@ -689,7 +827,8 @@ export async function rebuildCatalogIfNeeded(
     `(crop=${breakdown.crop} seed=${breakdown.seed} mined=${breakdown.mined} chopped=${breakdown.chopped}`,
     `animal=${breakdown.animal} gathered_other=${breakdown.gathered_other}`,
     `crafted=${breakdown.crafted} tool=${breakdown.tool} retired=${breakdown.retired}`,
-    `skipped=${breakdown.skipped_no_name} unclassified=${breakdown.unclassified})`,
+    `skipped=${breakdown.skipped_no_name} unclassified=${breakdown.unclassified}` +
+    (breakdown.kinds ? ` of which known by kind: ${Object.entries(breakdown.kinds).map(([k, n]) => `${k}=${n}`).join(" ")}` : "") + `)`,
     `${removedIds.length} removed. ver=${libraryVer} builder=v${CATALOG_BUILDER_VERSION}`,
   ].join(" ");
   console.log(`[gameCatalog] ${msg}`);

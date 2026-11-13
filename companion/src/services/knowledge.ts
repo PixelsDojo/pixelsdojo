@@ -50,6 +50,11 @@ function isObtainable(r: CatalogRow): boolean {
   return r.category !== null && r.category !== "retired";
 }
 
+// An item we can say something about: classified, or at least known by kind (decor, outfit, box …)
+export function hasFacts(r: CatalogRow): boolean {
+  return r.category !== null || !!r.kind;
+}
+
 export function getItemIndex(): ItemIndex {
   const key = catalogKey();
   if (itemIndex && itemIndex.key === key) return itemIndex;
@@ -83,7 +88,9 @@ export function knownItemNames(): Set<string> { return getItemIndex().nameSet; }
 // Prefer obtainable rows; keep a retired/unclassified row only when nothing else has the name.
 function bestRowsForName(rows: CatalogRow[]): CatalogRow[] {
   const good = rows.filter(isObtainable);
-  return good.length ? good : rows.filter((r) => r.category !== null);
+  if (good.length) return good;
+  const kinded = rows.filter((r) => r.category === null && !!r.kind);
+  return kinded.length ? kinded : rows.filter(hasFacts);
 }
 
 // The longest run of words in the question that is exactly an item's name.
@@ -108,6 +115,25 @@ export function findItemByNameInQuestion(question: string): CatalogRow[] {
     }
   }
   return [];
+}
+
+// The question names an item that exists in the game but that we know nothing about (no recipe, no kind).
+// Used to say so honestly instead of answering about a different item with a similar name.
+export function findUnknownItemInQuestion(question: string): CatalogRow | null {
+  const idx = getItemIndex();
+  const toks = tokens(question);
+  for (let n = Math.min(7, toks.length); n >= 1; n--) {
+    for (let i = 0; i + n <= toks.length; i++) {
+      const slice = toks.slice(i, i + n);
+      if (n === 1 && (STOPWORDS.has(slice[0]) || slice[0].length < 3)) continue;
+      const phrase = slice.join(" ");
+      for (const v of [phrase, singularAll(phrase)]) {
+        const rows = idx.byName.get(v);
+        if (rows && rows.length > 0 && rows.every((r) => r.category === null && !r.kind)) return rows[0];
+      }
+    }
+  }
+  return null;
 }
 
 // Last resort: a rare word from the question that appears inside a few item names.

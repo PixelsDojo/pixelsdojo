@@ -94,7 +94,7 @@ export function aliasStats(): { curated: number; generated: number; file: string
 
 // Only items a player can actually obtain or make: classified and not retired.
 function usable(rows: CatalogRow[]): CatalogRow[] {
-  return rows.filter((r) => r.category !== null && r.category !== "retired");
+  return rows.filter((r) => r.category !== "retired" && (r.category !== null || !!r.kind));
 }
 
 // Resolve one alias key to real rows. Unknown names are skipped (and reported once).

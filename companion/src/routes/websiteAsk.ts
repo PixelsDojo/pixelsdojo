@@ -1,12 +1,12 @@
 import { Router, Request, Response } from "express";
 import { CatalogRow, countCatalogRows, getCatalogRow, getCatalogRowsByDisplayName } from "../db/database";
 import { askLLM, LLMUnavailableError } from "../services/llm";
-import { rebuildCatalogIfNeeded, fuzzyResolveName, fuzzyResolveNameStrict, generateFastAnswer } from "../services/gameCatalog";
+import { rebuildCatalogIfNeeded, fuzzyResolveName, fuzzyResolveNameStrict, generateFastAnswer, describeKind } from "../services/gameCatalog";
 import { guardJob } from "../services/guard";
 import { normalizeText } from "../services/text";
 import { findAliasInQuestion } from "../services/aliases";
 import {
-  Intent, KnowledgeHit, detectIntent, findItemByNameInQuestion, findItemsByWord, knownItemNames, searchKnowledge, usedInSentence,
+  Intent, KnowledgeHit, detectIntent, findItemByNameInQuestion, findItemsByWord, findUnknownItemInQuestion, hasFacts, knownItemNames, searchKnowledge, usedInSentence,
 } from "../services/knowledge";
 import { validateRephrase } from "../services/rephraseValidator";
 
@@ -256,6 +256,8 @@ export function _resetWebsiteAskForTests(): void {
 const MAX_LISTED_ITEMS = 6;
 
 function itemFact(row: CatalogRow, q: string, intent: Intent): string {
+  // known by kind only (decor, outfit, box …): what the game data supports, nothing more
+  if (row.category === null && row.kind) return describeKind(row);
   if (intent === "usedFor") {
     const used = usedInSentence(row);
     const source = generateFastAnswer(row, "where do I get " + row.display_name) ?? "";
@@ -420,10 +422,10 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   // 2) The question names an item exactly ("what is Clayum Matrix for", "how do I make a popberry pie")
   let rows: CatalogRow[] = [];
   if (itemCandidate.length >= 2) {
-    const exactRows = getCatalogRowsByDisplayName(itemCandidate).filter((r) => r.category !== null);
+    const exactRows = getCatalogRowsByDisplayName(itemCandidate).filter(hasFacts);
     if (exactRows.length) rows = [exactRows[0]];
   }
-  if (rows.length === 0) rows = findItemByNameInQuestion(q).filter((r) => r.category !== null);
+  if (rows.length === 0) rows = findItemByNameInQuestion(q).filter(hasFacts);
 
   const itemAnswer = (rs: CatalogRow[]): string => answerForRows(rs, q, intent);
   if (rows.length) {
@@ -434,6 +436,15 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   // Guides, wiki entries and tips that really match (never matched on common words)
   const kb = searchKnowledge(q);
   const kbStrong = kb.length > 0 && kb[0].strong;
+
+  // The question names an item that exists but that the game data tells us nothing about: say so,
+  // rather than answering about a different item with a similar name.
+  if (!kbStrong) {
+    const unknown = findUnknownItemInQuestion(q);
+    if (unknown) {
+      return done(unknown.display_name + " is an item in the game, but I don't have reliable details on how to get it or what it's for yet — check the wiki: https://www.pixelsdojo.xyz", "fallback");
+    }
+  }
 
   // 3) Plain "what is / how does" questions about a guide topic ("VIP", "energy", "taskboard")
   if (kbStrong && (intent === "other" || intent === "about")) {
@@ -462,7 +473,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
     }
     if (matchItemId) {
       const row = getCatalogRow(matchItemId);
-      if (row && row.category !== null) {
+      if (row && hasFacts(row)) {
         const a = itemAnswer([row]);
         if (a) return done(a, "code");
       }

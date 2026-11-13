@@ -58,15 +58,17 @@ router.get("/api/debug/llm", (req: Request, res: Response) => {
   if (req.query.reprobe === "1") void runProbe();
   const s = snapshot();
   const rows = s.results.flatMap((p) => p.results.map((r) =>
-    "<tr><td>" + esc(r.provider) + "</td><td>" + esc(r.model) + "</td>" +
+    "<tr><td>" + esc(r.provider) + "</td><td>" + esc(r.model) + (r.carried ? " <small>(from an earlier probe)</small>" : "") + "</td>" +
     "<td>" + (r.easyOk ? "passed" : "failed") + " · " + r.easyMs + " ms</td>" +
-    "<td>" + (r.easyOk ? (r.hardOk ? "passed" : "failed") + " " + r.hardScore + "/6 · " + r.hardMs + " ms" : "–") + "</td>" +
+    "<td>" + (r.easyOk ? (r.hardTested ? (r.hardFull ? "6/6" : r.hardScore + "/6") + " · " + r.hardMs + " ms" : "not tested yet") : "–") + "</td>" +
     "<td>" + (r.fast ? "fast " : "") + (r.strong ? "strong" : "") + "</td>" +
-    "<td>" + esc(r.error || "") + "</td></tr>"));
+    "<td>" + esc(r.error || "") + (r.detail ? " — " + esc(r.detail) : "") + "</td></tr>"));
   const provRows = s.providers.map((p) => {
     const r = s.results.find((x) => x.name === p.name);
+    const problem = r ? [r.error ? r.error : "", r.detail ? esc(r.detail) : "", r.note ? esc(r.note) : "",
+      r.retryAt ? "retrying at " + esc(iso(r.retryAt)) : ""].filter(Boolean).map((x) => (x === r.error ? esc(x) : x)).join(" — ") : "";
     return "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.host) + "</td><td>" + esc(p.keyEnv) + "</td><td>" + (p.keySet ? "key set" : "no key") + "</td>" +
-      "<td>" + (r ? r.listed + " listed, " + r.tested + " tested" : "–") + "</td><td>" + esc(r && r.error ? r.error : "") + "</td></tr>";
+      "<td>" + (r ? r.listed + " listed, " + r.tested + " tested, " + r.calls + " calls" : "–") + "</td><td>" + problem + "</td></tr>";
   });
   const tier = (list: Array<{ provider: string; model: string; ms: number }>) =>
     list.length ? list.map((e) => esc(e.provider + "/" + e.model) + " (" + e.ms + " ms)").join("<br>") : "none yet";

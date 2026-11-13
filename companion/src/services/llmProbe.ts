@@ -17,10 +17,14 @@ export interface ModelResult {
   model:     string;
   easyOk:    boolean;
   easyMs:    number;
+  hardTested: boolean;      // the hard test was actually run (not run when the call budget ran out)
   hardScore: number;        // 0..HARD_CHECKS
-  hardOk:    boolean;
+  hardOk:    boolean;       // 5/6 or better: good enough for the fast tier
+  hardFull:  boolean;       // 6/6: the only way into the strong tier
   hardMs:    number;
-  error?:    string;        // error class only, never text from the provider
+  error?:    string;        // error class (timeout, wrong-answer, http-429 …)
+  detail?:   string;        // the provider's own message for a 4xx, with keys removed (status page only)
+  carried?:  boolean;       // result kept from an earlier probe (this run did not re-test it)
   fast:      boolean;       // in the fast tier
   strong:    boolean;       // in the strong tier
 }
@@ -31,7 +35,11 @@ export interface ProviderStatus {
   configured:  boolean;     // a key is set (the key itself is never shown)
   listed:      number;      // models the provider reported
   tested:      number;
+  calls:       number;      // test calls spent in the last run
   error?:      string;      // error class
+  detail?:     string;      // provider message for that error, keys removed
+  retryAt?:    number;      // a rate-limited provider is probed again at this time
+  note?:       string;
   results:     ModelResult[];
 }
 
@@ -124,51 +132,101 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ value?: T; ms: number; 
   catch (err) { return { ms: Date.now() - t0, err }; }
 }
 
-async function probeProvider(p: ProviderConfig): Promise<ProviderStatus> {
-  const status: ProviderStatus = { name: p.name, host: hostOf(p), configured: !!providerKey(p), listed: 0, tested: 0, results: [] };
+const retryMs = () => envInt("LLM_PROBE_RETRY_MS", 10 * 60_000, 50);
+
+function emptyResult(provider: string, model: string): ModelResult {
+  return { provider, model, easyOk: false, easyMs: 0, hardTested: false, hardScore: 0, hardOk: false, hardFull: false, hardMs: 0, fast: false, strong: false };
+}
+
+async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undefined): Promise<ProviderStatus> {
+  const status: ProviderStatus = { name: p.name, host: hostOf(p), configured: !!providerKey(p), listed: 0, tested: 0, calls: 0, results: [] };
   if (!status.configured) return status;
   const timeoutMs = probeTimeoutMs();
+  const prevByModel = new Map<string, ModelResult>((previous ? previous.results : []).map((r) => [r.model, r]));
 
   let models;
   try {
     models = await listModels(p, timeoutMs);
   } catch (err) {
     status.error = "model list: " + errClass(err);
+    if (err instanceof CallError && err.detail) status.detail = err.detail;
+    status.results = previous ? previous.results.map((r) => ({ ...r, carried: true })) : [];
+    if (err instanceof CallError && err.cls === "http-429") status.retryAt = Date.now() + retryMs();
     console.warn("[llm] probe " + p.name + ": could not list models (" + errClass(err) + ")");
     return status;
   }
   status.listed = models.length;
-  const candidates = pickCandidates(p, models, maxPerProvider());
+  let candidates = pickCandidates(p, models, maxPerProvider());
+
+  // A provider with a call budget (e.g. a tiny free quota) tests the models it has not seen first,
+  // so over several probes every candidate gets its turn.
+  const budget = p.maxTestCalls ?? Infinity;
+  if (budget !== Infinity) {
+    const fresh = candidates.filter((m) => !prevByModel.has(m.id));
+    const seen = candidates.filter((m) => prevByModel.has(m.id));
+    candidates = [...fresh, ...seen];
+  }
+  const candidateIds = new Set(candidates.map((m) => m.id));
+  let stoppedEarly = false;
+
+  const spend = (): boolean => { if (status.calls >= budget) { stoppedEarly = true; return false; } status.calls++; return true; };
 
   for (const m of candidates) {
-    const r: ModelResult = {
-      provider: p.name, model: m.id, easyOk: false, easyMs: 0, hardScore: 0, hardOk: false, hardMs: 0, fast: false, strong: false,
-    };
-    status.results.push(r);
-    status.tested++;
+    if (stoppedEarly) break;
+    const r = emptyResult(p.name, m.id);
 
+    if (!spend()) break;
     const easy = await timed(() => chat(p, m.id, EASY_PROMPT, { maxTokens: 200, temperature: 0, timeoutMs }));
     r.easyMs = easy.ms;
     if (easy.err) {
-      r.error = errClass(easy.err);
-      if (r.error === "http-429" || r.error === "http-auth") { status.error = r.error; break; }   // stop hammering a limited or refused key
+      const cls = errClass(easy.err);
+      if (cls === "http-429") {                         // rate limited: NOT the model's fault — stop, keep what we knew, retry later
+        status.error = cls;
+        if (easy.err instanceof CallError && easy.err.detail) status.detail = easy.err.detail;
+        status.retryAt = Date.now() + retryMs();
+        break;
+      }
+      r.error = cls;
+      if (easy.err instanceof CallError && easy.err.detail) r.detail = easy.err.detail;
+      status.results.push(r); status.tested++;
+      if (cls === "http-auth") { status.error = cls; if (r.detail) status.detail = r.detail; break; }  // a refused key: stop
       continue;
     }
     r.easyOk = scoreEasy(easy.value as string);
-    if (!r.easyOk) { r.error = "wrong-answer"; continue; }
+    if (!r.easyOk) { r.error = "wrong-answer"; status.results.push(r); status.tested++; continue; }
 
+    if (!spend()) { status.results.push(r); status.tested++; break; }   // passed easy; hard test not affordable this run
     const hard = await timed(() => chat(p, m.id, HARD_PROMPT, { maxTokens: 300, temperature: 0, timeoutMs }));
     r.hardMs = hard.ms;
     if (hard.err) {
-      r.error = errClass(hard.err);
-      if (r.error === "http-429") { status.error = r.error; break; }
+      const cls = errClass(hard.err);
+      if (cls === "http-429") {
+        status.error = cls;
+        if (hard.err instanceof CallError && hard.err.detail) status.detail = hard.err.detail;
+        status.retryAt = Date.now() + retryMs();
+        status.results.push(r); status.tested++;       // keep the easy pass; the hard test is simply untested
+        break;
+      }
+      r.error = cls;
+      if (hard.err instanceof CallError && hard.err.detail) r.detail = hard.err.detail;
+      status.results.push(r); status.tested++;
       continue;
     }
+    r.hardTested = true;
     r.hardScore = scoreHard(hard.value as string);
     r.hardOk = r.hardScore >= MIN_HARD_SCORE;
+    r.hardFull = r.hardScore >= HARD_CHECKS;
     if (!r.hardOk) r.error = "weak-answer";
+    status.results.push(r); status.tested++;
   }
-  console.log("[llm] probe " + p.name + ": listed=" + status.listed + " tested=" + status.tested +
+
+  // Keep what an earlier probe learned about candidates this run did not get to test
+  const done = new Set(status.results.map((r) => r.model));
+  for (const [id, old] of prevByModel) {
+    if (!done.has(id) && (candidateIds.has(id) || status.error === "http-429")) status.results.push({ ...old, carried: true });
+  }
+  if (stoppedEarly && !status.error) status.note = "call limit of " + budget + " reached; the rest is tested next time";
+  console.log("[llm] probe " + p.name + ": listed=" + status.listed + " tested=" + status.tested + " calls=" + status.calls +
     " passed=" + status.results.filter((x) => x.easyOk).length + (status.error ? " stopped=" + status.error : ""));
   return status;
 }
@@ -177,9 +235,12 @@ function rank(providers: ProviderStatus[]): { fast: TierEntry[]; strong: TierEnt
   const all = providers.flatMap((p) => p.results);
   const fastMax = FAST_MAX_MS();
   const strongMax = STRONG_MAX_MS();
-  const fast = all.filter((r) => r.easyOk && r.easyMs <= fastMax).sort((a, b) => a.easyMs - b.easyMs).slice(0, TIER_SIZE);
-  const strong = all.filter((r) => r.hardOk && r.hardMs <= strongMax)
-    .sort((a, b) => b.hardScore - a.hardScore || a.hardMs - b.hardMs).slice(0, TIER_SIZE);
+  // fast: passed the easy test, and (when the hard test was run) scored 5/6 or better
+  const fast = all.filter((r) => r.easyOk && (!r.hardTested || r.hardOk) && r.easyMs <= fastMax)
+    .sort((a, b) => a.easyMs - b.easyMs).slice(0, TIER_SIZE);
+  // strong: ONLY a perfect 6/6 on the hard test, and quick enough
+  const strong = all.filter((r) => r.hardTested && r.hardFull && r.hardMs <= strongMax)
+    .sort((a, b) => a.hardMs - b.hardMs).slice(0, TIER_SIZE);
   for (const r of all) { r.fast = fast.some((f) => f.provider === r.provider && f.model === r.model); r.strong = strong.some((s) => s.provider === r.provider && s.model === r.model); }
   return {
     fast:   fast.map((r) => ({ provider: r.provider, model: r.model, ms: r.easyMs })),
@@ -187,21 +248,46 @@ function rank(providers: ProviderStatus[]): { fast: TierEntry[]; strong: TierEnt
   };
 }
 
-export function runProbe(): Promise<void> {
+export interface ProbeOptions { only?: string[] }
+
+let retryTimers = new Map<string, NodeJS.Timeout>();
+
+function scheduleRetries(statuses: ProviderStatus[]): void {
+  for (const st of statuses) {
+    const old = retryTimers.get(st.name);
+    if (old) { clearTimeout(old); retryTimers.delete(st.name); }
+    if (st.retryAt) {
+      const t = setTimeout(() => { retryTimers.delete(st.name); void runProbe({ only: [st.name] }); }, Math.max(0, st.retryAt - Date.now()));
+      t.unref();
+      retryTimers.set(st.name, t);
+    }
+  }
+}
+
+export function runProbe(options?: ProbeOptions): Promise<void> {
   if (inFlight) return inFlight;
   state.running = true;
   state.startedAt = Date.now();
   inFlight = (async () => {
     try {
-      const providers = loadProviders();
-      const statuses = await Promise.all(providers.map((p) => probeProvider(p).catch((err): ProviderStatus => ({
-        name: p.name, host: hostOf(p), configured: !!providerKey(p), listed: 0, tested: 0, error: errClass(err), results: [],
+      const all = loadProviders();
+      const only = options?.only;
+      const providers = only ? all.filter((p) => only.includes(p.name)) : all;
+      const prevByName = new Map(state.providers.map((p) => [p.name, p]));
+      const statuses = await Promise.all(providers.map((p) => probeProvider(p, prevByName.get(p.name)).catch((err): ProviderStatus => ({
+        name: p.name, host: hostOf(p), configured: !!providerKey(p), listed: 0, tested: 0, calls: 0, error: errClass(err),
+        results: prevByName.get(p.name)?.results.map((r) => ({ ...r, carried: true })) ?? [],
       }))));
-      const tiers = rank(statuses);
-      state.providers = statuses;
+      // a partial run (one provider retried) keeps the other providers' latest results
+      const merged = only
+        ? [...state.providers.filter((p) => !only.includes(p.name)), ...statuses]
+        : statuses;
+      const tiers = rank(merged);
+      state.providers = merged;
       state.fast = tiers.fast;
       state.strong = tiers.strong;
       state.finishedAt = Date.now();
+      scheduleRetries(statuses);
       console.log("[llm] probe done in " + (state.finishedAt - state.startedAt) + "ms: fast=" + tiers.fast.length + " strong=" + tiers.strong.length);
     } catch (err) {
       console.warn("[llm] probe failed (" + errClass(err) + ")");
@@ -230,7 +316,12 @@ export function startProbeSchedule(): void {
   first.unref(); every.unref();
   timers = [first, every];
 }
-export function stopProbeSchedule(): void { for (const t of timers) { clearTimeout(t); clearInterval(t); } timers = []; }
+export function stopProbeSchedule(): void {
+  for (const t of timers) { clearTimeout(t); clearInterval(t); }
+  timers = [];
+  for (const t of retryTimers.values()) clearTimeout(t);
+  retryTimers = new Map();
+}
 
 export function _resetProbeForTests(): void {
   stopProbeSchedule();
