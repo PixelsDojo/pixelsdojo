@@ -89,6 +89,8 @@ test('/news: lists feed posts; cached for an hour; "News is taking a break" when
     assert.ok(html.indexOf('FULL BODY SHOULD NEVER BE COPIED') === -1);
     await get(srv, '/news');
     assert.strictEqual(hits, 1, 'second request served from the 1-hour cache');
+    assert.ok(srv.log.indexOf('[news] feed fetched: 2 posts') !== -1, 'fetch logged');
+    assert.ok(srv.log.indexOf('[news] GET /news: served from cache') !== -1, 'cache hit logged');
   } finally { await stopServer(srv); feedServer.close(); }
 
   var down = startServer({ NEWS_FEED_URL: 'http://127.0.0.1:9/feed' });
@@ -98,4 +100,51 @@ test('/news: lists feed posts; cached for an hour; "News is taking a break" when
     assert.strictEqual(r.status, 200);
     assert.ok((await r.text()).indexOf('News is taking a break') !== -1);
   } finally { await stopServer(down); }
+});
+
+// A feed that accepts the connection and never answers, and one that answers
+// but drips data for ever, must both end in the fallback page within 10 s.
+async function expectFallbackWithin10s(feedHandler, label) {
+  var sockets = [];
+  var feedServer = http.createServer(feedHandler);
+  feedServer.on('connection', function(s) { sockets.push(s); });
+  await new Promise(function(r) { feedServer.listen(0, '127.0.0.1', r); });
+  var feedUrl = 'http://127.0.0.1:' + feedServer.address().port + '/feed';
+
+  var srv = startServer({ NEWS_FEED_URL: feedUrl });
+  try {
+    await waitForHttp(srv);
+    var started = Date.now();
+    var r = await get(srv, '/news');
+    var html = await r.text();
+    var took = Date.now() - started;
+    assert.strictEqual(r.status, 200, label);
+    assert.ok(html.indexOf('News is taking a break') !== -1, label + ': fallback page shown');
+    assert.ok(took < 10000, label + ': answered in ' + took + 'ms');
+    assert.ok(/\[news\] feed fetch failed after \d+ms: timed out after 8s/.test(srv.log), label + ': timeout logged\n' + srv.log.slice(-600));
+    assert.ok(srv.log.indexOf('[news] GET /news: fallback page') !== -1, label + ': request logged');
+
+    // Straight after a failure the next visitor must not wait at all
+    var again = Date.now();
+    var r2 = await get(srv, '/news');
+    assert.ok((await r2.text()).indexOf('News is taking a break') !== -1);
+    assert.ok(Date.now() - again < 2000, label + ': second request is instant');
+  } finally {
+    await stopServer(srv);
+    sockets.forEach(function(s) { try { s.destroy(); } catch (e) { /* ignore */ } });
+    feedServer.close();
+  }
+}
+
+test('/news: a feed that never answers still gives the fallback page within 10 seconds', async function() {
+  await expectFallbackWithin10s(function(req, res) { /* never answer */ }, 'silent feed');
+});
+
+test('/news: a feed that drips data for ever still gives the fallback page within 10 seconds', async function() {
+  await expectFallbackWithin10s(function(req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.write('<?xml version="1.0"?><rss><channel>');
+    var t = setInterval(function() { try { res.write(' '); } catch (e) { clearInterval(t); } }, 300);
+    req.on('close', function() { clearInterval(t); });
+  }, 'dripping feed');
 });

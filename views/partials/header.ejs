@@ -73,6 +73,15 @@
     box-shadow: 0 8px 24px rgba(0,0,0,0.5);
     list-style: none;
     margin: 0;
+    /* Always fit the window: scroll inside the menu when it is taller than
+       the space below the nav bar. The exact height is set by the script at
+       the bottom of this file; 70vh is the fallback. */
+    max-height: 70vh;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cyan) transparent;
   }
 
   nav ul li.has-dropdown .dropdown li a {
@@ -110,6 +119,17 @@
     }
     nav ul li.has-dropdown.open .dropdown { display: block; }
     nav ul li.has-dropdown .dropdown li a { padding: 0.4rem 0.8rem; font-size: 0.82rem; }
+    /* Dropdowns sit inline on mobile, so the whole open menu scrolls instead */
+    nav ul li.has-dropdown .dropdown { max-height: none !important; overflow: visible; }
+    nav ul#navMenu.nav-open {
+      max-height: 75vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      flex-wrap: nowrap !important;
+      justify-content: flex-start !important;
+      scrollbar-width: thin;
+      scrollbar-color: var(--cyan) transparent;
+    }
   }
 </style>
 
@@ -205,6 +225,35 @@
       });
     }
 
+    // Keep menus inside the window: measure the room below the nav bar and
+    // cap the menu height to it (the menu then scrolls inside itself).
+    function fitNavMenus() {
+      var mobile = window.innerWidth <= 768;
+      var dropdowns = document.querySelectorAll('nav ul li.has-dropdown .dropdown');
+      dropdowns.forEach(function(dd) {
+        var li = dd.parentElement;
+        if (mobile || !li) { dd.style.maxHeight = ''; return; }
+        var room = window.innerHeight - li.getBoundingClientRect().bottom - 12;
+        dd.style.maxHeight = Math.max(120, room) + 'px';
+      });
+      if (menu) {
+        if (mobile && menu.classList.contains('nav-open')) {
+          var menuRoom = window.innerHeight - menu.getBoundingClientRect().top - 8;
+          menu.style.maxHeight = Math.max(160, menuRoom) + 'px';
+        } else {
+          menu.style.maxHeight = '';
+        }
+      }
+    }
+    var dropdownItems = document.querySelectorAll('nav ul li.has-dropdown');
+    dropdownItems.forEach(function(li) {
+      li.addEventListener('mouseenter', fitNavMenus);
+      li.addEventListener('focusin', fitNavMenus);
+    });
+    if (btn) btn.addEventListener('click', fitNavMenus);
+    window.addEventListener('resize', fitNavMenus);
+    window.addEventListener('scroll', fitNavMenus, { passive: true });
+
     // Mobile: tap Wiki/Merch parent to expand dropdown inline
     var dropdownParents = document.querySelectorAll('nav ul li.has-dropdown > a');
     dropdownParents.forEach(function(parentLink) {
@@ -214,6 +263,7 @@
         e.preventDefault();
         var li = parentLink.parentElement;
         li.classList.toggle('open');
+        fitNavMenus();
       });
     });
   })();
