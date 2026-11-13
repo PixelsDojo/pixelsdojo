@@ -275,7 +275,7 @@
                 <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                   <button onclick="window.open('/pages/<%= page.slug %>','_blank')" class="btn-action btn-view">👁️</button>
                   <button onclick="editPage(<%= page.id %>)" class="btn-action btn-edit">✏️ Edit</button>
-                  <button onclick="deletePage(<%= page.id %>, <%- JSON.stringify(page.title||'') %>)" class="btn-action btn-delete">🗑️</button>
+                  <button onclick="deletePage(<%= page.id %>, <%= JSON.stringify(page.title||'') %>)" class="btn-action btn-delete">🗑️</button>
                 </td>
               </tr>
             <% }); %>

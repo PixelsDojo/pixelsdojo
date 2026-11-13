@@ -11,7 +11,8 @@ var path = require('node:path');
 var ROOT = path.resolve(__dirname, '..');
 var sqlite3 = require(path.join(ROOT, 'node_modules', 'sqlite3'));
 var helpers = require(path.join(ROOT, 'routes', 'admin-data.js'))._internal;
-var PORT = 39700 + Math.floor(Math.random() * 90);
+// own port range, so it never clashes with the other test files that start servers
+var PORT = 40100 + Math.floor(Math.random() * 90);
 var BASE = 'http://127.0.0.1:' + PORT;
 var DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -239,6 +240,17 @@ test('/admin/users-data: right shape for an admin, and no secrets', async functi
   ['password', '$2b$', '$2a$', 'nonce', 'session', 'ronin_wallet', 'metamask_wallet', 'Passw0rd'].forEach(function(bad) {
     assert.ok(text.indexOf(bad) === -1, 'response leaks: ' + bad);
   });
+});
+
+test('admin page: a hostile page title cannot break out of the delete button', async function() {
+  var evil = 'x"><img src=x onerror=alert(7)>\');alert(8);//';
+  await dbRun("INSERT INTO pages (slug, title, content, category, status) VALUES ('evil-title', ?, 'c', 'startup', 'published')", [evil]);
+  var html = await (await getJson('/admin', adminCookie)).text();
+  assert.ok(html.indexOf('<img src=x onerror=alert(7)>') === -1, 'raw tag from the title is in the page');
+  var start = html.indexOf('onclick="deletePage(');
+  assert.ok(start !== -1);
+  var rows = html.split('onclick="deletePage(').slice(1).filter(function(r) { return r.indexOf('&lt;img src=x onerror=alert(7)&gt;') !== -1; });
+  assert.strictEqual(rows.length, 1, 'the title is shown HTML-escaped inside the attribute');
 });
 
 test('tear down', async function() {
