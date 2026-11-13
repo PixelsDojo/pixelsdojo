@@ -11,8 +11,8 @@ var path = require('node:path');
 var ROOT = path.resolve(__dirname, '..');
 var sqlite3 = require(path.join(ROOT, 'node_modules', 'sqlite3'));
 var helpers = require(path.join(ROOT, 'routes', 'admin-data.js'))._internal;
-// own port range, so it never clashes with the other test files that start servers
-var PORT = 40100 + Math.floor(Math.random() * 90);
+// below the OS ephemeral range (32768+), own range per test file
+var PORT = 24000 + Math.floor(Math.random() * 500);
 var BASE = 'http://127.0.0.1:' + PORT;
 var DAY_MS = 24 * 60 * 60 * 1000;
 

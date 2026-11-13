@@ -10,7 +10,7 @@ var os = require('node:os');
 var path = require('node:path');
 
 var ROOT = path.resolve(__dirname, '..');
-var PORT = 39900 + Math.floor(Math.random() * 90);
+var PORT = 23000 + Math.floor(Math.random() * 500); // below the OS ephemeral range (32768+), own range per test file
 
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
 

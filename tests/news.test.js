@@ -10,7 +10,7 @@ var path = require('node:path');
 
 var ROOT = path.resolve(__dirname, '..');
 var news = require(path.join(ROOT, 'routes', 'news.js'))._internal;
-var nextPort = 39700 + Math.floor(Math.random() * 200);
+var nextPort = 22000 + Math.floor(Math.random() * 500); // below the OS ephemeral range (32768+), own range per test file
 
 var LONG_HTML = '<p>Big <b>QOL</b> update &amp; more! ' + new Array(60).join('Lots of new things to try. ') + '</p>';
 var FEED_XML =

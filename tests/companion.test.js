@@ -14,7 +14,7 @@ var os = require('node:os');
 var path = require('node:path');
 
 var ROOT = path.resolve(__dirname, '..');
-var nextPort = 39100 + Math.floor(Math.random() * 500);
+var nextPort = 21000 + Math.floor(Math.random() * 500); // below the OS ephemeral range (32768+), own range per test file
 
 function startServer(extraEnv) {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-companion-test-'));
