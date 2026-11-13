@@ -1,3 +1,4 @@
+import { debugKeyMatches } from "../services/debugAuth";
 import { Router, Request, Response } from "express";
 import {
   upsertMarketPrice, insertMarketSale, listCatalogRows, getMarketPrice,
@@ -177,8 +178,7 @@ router.get("/api/market/priority-items", (_req: Request, res: Response) => {
 // Shows raw per-listing data used to compute sold_7d_est for an item.
 // Lets you verify computeDemandFromListings without changing the math.
 router.get("/debug/market-demand", (req: Request, res: Response) => {
-  const debugKey = process.env.DEBUG_KEY ?? "";
-  if (!debugKey || req.query.key !== debugKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "forbidden" });
     return;
   }
@@ -236,8 +236,7 @@ router.get("/debug/market-demand", (req: Request, res: Response) => {
 // GET /debug/market-status?key=<DEBUG_KEY>
 // Returns counts of priced items and the 10 most recently updated. Disabled if DEBUG_KEY unset.
 router.get("/debug/market-status", (req: Request, res: Response) => {
-  const debugKey = process.env.DEBUG_KEY ?? "";
-  if (!debugKey || req.query.key !== debugKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "forbidden" });
     return;
   }

@@ -5,6 +5,7 @@ import { getBreakers } from "../services/llm";
 import { websiteAskStats } from "./websiteAsk";
 import { aliasStats } from "../services/aliases";
 import { crawlerEnabled } from "../services/crawler";
+import { debugKeyState, debugKeyMessage } from "../services/debugAuth";
 
 const router = Router();
 
@@ -16,12 +17,10 @@ const router = Router();
 // ---------------------------------------------------------------------------
 
 function allowed(req: Request, res: Response): boolean {
-  const expected = process.env.DEBUG_KEY ?? "";
-  if (!expected || req.query.key !== expected) {
-    res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
-    return false;
-  }
-  return true;
+  const state = debugKeyState(req);
+  if (state === "ok") return true;
+  res.status(403).json({ error: debugKeyMessage(state) });
+  return false;
 }
 
 function esc(v: unknown): string {
@@ -77,7 +76,7 @@ router.get("/api/debug/llm", (req: Request, res: Response) => {
     "td,th{border:1px solid #333;padding:0.35rem 0.7rem;text-align:left;font-size:0.85rem}th{background:#16213e}</style></head><body>" +
     "<h1>Pixin language models</h1>" +
     "<p>Probe: " + (s.probe.running ? "running now" : "idle") + " · last finished " + esc(s.probe.lastFinished) + " · limits: fast ≤ " + s.probe.fastLimitMs + " ms, strong ≤ " + s.probe.strongLimitMs + " ms · " +
-    "<a style=\"color:#41e114\" href=\"?key=" + encodeURIComponent(String(req.query.key)) + "&reprobe=1\">run the probe again</a></p>" +
+    "add <code>&amp;reprobe=1</code> to the address to run the probe again</p>" +
     "<h2>In use</h2><table><tr><th>Fast tier</th><th>Strong tier</th></tr><tr><td>" + tier(s.tiers.fast) + "</td><td>" + tier(s.tiers.strong) + "</td></tr></table>" +
     "<h2>Providers</h2><table><tr><th>Name</th><th>Host</th><th>Key variable</th><th>Key</th><th>Models</th><th>Problem</th></tr>" + provRows.join("") + "</table>" +
     "<h2>Every model tested</h2><table><tr><th>Provider</th><th>Model</th><th>Easy test</th><th>Hard test</th><th>Tier</th><th>Why not</th></tr>" +

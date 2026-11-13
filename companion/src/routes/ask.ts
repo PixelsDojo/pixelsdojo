@@ -1,3 +1,4 @@
+import { debugKeyMatches } from "../services/debugAuth";
 import { Router, Request, Response } from "express";
 import { db, CatalogRow, WikiEntry, getUpcomingThresholds, listActiveGoals, runDailyDiary, insertShoppingItem, listShoppingItems, deleteShoppingItem, recordTaskboardEvent, insertNotebookGoal, listNotebookGoals, deleteNotebookGoal, updateNotebookGoal, listAllTips, listGuides, upsertActivityTimer, listActivityTimers, markActivityTimerCollected, deleteActivityTimer, getPlayerOwnedLandType, upsertPlayerStorage, getPlayerStorage, PlayerStorageChest, getPlayerPrefs, setPlayerPref } from "../db/database";
 import { askLLM, LLMUnavailableError, getLastUsedModel, resetLastUsedModel } from "../services/llm";
@@ -5848,8 +5849,7 @@ router.post("/ask", async (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 
 router.get("/api/debug/prompt-config", (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -5888,8 +5888,7 @@ router.get("/api/debug/prompt-config", (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 
 router.get("/debug/resource-access", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6023,8 +6022,7 @@ function collectMatchPaths(
 }
 
 router.get("/debug/library-search", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6108,8 +6106,7 @@ router.get("/debug/library-search", async (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 
 router.get("/debug/achievement", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6157,8 +6154,7 @@ router.get("/debug/achievement", async (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 
 router.get("/debug/catalog", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6245,8 +6241,7 @@ router.get("/debug/catalog", async (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 
 router.get("/debug/catalog/rebuild", async (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6281,8 +6276,7 @@ import { getNewLocaleNameKeys, STATIC_DIR } from "../db/database";
 // ---------------------------------------------------------------------------
 
 router.get("/debug/guides", (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6367,8 +6361,7 @@ router.post("/api/activity-timers/collected", (req: Request, res: Response) => {
 });
 
 router.get("/debug/locale-new", (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Forbidden — provide ?key=<DEBUG_KEY>" });
     return;
   }
@@ -6597,8 +6590,7 @@ async function startBeginnerTestRun(): Promise<void> {
 // Route
 // ---------------------------------------------------------------------------
 router.get("/api/debug/answer-tests", (req: Request, res: Response) => {
-  const expectedKey = process.env.DEBUG_KEY ?? "";
-  if (!expectedKey || req.query.key !== expectedKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).send("Forbidden — provide ?key=<DEBUG_KEY>");
     return;
   }

@@ -1,3 +1,4 @@
+import { debugKeyMatches } from "../services/debugAuth";
 import { Router, Request, Response } from "express";
 import { db } from "../db/database";
 import {
@@ -122,8 +123,7 @@ router.get("/api/lands/ready", async (req: Request, res: Response) => {
 // Shows the full decision trail for one land: DB row, live check, filter reasons.
 // Protected by DEBUG_KEY env var (default "dev").
 router.get("/debug/lands", async (req: Request, res: Response) => {
-  const debugKey = process.env.DEBUG_KEY ?? "";
-  if (!debugKey || req.query.key !== debugKey) {
+  if (!debugKeyMatches(req)) {
     res.status(403).json({ error: "Unauthorized" });
     return;
   }
