@@ -200,7 +200,8 @@ function searchWiki(question) {
     const query = `
       SELECT id, title, slug, content, category
       FROM pages 
-      WHERE (LOWER(title) LIKE ? OR LOWER(content) LIKE ?)
+      WHERE (status = 'published' OR status IS NULL)
+        AND (LOWER(title) LIKE ? OR LOWER(content) LIKE ?)
       ORDER BY 
         CASE 
           WHEN LOWER(title) LIKE ? THEN 3

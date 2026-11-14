@@ -81,6 +81,25 @@ var COMPANION_LOCAL = !!companionModule;
 // Used by the wiki pages + companion page (views read locals.companionApiBase)
 app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ_PUBLIC_URL;
 
+// ─── Pixin wiki door (/api/pixin) ────────────────────────────────────────────
+// Read the wiki + game knowledge, create wiki DRAFTS. Bearer token PIXIN_WIKI_TOKEN (32+ characters).
+// Not mounted at all unless the token is set. Mounted HERE, above the maintenance page, helmet, xss-clean (which
+// would mangle bodies), the site rate limiters and sessions: the door brings its own parser, limits and auth.
+var pixinDoor = require('./routes/pixin-door').createPixinDoor({
+  db: db,
+  env: process.env,
+  loadCompanion: function() {
+    if (!COMPANION_LOCAL) return null;
+    try { return require('./companion/dist/routes/websiteAsk'); } catch (e) { return null; }
+  }
+});
+if (pixinDoor.enabled) {
+  app.use('/api/pixin', pixinDoor.router);
+  console.log('[pixin-door] mounted at /api/pixin' + (String(process.env.PIXIN_DOOR_PRIVATE_ONLY || '').trim() === '1' ? ' (private network only)' : ''));
+} else {
+  console.log('[pixin-door] not mounted: ' + pixinDoor.reason);
+}
+
 // ─── Maintenance Mode ─────────────────────────────────────────────────────────
 const MAINTENANCE_FILE = path.join(__dirname, 'maintenance.json');
 
@@ -1995,7 +2014,7 @@ app.get('/pages/:slug', (req, res) => {
       // Get author's post count
       if (page.author_id) {
         db.get(
-          `SELECT COUNT(*) as post_count FROM pages WHERE author_id = ?`,
+          `SELECT COUNT(*) as post_count FROM pages WHERE author_id = ? AND (status = 'published' OR status IS NULL)`,
           [page.author_id],
           (err, countResult) => {
             page.author_post_count = (countResult && countResult.post_count) || 0;
@@ -2282,7 +2301,7 @@ app.use((err, req, res, next) => {
 
 // Start server
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
+function onListening() {
   console.log(`Server running on port ${PORT}`);
   if (companionModule) {
     try {
@@ -2291,7 +2310,24 @@ app.listen(PORT, '0.0.0.0', () => {
       console.error('[companion] failed to start jobs, site keeps running:', (err && err.stack) ? err.stack : err);
     }
   }
-});
+}
+
+// Listen on every address, IPv4 AND IPv6 ('::' is dual-stack, IPv4 clients still connect as before), so Railway's
+// private network can reach the site. If IPv6 is not available the old IPv4-only listen is used.
+// SITE_LISTEN_HOST=0.0.0.0 in Railway switches back to the old behaviour without a code change.
+function startListening(host) {
+  var httpServer = app.listen(PORT, host);
+  httpServer.once('listening', onListening);
+  httpServer.once('error', function(err) {
+    if (host === '::' && (err.code === 'EAFNOSUPPORT' || err.code === 'EADDRNOTAVAIL' || err.code === 'EINVAL')) {
+      console.warn('[listen] IPv6 is not available here (' + err.code + '); listening on IPv4 only');
+      startListening('0.0.0.0');
+    } else {
+      throw err;
+    }
+  });
+}
+startListening((process.env.SITE_LISTEN_HOST || '').trim() || '::');
 
 // ═══════════════════════════════════════════════════════════════════
 // 🤖 AMA RSS SCRAPER - Runs every Monday at 9 AM

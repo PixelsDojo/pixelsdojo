@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= page.title %> | Pixels Dojo Wiki</title>
   <meta name="description" content="<%= (page.summary || page.title + ' — guide on Pixels Dojo Wiki.').replace(/"/g, '&quot;').substring(0, 160) %>">
-  <link rel="canonical" href="https://www.pixelsdojo.xyz/pages/<%= page.slug %>">
+<% if (page.keywords) { %>  <meta name="keywords" content="<%= String(page.keywords).substring(0, 200) %>">
+<% } %>  <link rel="canonical" href="https://www.pixelsdojo.xyz/pages/<%= page.slug %>">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://www.pixelsdojo.xyz/pages/<%= page.slug %>">
   <meta property="og:title" content="<%= page.title %> | Pixels Dojo">

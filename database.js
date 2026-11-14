@@ -83,6 +83,8 @@ db.serialize(() => {
     [`ALTER TABLE pages ADD COLUMN event_location TEXT;`, 'event_location'],
     // ✅ Draft/published status
     [`ALTER TABLE pages ADD COLUMN status TEXT DEFAULT 'published';`, 'status'],
+    // SEO keywords (used by the Pixin wiki door; shown as <meta name="keywords"> when set)
+    ['ALTER TABLE pages ADD COLUMN keywords TEXT;', 'keywords'],
   ];
 
   pageColumns.forEach(([sql, name]) => {
@@ -92,6 +94,14 @@ db.serialize(() => {
       } else { console.log(`${name} column ready (already exists or added)`); }
     });
   });
+
+  // Pixin wiki door: one row per call (never the token). Additive only.
+  db.run('CREATE TABLE IF NOT EXISTS pixin_door_audit (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+    'ts DATETIME DEFAULT CURRENT_TIMESTAMP, ' +
+    'action TEXT, detail TEXT, ip TEXT, ok INTEGER, idem TEXT)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pixin_door_audit_action ON pixin_door_audit(action, ts)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pixin_door_audit_idem ON pixin_door_audit(idem)');
 
   // Likes
   db.run(`CREATE TABLE IF NOT EXISTS likes (

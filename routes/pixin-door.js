@@ -1,0 +1,593 @@
+// ─────────────────────────────────────────────────────────────
+// routes/pixin-door.js — the Pixin wiki door  (/api/pixin/*)
+// ─────────────────────────────────────────────────────────────
+// Lets Pixin (the Pixels Dojo AI wiki assistant, a separate Railway service) read the wiki and the game
+// knowledge, and create wiki DRAFTS. Nothing else.
+//
+//   READ   GET  /wiki/search   published pages only (empty q = list them)
+//          GET  /wiki/page/:slug   one published page as plain text + headings + links
+//          GET  /game/lookup?q=    the site's own game-knowledge engine, code-written answers only (no language
+//                                  model), with named sources
+//   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
+//                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
+//          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
+//
+// Auth: Authorization: Bearer <PIXIN_WIKI_TOKEN>. Off (not mounted) unless the token is set and at least 32 chars.
+// Constant-time compare, stray spaces/quotes tolerated, bad-token limiter, request limiter, audit table.
+// PIXIN_DOOR_PRIVATE_ONLY=1 also refuses anything that came through the public edge (Railway private network only).
+//
+// Site rules for this file: no template literals, no optional chaining, hasOwnProperty for key checks,
+// no DROP, CREATE TABLE IF NOT EXISTS only (the table lives in database.js).
+
+'use strict';
+
+var crypto = require('crypto');
+var express = require('express');
+var cheerio = require('cheerio');
+var bcrypt = require('bcrypt');
+
+var PIXIN_EMAIL = 'pixin@bot.invalid';
+var PIXIN_USERNAMES = ['pixin', 'pixin-bot', 'pixin-wiki-bot'];
+var DEFAULT_SITE_BASE = 'https://www.pixelsdojo.xyz';
+var MIN_TOKEN_CHARS = 32;
+
+var RESERVED_SLUGS = ['terravilla-map-guide', 'start-here', 'planting-guide', 'recipes', 'unlock-guide', 'home', 'index'];
+var RESERVED_SLUG_PREFIXES = ['ama-'];
+
+var DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced'];
+var ALLOWED_DRAFT_KEYS = ['title', 'summary', 'category', 'difficulty', 'keywords', 'blocks', 'sources', 'idempotency_key'];
+// fields that would let a caller publish, impersonate or overwrite: refused by name with a clear message
+var FORBIDDEN_DRAFT_KEYS = ['status', 'author', 'author_id', 'authorId', 'user', 'user_id', 'is_admin', 'published', 'publish',
+  'id', 'slug', 'created_at', 'updated_at', 'views', 'upvotes', 'downvotes', 'screenshots', 'content', 'pro_tips', 'html'];
+
+function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+// ── token ──────────────────────────────────────────────────────────────────────────────────────────────────
+function cleanToken(value) {
+  var v = String(value === undefined || value === null ? '' : value).trim();
+  while (v.length >= 2 && ((v.charAt(0) === '"' && v.charAt(v.length - 1) === '"') || (v.charAt(0) === "'" && v.charAt(v.length - 1) === "'"))) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
+// compare digests, so the length of the secret never shows in the timing
+function safeEqual(a, b) {
+  var ha = crypto.createHash('sha256').update(String(a)).digest();
+  var hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function bearerFrom(req) {
+  var h = req.headers.authorization;
+  if (typeof h !== 'string') return null;
+  var m = /^\s*Bearer\s+(.+)$/i.exec(h);
+  return m ? cleanToken(m[1]) : null;
+}
+
+// ── small fixed-window counters ────────────────────────────────────────────────────────────────────────────────
+function makeCounter(max, windowMs) {
+  var map = new Map();
+  var timer = setInterval(function() {
+    var now = Date.now();
+    map.forEach(function(v, k) { if (now > v.resetAt) map.delete(k); });
+  }, windowMs);
+  if (timer.unref) timer.unref();
+  return {
+    hit: function(key) {
+      var now = Date.now();
+      var e = map.get(key);
+      if (!e || now > e.resetAt) { e = { n: 0, resetAt: now + windowMs }; map.set(key, e); }
+      e.n++;
+      return e.n <= max;
+    },
+    over: function(key) {
+      var e = map.get(key);
+      return !!(e && Date.now() <= e.resetAt && e.n >= max);
+    },
+    retryAfter: function(key) {
+      var e = map.get(key);
+      return e ? Math.max(1, Math.ceil((e.resetAt - Date.now()) / 1000)) : 1;
+    }
+  };
+}
+
+// ── text helpers ─────────────────────────────────────────────────────────────────────────────────────────────
+function stripControl(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ''); }
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function htmlToText(html) {
+  var $ = cheerio.load('<div id="pxroot">' + String(html || '') + '</div>');
+  $('script,style,noscript').remove();
+  return $('#pxroot').text().replace(/\s+/g, ' ').trim();
+}
+
+function headingsOf(html) {
+  var $ = cheerio.load('<div id="pxroot">' + String(html || '') + '</div>');
+  var out = [];
+  $('#pxroot h1, #pxroot h2, #pxroot h3, #pxroot h4').each(function() {
+    var t = $(this).text().replace(/\s+/g, ' ').trim();
+    if (t) out.push({ level: Number(this.name.charAt(1)), text: t.slice(0, 160) });
+  });
+  return out.slice(0, 60);
+}
+
+function linksOf(html) {
+  var $ = cheerio.load('<div id="pxroot">' + String(html || '') + '</div>');
+  var out = [];
+  $('#pxroot a[href]').each(function() {
+    var href = String($(this).attr('href') || '').trim();
+    if (href) out.push({ href: href.slice(0, 300), text: $(this).text().replace(/\s+/g, ' ').trim().slice(0, 100) });
+  });
+  return out.slice(0, 80);
+}
+
+function wordCount(text) { return text ? text.split(/\s+/).filter(Boolean).length : 0; }
+
+function snippetFor(text, terms) {
+  var low = text.toLowerCase();
+  var at = -1;
+  for (var i = 0; i < terms.length; i++) {
+    var p = low.indexOf(terms[i]);
+    if (p !== -1 && (at === -1 || p < at)) at = p;
+  }
+  var start = at === -1 ? 0 : Math.max(0, at - 50);
+  var out = text.slice(start, start + 180).trim();
+  return (start > 0 ? '... ' : '') + out + (start + 180 < text.length ? ' ...' : '');
+}
+
+function likeEscape(s) { return s.replace(/[\\%_]/g, function(c) { return '\\' + c; }); }
+
+function searchTerms(q) {
+  var words = String(q || '').toLowerCase().split(/[^a-z0-9']+/).filter(function(w) { return w.length >= 2; });
+  return words.slice(0, 6);
+}
+
+// ── slugs ──────────────────────────────────────────────────────────────────────────────────────────────────────
+function slugify(title) {
+  var s = String(title || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  s = s.slice(0, 70).replace(/-+$/g, '');
+  return s || 'pixin-draft';
+}
+
+function isReservedSlug(slug) {
+  if (RESERVED_SLUGS.indexOf(slug) !== -1) return true;
+  for (var i = 0; i < RESERVED_SLUG_PREFIXES.length; i++) {
+    if (slug.indexOf(RESERVED_SLUG_PREFIXES[i]) === 0) return true;
+  }
+  return false;
+}
+
+// ── draft body: structured blocks in, safe HTML out. Raw HTML is never accepted. ─────────────────────────────────
+var LINK_RE = /\[([^\]\n]{1,100})\]\(([^)\s]{1,300})\)/g;
+
+function isInternalUrl(u) {
+  if (u.indexOf('//') === 0) return false;
+  if (u.charAt(0) === '/') return true;
+  return /^https:\/\/(www\.)?pixelsdojo\.xyz(\/|$)/i.test(u);
+}
+
+// text with [label](url) links to pixelsdojo.xyz and **bold**; everything else is escaped
+function inlineHtml(text, errors, where) {
+  var out = '';
+  var last = 0;
+  var m;
+  LINK_RE.lastIndex = 0;
+  while ((m = LINK_RE.exec(text)) !== null) {
+    out += boldHtml(escHtml(text.slice(last, m.index)));
+    if (isInternalUrl(m[2])) {
+      out += '<a href="' + escHtml(m[2]) + '">' + escHtml(m[1]) + '</a>';
+    } else {
+      errors.push(where + ': links in the body must point to pixelsdojo.xyz pages (put outside links in "sources")');
+      out += escHtml(m[1]);
+    }
+    last = m.index + m[0].length;
+  }
+  out += boldHtml(escHtml(text.slice(last)));
+  return out;
+}
+
+function boldHtml(escaped) { return escaped.replace(/\*\*([^*]{1,100})\*\*/g, '<strong>$1</strong>'); }
+
+function strField(v, min, max, name, errors) {
+  if (typeof v !== 'string') { errors.push(name + ' must be text'); return ''; }
+  var s = stripControl(v).trim();
+  if (s.length < min) errors.push(name + ' must be at least ' + min + ' characters');
+  if (s.length > max) errors.push(name + ' must be at most ' + max + ' characters');
+  return s;
+}
+
+function buildBody(blocks, sources, errors) {
+  var html = '';
+  var plain = '';
+  var hasH2 = false;
+  if (!Array.isArray(blocks) || blocks.length === 0) { errors.push('blocks must be a non-empty list'); return { html: '', plain: '' }; }
+  if (blocks.length > 80) errors.push('at most 80 blocks');
+  blocks.slice(0, 80).forEach(function(b, i) {
+    var where = 'blocks[' + i + ']';
+    if (!b || typeof b !== 'object' || Array.isArray(b)) { errors.push(where + ' must be an object'); return; }
+    var type = b.type;
+    if (type === 'h2' || type === 'h3') {
+      var h = strField(b.text, 3, 120, where + '.text', errors);
+      if (type === 'h2') hasH2 = true;
+      html += '<' + type + '>' + escHtml(h) + '</' + type + '>\n';
+      plain += h + '\n';
+    } else if (type === 'p' || type === 'tldr') {
+      var t = strField(b.text, 1, 1500, where + '.text', errors);
+      var inner = inlineHtml(t, errors, where);
+      html += type === 'tldr' ? '<p><strong>TL;DR:</strong> ' + inner + '</p>\n' : '<p>' + inner + '</p>\n';
+      plain += t + '\n';
+    } else if (type === 'ul' || type === 'ol') {
+      if (!Array.isArray(b.items) || b.items.length === 0 || b.items.length > 30) { errors.push(where + '.items must be 1 to 30 lines'); return; }
+      html += '<' + type + '>\n';
+      b.items.forEach(function(it, j) {
+        var li = strField(it, 1, 300, where + '.items[' + j + ']', errors);
+        html += '  <li>' + inlineHtml(li, errors, where + '.items[' + j + ']') + '</li>\n';
+        plain += li + '\n';
+      });
+      html += '</' + type + '>\n';
+    } else {
+      errors.push(where + '.type must be one of h2, h3, p, tldr, ul, ol');
+    }
+  });
+  if (!hasH2) errors.push('blocks must contain at least one h2 heading');
+  if (Array.isArray(sources) && sources.length) {
+    html += '<h2>Sources</h2>\n<ul>\n';
+    sources.forEach(function(s) {
+      html += '  <li><a href="' + escHtml(s.url) + '" target="_blank" rel="noopener nofollow">' + escHtml(s.label) + '</a></li>\n';
+    });
+    html += '</ul>\n';
+  }
+  return { html: html, plain: plain };
+}
+
+function validateDraft(body, categories) {
+  var errors = [];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { errors: ['the body must be a JSON object'] };
+  Object.keys(body).forEach(function(k) {
+    if (FORBIDDEN_DRAFT_KEYS.indexOf(k) !== -1) errors.push('"' + k + '" is not accepted: Pixin can only create drafts, and the server sets the status and the author');
+    else if (ALLOWED_DRAFT_KEYS.indexOf(k) === -1) errors.push('unknown field "' + k + '"');
+  });
+  if (errors.length) return { errors: errors };
+
+  var title = strField(body.title, 6, 120, 'title', errors);
+  var summary = strField(body.summary, 40, 160, 'summary (it becomes the meta description)', errors);
+  var category = typeof body.category === 'string' ? stripControl(body.category).trim() : '';
+  if (categories.indexOf(category) === -1) errors.push('category must be one of: ' + categories.join(', '));
+  var difficulty = body.difficulty === undefined ? 'Beginner' : body.difficulty;
+  if (DIFFICULTIES.indexOf(difficulty) === -1) errors.push('difficulty must be one of: ' + DIFFICULTIES.join(', '));
+
+  var keywords = [];
+  if (body.keywords !== undefined) {
+    if (!Array.isArray(body.keywords) || body.keywords.length > 12) errors.push('keywords must be a list of at most 12');
+    else body.keywords.forEach(function(k, i) {
+      var kw = typeof k === 'string' ? stripControl(k).trim() : '';
+      if (kw.length < 2 || kw.length > 40 || !/^[A-Za-z0-9][A-Za-z0-9 '&-]*$/.test(kw)) errors.push('keywords[' + i + '] must be 2 to 40 plain characters');
+      else keywords.push(kw);
+    });
+  }
+
+  var sources = [];
+  if (body.sources !== undefined) {
+    if (!Array.isArray(body.sources) || body.sources.length > 10) errors.push('sources must be a list of at most 10');
+    else body.sources.forEach(function(s, i) {
+      var label = s && typeof s.label === 'string' ? stripControl(s.label).trim() : '';
+      var url = s && typeof s.url === 'string' ? s.url.trim() : '';
+      if (label.length < 2 || label.length > 80) errors.push('sources[' + i + '].label must be 2 to 80 characters');
+      else if (!/^https:\/\/[A-Za-z0-9.-]+(\/[^\s"'<>]*)?$/.test(url) || url.length > 300) errors.push('sources[' + i + '].url must be an https link');
+      else sources.push({ label: label, url: url });
+    });
+  }
+
+  var idem = '';
+  if (body.idempotency_key !== undefined) {
+    if (typeof body.idempotency_key !== 'string' || !/^[A-Za-z0-9_.:-]{4,80}$/.test(body.idempotency_key)) errors.push('idempotency_key must be 4 to 80 letters, digits or _ . : -');
+    else idem = body.idempotency_key;
+  }
+
+  var built = buildBody(body.blocks, sources, errors);
+  if (!errors.length) {
+    if (built.plain.replace(/\s+/g, ' ').trim().length < 150) errors.push('the body is too short (at least 150 characters of text)');
+    if (built.html.length > 60000) errors.push('the body is too long (60,000 characters of HTML at most)');
+  }
+  if (errors.length) return { errors: errors };
+  return { value: { title: title, summary: summary, category: category, difficulty: difficulty, keywords: keywords.join(', '),
+    html: built.html, idem: idem } };
+}
+
+// ── the door ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+function createPixinDoor(opts) {
+  var env = opts.env || process.env;
+  var db = opts.db;
+  var siteBase = String(env.PIXIN_SITE_BASE_URL || DEFAULT_SITE_BASE).replace(/\/+$/, '');
+  var token = cleanToken(env.PIXIN_WIKI_TOKEN);
+  var out = { enabled: false, reason: '', router: null, _internals: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft } };
+
+  if (!token) { out.reason = 'PIXIN_WIKI_TOKEN is not set'; return out; }
+  if (token.length < MIN_TOKEN_CHARS) { out.reason = 'PIXIN_WIKI_TOKEN is shorter than ' + MIN_TOKEN_CHARS + ' characters'; return out; }
+
+  var privateOnly = String(env.PIXIN_DOOR_PRIVATE_ONLY || '').trim() === '1';
+  var perMinute = parseInt(env.PIXIN_DOOR_RATE_PER_MIN, 10) > 0 ? parseInt(env.PIXIN_DOOR_RATE_PER_MIN, 10) : 60;
+  var dailyDrafts = parseInt(env.PIXIN_DOOR_DAILY_DRAFTS, 10) > 0 ? parseInt(env.PIXIN_DOOR_DAILY_DRAFTS, 10) : 20;
+  var requestCounter = makeCounter(perMinute, 60 * 1000);
+  var badTokenCounter = makeCounter(10, 15 * 60 * 1000);
+  var pixinUserId = null;
+
+  function dbAll(sql, params) {
+    return new Promise(function(resolve, reject) { db.all(sql, params || [], function(err, rows) { if (err) reject(err); else resolve(rows || []); }); });
+  }
+  function dbGet(sql, params) {
+    return new Promise(function(resolve, reject) { db.get(sql, params || [], function(err, row) { if (err) reject(err); else resolve(row || null); }); });
+  }
+  function dbRun(sql, params) {
+    return new Promise(function(resolve, reject) { db.run(sql, params || [], function(err) { if (err) reject(err); else resolve({ lastID: this.lastID, changes: this.changes }); }); });
+  }
+
+  function audit(action, detail, ip, ok, idem) {
+    db.run('INSERT INTO pixin_door_audit (action, detail, ip, ok, idem) VALUES (?, ?, ?, ?, ?)',
+      [action, String(detail || '').slice(0, 200), String(ip || '').slice(0, 64), ok ? 1 : 0, idem || null], function() { /* best effort */ });
+  }
+
+  // keep the audit table small: rows older than 90 days go
+  function prune() { db.run("DELETE FROM pixin_door_audit WHERE ts < datetime('now', '-90 days')", [], function() { /* best effort */ }); }
+  setTimeout(prune, 15000).unref();
+  setInterval(prune, 24 * 60 * 60 * 1000).unref();
+
+  function getPixinUserId() {
+    if (pixinUserId) return Promise.resolve(pixinUserId);
+    return dbGet('SELECT id, is_admin FROM users WHERE email = ?', [PIXIN_EMAIL]).then(function(u) {
+      if (u) {
+        if (u.is_admin) throw new Error('the Pixin user has admin rights; refusing to write as it');
+        pixinUserId = u.id;
+        return pixinUserId;
+      }
+      return pickUsername(0).then(function(username) {
+        var secret = crypto.randomBytes(48).toString('hex');   // never stored anywhere: nobody can log in as Pixin
+        return bcrypt.hash(secret, 10).then(function(hash) {
+          return dbRun('INSERT OR IGNORE INTO users (username, email, password, display_name, bio, is_admin) VALUES (?, ?, ?, ?, ?, 0)',
+            [username, PIXIN_EMAIL, hash, 'Pixin', "Pixels Dojo's bunny ninja wiki assistant. Writes drafts only; every draft is reviewed before it goes live."]);
+        });
+      }).then(function() {
+        return dbGet('SELECT id, is_admin FROM users WHERE email = ?', [PIXIN_EMAIL]);
+      }).then(function(u2) {
+        if (!u2 || u2.is_admin) throw new Error('could not create the Pixin user');
+        pixinUserId = u2.id;
+        return pixinUserId;
+      });
+    });
+  }
+
+  function pickUsername(i) {
+    if (i >= PIXIN_USERNAMES.length) return Promise.reject(new Error('no free username for the Pixin user'));
+    return dbGet('SELECT id FROM users WHERE username = ?', [PIXIN_USERNAMES[i]]).then(function(row) {
+      return row ? pickUsername(i + 1) : PIXIN_USERNAMES[i];
+    });
+  }
+
+  function categoriesList() {
+    return dbAll("SELECT DISTINCT category FROM pages WHERE category IS NOT NULL AND category != '' ORDER BY category", []).then(function(rows) {
+      return rows.map(function(r) { return r.category; });
+    });
+  }
+
+  function uniqueSlug(base) {
+    var root = isReservedSlug(base) ? base + '-pixin' : base;
+    function tryN(n) {
+      var candidate = n === 1 ? root : root.slice(0, 66) + '-' + n;
+      if (isReservedSlug(candidate)) return tryN(n + 1);
+      return dbGet('SELECT id FROM pages WHERE slug = ?', [candidate]).then(function(row) {
+        if (!row) return candidate;
+        if (n >= 30) throw new Error('could not find a free slug');
+        return tryN(n + 1);
+      });
+    }
+    return tryN(1);
+  }
+
+  var router = express.Router();
+
+  router.use(function(req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    next();
+  });
+
+  // private-network-only mode: anything that came through the public edge is refused as if the door did not exist
+  router.use(function(req, res, next) {
+    if (!privateOnly) return next();
+    var viaEdge = false;
+    Object.keys(req.headers).forEach(function(h) {
+      if (h === 'x-forwarded-for' || h === 'x-real-ip' || h === 'x-forwarded-host' || h.indexOf('x-railway-') === 0) viaEdge = true;
+    });
+    if (viaEdge) { audit('refused_public', req.path, req.ip, false); return res.status(404).json({ error: 'not found' }); }
+    next();
+  });
+
+  router.use(function(req, res, next) {
+    var ip = req.ip || 'unknown';
+    if (badTokenCounter.over(ip)) {
+      res.set('Retry-After', String(badTokenCounter.retryAfter(ip)));
+      return res.status(429).json({ error: 'too many wrong tokens; try again later' });
+    }
+    var given = bearerFrom(req);
+    if (given === null || !safeEqual(given, token)) {
+      badTokenCounter.hit(ip);
+      audit('bad_token', req.method + ' ' + req.path, ip, false);
+      res.set('WWW-Authenticate', 'Bearer');
+      return res.status(401).json({ error: 'unauthorized' });
+    }
+    if (!requestCounter.hit('door')) {
+      res.set('Retry-After', String(requestCounter.retryAfter('door')));
+      return res.status(429).json({ error: 'slow down: at most ' + perMinute + ' calls a minute' });
+    }
+    next();
+  });
+
+  router.use(express.json({ limit: '128kb' }));
+
+  function fail(res, err, action, ip) {
+    console.error('[pixin-door] ' + action + ' failed:', err && err.message ? err.message : err);
+    audit(action, 'error', ip, false);
+    return res.status(500).json({ error: 'internal error' });
+  }
+
+  function onlyMethods(allowed) {
+    return function(req, res, next) {
+      if (allowed.indexOf(req.method) !== -1 || (req.method === 'HEAD' && allowed.indexOf('GET') !== -1)) return next();
+      res.set('Allow', allowed.join(', '));
+      var msg = req.method === 'DELETE' || req.method === 'PUT' || req.method === 'PATCH'
+        ? 'drafts are create-only: nothing can be edited, published or deleted through this door'
+        : 'method not allowed';
+      return res.status(405).json({ error: msg });
+    };
+  }
+
+  router.get('/health', function(req, res) {
+    var companion = typeof opts.loadCompanion === 'function' ? opts.loadCompanion() : null;
+    res.json({ ok: true, door: 'pixin', version: 1, game_lookup: !!companion, private_only: privateOnly, daily_draft_limit: dailyDrafts });
+  });
+
+  // ── READ: wiki search / list ──
+  router.all('/wiki/search', onlyMethods(['GET']), function(req, res) {
+    var q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
+    var limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
+    var offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    var terms = searchTerms(q);
+    var where = "(status = 'published' OR status IS NULL)";
+    var params = [];
+    terms.forEach(function(t) {
+      var like = '%' + likeEscape(t) + '%';
+      where += " AND (LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(summary, '')) LIKE ? ESCAPE '\\' OR LOWER(content) LIKE ? ESCAPE '\\')";
+      params.push(like, like, like);
+    });
+    var sql = 'SELECT slug, title, COALESCE(summary, \'\') AS summary, COALESCE(category, \'\') AS category, ' +
+      'COALESCE(difficulty, \'Beginner\') AS difficulty, updated_at, content FROM pages WHERE ' + where +
+      ' ORDER BY updated_at DESC LIMIT ? OFFSET ?';
+    var countSql = 'SELECT COUNT(*) AS n FROM pages WHERE ' + where;
+    Promise.all([dbAll(sql, params.concat([limit, offset])), dbGet(countSql, params)]).then(function(r) {
+      audit('search', q, req.ip, true);
+      res.json({
+        query: q, total: r[1] ? r[1].n : 0, limit: limit, offset: offset,
+        results: r[0].map(function(p) {
+          var text = htmlToText(p.content);
+          return { slug: p.slug, title: p.title, summary: p.summary, category: p.category, difficulty: p.difficulty,
+            updated_at: p.updated_at, url: siteBase + '/pages/' + p.slug, words: wordCount(text),
+            snippet: terms.length ? snippetFor(text, terms) : text.slice(0, 160) };
+        })
+      });
+    }).catch(function(err) { fail(res, err, 'search', req.ip); });
+  });
+
+  // ── READ: one published page ──
+  router.all('/wiki/page/:slug', onlyMethods(['GET']), function(req, res) {
+    var slug = String(req.params.slug || '');
+    if (!/^[a-z0-9][a-z0-9-]{0,118}$/.test(slug)) return res.status(404).json({ error: 'not found' });
+    dbGet("SELECT slug, title, summary, category, difficulty, content, keywords, created_at, updated_at FROM pages " +
+      "WHERE slug = ? AND (status = 'published' OR status IS NULL)", [slug]).then(function(p) {
+      audit('page', slug, req.ip, !!p);
+      if (!p) return res.status(404).json({ error: 'not found' });
+      var text = htmlToText(p.content);
+      res.json({
+        slug: p.slug, title: p.title, summary: p.summary || '', category: p.category || '', difficulty: p.difficulty || 'Beginner',
+        keywords: p.keywords || '', created_at: p.created_at, updated_at: p.updated_at, url: siteBase + '/pages/' + p.slug,
+        words: wordCount(text), headings: headingsOf(p.content), links: linksOf(p.content),
+        text: text.slice(0, 12000), truncated: text.length > 12000
+      });
+    }).catch(function(err) { fail(res, err, 'page', req.ip); });
+  });
+
+  // ── READ: the site's own game-knowledge engine, code-written answers only ──
+  router.all('/game/lookup', onlyMethods(['GET']), function(req, res) {
+    var q = typeof req.query.q === 'string' ? stripControl(req.query.q).trim().slice(0, 300) : '';
+    if (q.length < 2) return res.status(400).json({ error: 'q is required' });
+    var ws = typeof opts.loadCompanion === 'function' ? opts.loadCompanion() : null;
+    if (!ws || typeof ws.handleWebsiteQuestionDetailed !== 'function') return res.status(503).json({ error: 'game knowledge is not available on this server' });
+    var timer;
+    var timeout = new Promise(function(resolve, reject) { timer = setTimeout(function() { reject(new Error('game lookup timed out')); }, 10000); });
+    Promise.race([ws.handleWebsiteQuestionDetailed(q, { codeOnly: true, budgetMs: 8000 }), timeout]).then(function(r) {
+      clearTimeout(timer);
+      audit('lookup', q, req.ip, true);
+      if (r.mode === 'warming') return res.status(503).json({ error: 'the game catalog is still loading; try again in a minute' });
+      res.json({ question: q, found: r.mode === 'code', mode: r.mode, answer: String(r.answer || '').slice(0, 2500), sources: r.sources || [] });
+    }).catch(function(err) { clearTimeout(timer); fail(res, err, 'lookup', req.ip); });
+  });
+
+  // ── WRITE: create a draft / list Pixin's own pages ──
+  router.all('/wiki/drafts', onlyMethods(['GET', 'POST']), function(req, res) {
+    var ip = req.ip;
+    if (req.method === 'GET') {
+      return dbGet('SELECT id FROM users WHERE email = ?', [PIXIN_EMAIL]).then(function(u) {
+        if (!u) return { rows: [] };
+        return dbAll('SELECT id, slug, title, COALESCE(summary, \'\') AS summary, COALESCE(category, \'\') AS category, ' +
+          "COALESCE(status, 'published') AS status, created_at, updated_at FROM pages WHERE author_id = ? ORDER BY id DESC LIMIT 100", [u.id])
+          .then(function(rows) { return { rows: rows }; });
+      }).then(function(r) {
+        audit('list_drafts', '', ip, true);
+        res.json({ drafts: r.rows.map(function(p) {
+          return { id: p.id, slug: p.slug, title: p.title, summary: p.summary, category: p.category, status: p.status,
+            created_at: p.created_at, updated_at: p.updated_at, admin_edit_path: '/admin/pages/' + p.id + '/edit',
+            public_url: p.status === 'published' ? siteBase + '/pages/' + p.slug : null };
+        }) });
+      }).catch(function(err) { fail(res, err, 'list_drafts', ip); });
+    }
+
+    // POST: create a draft
+    categoriesList().then(function(categories) {
+      var v = validateDraft(req.body, categories);
+      if (v.errors) { audit('draft_refused', v.errors[0], ip, false); return res.status(400).json({ error: 'invalid draft', problems: v.errors }); }
+      var d = v.value;
+      var chain = Promise.resolve(null);
+      if (d.idem) {
+        chain = dbGet("SELECT detail FROM pixin_door_audit WHERE action = 'draft_create' AND ok = 1 AND idem = ? ORDER BY id DESC LIMIT 1", [d.idem]);
+      }
+      return chain.then(function(prev) {
+        if (prev) {
+          var id = parseInt(String(prev.detail).split(':')[0], 10);
+          return dbGet('SELECT id, slug, COALESCE(status, \'published\') AS status FROM pages WHERE id = ?', [id]).then(function(p) {
+            if (p) return res.json({ ok: true, duplicate: true, id: p.id, slug: p.slug, status: p.status,
+              note: 'this idempotency_key was already used; nothing new was created' });
+            return create(d, categories);
+          });
+        }
+        return create(d, categories);
+      });
+    }).catch(function(err) { fail(res, err, 'draft_create', ip); });
+
+    function create(d) {
+      return dbGet("SELECT COUNT(*) AS n FROM pixin_door_audit WHERE action = 'draft_create' AND ok = 1 AND ts > datetime('now', '-1 day')", []).then(function(c) {
+        if (c && c.n >= dailyDrafts) {
+          audit('draft_refused', 'daily limit', ip, false);
+          return res.status(429).json({ error: 'daily draft limit reached (' + dailyDrafts + '); try tomorrow' });
+        }
+        return Promise.all([getPixinUserId(), uniqueSlug(slugify(d.title))]).then(function(r) {
+          // status is a literal in the SQL, not a parameter: the server decides, nobody else
+          return dbRun("INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, author_id, status, keywords, created_at, updated_at) " +
+            "VALUES (?, ?, ?, ?, ?, '[]', ?, ?, 'draft', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            [r[1], d.title, d.html, d.category, d.difficulty, d.summary, r[0], d.keywords || null]).then(function(ins) {
+            audit('draft_create', ins.lastID + ':' + r[1], ip, true, d.idem || null);
+            res.status(201).json({ ok: true, id: ins.lastID, slug: r[1], status: 'draft', admin_edit_path: '/admin/pages/' + ins.lastID + '/edit',
+              note: 'Saved as a draft. It is not public. The owner approves it in /admin.' });
+          });
+        });
+      });
+    }
+  });
+
+  router.use(function(req, res) { res.status(404).json({ error: 'not found' }); });
+  router.use(function(err, req, res, next) {
+    if (res.headersSent) return next(err);
+    var status = err && (err.status || err.statusCode) ? (err.status || err.statusCode) : 500;
+    if (status >= 500) console.error('[pixin-door] error:', err && err.message ? err.message : err);
+    res.status(status).json({ error: status >= 500 ? 'internal error' : 'bad request' });
+  });
+
+  out.enabled = true;
+  out.router = router;
+  return out;
+}
+
+module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SLUGS, _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
+  htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, isReservedSlug: isReservedSlug } };

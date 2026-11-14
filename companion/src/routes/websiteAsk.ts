@@ -205,11 +205,23 @@ function lookupSynonymExpansion(candidate: string, q: string): string | null {
 const WARMING =
   "Pixin is still warming up — please ask again in a few seconds.";
 
+export interface WebsiteSource { type: string; id: string; title: string }
+
 export interface WebsiteAnswer {
   answer: string;
   mode:   "code" | "llm" | "cache" | "redirect" | "fallback" | "warming";
   model?: string;
   ms:     number;
+  /** Named sources of the answer. Only filled in when called with { codeOnly: true } (the Pixin wiki door). */
+  sources?: WebsiteSource[];
+}
+
+function rowSources(rows: CatalogRow[]): WebsiteSource[] {
+  return rows.slice(0, 6).map((r) => ({ type: "catalog", id: String(r.item_id ?? ""), title: r.display_name }));
+}
+
+function kbSources(hits: KnowledgeHit[]): WebsiteSource[] {
+  return hits.slice(0, 3).map((h) => ({ type: h.source, id: h.id, title: h.title }));
 }
 
 const BUDGET_MS = (() => {
@@ -336,7 +348,7 @@ export function checkRephrase(facts: string, reply: string, confident: boolean):
 }
 
 async function phraseKnowledge(
-  q: string, hits: KnowledgeHit[], extra: string, deadline: number,
+  q: string, hits: KnowledgeHit[], extra: string, deadline: number, codeOnly = false,
 ): Promise<{ answer: string; mode: "llm" | "code" | "fallback"; model?: string }> {
   const blocks = hits.map((h) => "[" + h.source + ": " + h.title + "]\n" + trimText(h.text, 1400));
   if (extra) blocks.push(extra);
@@ -350,21 +362,23 @@ async function phraseKnowledge(
     PIXIN_INTRO, "", STANDING_INSTRUCTIONS, "", "---", "Knowledge base:", facts, "---", "", "Question: " + q,
   ].join("\n");
 
-  try {
-    const r = await askLLM(prompt, {
-      numPredict: 300,
-      tier: isHardQuestion(q, hits, facts) ? "strong" : "fast",
-      deadlineAt: deadline,
-    });
-    const checked = checkRephrase(facts, r.text, confident);
-    if (checked.ok) {
-      // a model that says it is not sure is a valid answer for a weak match, but not worth remembering
-      return { answer: checked.text, mode: /i'?m not sure about that one/i.test(checked.text) ? "fallback" : "llm", model: r.model };
+  if (!codeOnly) {
+    try {
+      const r = await askLLM(prompt, {
+        numPredict: 300,
+        tier: isHardQuestion(q, hits, facts) ? "strong" : "fast",
+        deadlineAt: deadline,
+      });
+      const checked = checkRephrase(facts, r.text, confident);
+      if (checked.ok) {
+        // a model that says it is not sure is a valid answer for a weak match, but not worth remembering
+        return { answer: checked.text, mode: /i'?m not sure about that one/i.test(checked.text) ? "fallback" : "llm", model: r.model };
+      }
+      stats.llmRejected++;
+      console.warn("[website-ask] model reply rejected (" + checked.why + ") — using the code-written answer");
+    } catch (err) {
+      if (!(err instanceof LLMUnavailableError)) throw err;
     }
-    stats.llmRejected++;
-    console.warn("[website-ask] model reply rejected (" + checked.why + ") — using the code-written answer");
-  } catch (err) {
-    if (!(err instanceof LLMUnavailableError)) throw err;
   }
   if (codeAnswer) return { answer: codeAnswer, mode: "code" };
   return { answer: WIKI_FALLBACK, mode: "fallback" };
@@ -374,15 +388,18 @@ async function phraseKnowledge(
 // Core handler — exported for in-process testing and the debug page
 // ---------------------------------------------------------------------------
 
-export async function handleWebsiteQuestionDetailed(question: string, opts?: { budgetMs?: number }): Promise<WebsiteAnswer> {
+export async function handleWebsiteQuestionDetailed(question: string, opts?: { budgetMs?: number; codeOnly?: boolean }): Promise<WebsiteAnswer> {
   const t0 = Date.now();
   const deadline = t0 + (opts?.budgetMs ?? BUDGET_MS);
+  // codeOnly: never call a language model, never read or write the answer cache, and name the sources (the Pixin wiki door)
+  const codeOnly = opts?.codeOnly === true;
+  let sources: WebsiteSource[] = [];
   stats.requests++;
   const done = (answer: string, mode: WebsiteAnswer["mode"], model?: string): WebsiteAnswer => {
     if (mode === "code") stats.codeAnswers++;
     else if (mode === "llm") stats.llmAnswers++;
     else if (mode === "fallback") stats.fallbacks++;
-    return { answer, mode, model, ms: Date.now() - t0 };
+    return { answer, mode, model, ms: Date.now() - t0, ...(codeOnly && sources.length ? { sources } : {}) };
   };
 
   const q = question.trim().slice(0, 500);
@@ -396,12 +413,12 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   const topicCategory = detectTopicCategory(q);
 
   // Beginner / new-player questions → code-written ladder (links added by pixelsdojo /api/chat)
-  if (!topicCategory && BEGINNER_RE.test(q)) return done(BEGINNER_GUIDE, "code");
+  if (!topicCategory && BEGINNER_RE.test(q)) { sources = [{ type: "guide", id: "beginner", title: "Beginner ladder" }]; return done(BEGINNER_GUIDE, "code"); }
 
   // Mining-starter questions → code-written guide
-  if (topicCategory === "mining" && MINING_STARTER_RE.test(q)) return done(MINING_GUIDE, "code");
+  if (topicCategory === "mining" && MINING_STARTER_RE.test(q)) { sources = [{ type: "guide", id: "mining_starter", title: "Mining starter guide" }]; return done(MINING_GUIDE, "code"); }
 
-  const cached = cacheGet(q);
+  const cached = codeOnly ? null : cacheGet(q);
   if (cached) { stats.cacheHits++; return done(cached.answer, "cache", cached.model); }
 
   // First request after a fresh start: give the catalog a moment, never hold the visitor
@@ -416,7 +433,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   // 1) Tier / family words that need several answers ("tree kit", "soil", "mine kit")
   if (itemCandidate.length >= 2) {
     const synonymAnswer = lookupSynonymExpansion(itemCandidate, q);
-    if (synonymAnswer) return done(synonymAnswer, "code");
+    if (synonymAnswer) { sources = [{ type: "catalog", id: "family", title: itemCandidate }]; return done(synonymAnswer, "code"); }
   }
 
   // 2) The question names an item exactly ("what is Clayum Matrix for", "how do I make a popberry pie")
@@ -430,7 +447,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   const itemAnswer = (rs: CatalogRow[]): string => answerForRows(rs, q, intent);
   if (rows.length) {
     const a = itemAnswer(rows);
-    if (a) return done(a, "code");
+    if (a) { sources = rowSources(rows); return done(a, "code"); }
   }
 
   // Guides, wiki entries and tips that really match (never matched on common words)
@@ -442,13 +459,15 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   if (!kbStrong) {
     const unknown = findUnknownItemInQuestion(q);
     if (unknown) {
+      sources = [{ type: "catalog", id: String(unknown.item_id ?? ""), title: unknown.display_name }];
       return done(unknown.display_name + " is an item in the game, but I don't have reliable details on how to get it or what it's for yet — check the wiki: https://www.pixelsdojo.xyz", "fallback");
     }
   }
 
   // 3) Plain "what is / how does" questions about a guide topic ("VIP", "energy", "taskboard")
   if (kbStrong && (intent === "other" || intent === "about")) {
-    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    sources = kbSources(kb);
+    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model);
   }
@@ -458,7 +477,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   const alias = findAliasInQuestion(normalizeText(q));
   if (alias && (alias.curated || !kbStrong)) {
     const a = itemAnswer(alias.rows);
-    if (a) return done(a, "code");
+    if (a) { sources = rowSources(alias.rows); return done(a, "code"); }
   }
 
   // 5) Typos: whole-name fuzzy match (and word-level fuzzy for longer names).
@@ -475,14 +494,15 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
       const row = getCatalogRow(matchItemId);
       if (row && hasFacts(row)) {
         const a = itemAnswer([row]);
-        if (a) return done(a, "code");
+        if (a) { sources = rowSources([row]); return done(a, "code"); }
       }
     }
   }
 
   // 6) A guide/wiki entry matches strongly even though the wording was "how do I get …"
   if (kbStrong) {
-    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    sources = kbSources(kb);
+    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model);
   }
@@ -491,13 +511,14 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   const byWord = findItemsByWord(q);
   if (byWord) {
     const a = itemAnswer(byWord.rows);
-    if (a) return done(a, "code");
+    if (a) { sources = rowSources(byWord.rows); return done(a, "code"); }
   }
 
   // 8) Weaker guide/wiki matches, and currency questions (always answered from the canonical flows)
   const isCurrencyQ = CURRENCY_RE.test(q);
   if (kb.length || isCurrencyQ) {
-    const r = await phraseKnowledge(q, kb, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline);
+    sources = kbSources(kb);
+    const r = await phraseKnowledge(q, kb, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model);
   }

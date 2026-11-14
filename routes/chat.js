@@ -49,7 +49,8 @@ async function searchWikiContent(question) {
                ELSE 1
              END) as relevance
       FROM pages 
-      WHERE (LOWER(title) LIKE ? OR LOWER(content) LIKE ?)
+      WHERE (status = 'published' OR status IS NULL)
+        AND (LOWER(title) LIKE ? OR LOWER(content) LIKE ?)
       ORDER BY relevance DESC, id DESC
       LIMIT 5
     `;
