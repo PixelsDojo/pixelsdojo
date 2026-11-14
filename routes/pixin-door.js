@@ -499,6 +499,46 @@ function createPixinDoor(opts) {
     }).catch(function(err) { fail(res, err, 'page', req.ip); });
   });
 
+  // ── READ: what the site's own language-model probe found (names and pass/fail only) ──
+  // Pixin uses the same provider keys as the website. The website already tests those models every 6 hours; Pixin reuses
+  // the result instead of spending the free quota again, and only tests what is specific to him (tool calls). Never a key,
+  // never a URL or host, never a key variable name, never text a provider returned: error CLASSES only.
+  function errClass(v) { return typeof v === 'string' && /^[a-z0-9-]{1,30}$/.test(v) ? v : null; }
+  function isoOrNull(ms) { return ms ? new Date(ms).toISOString() : null; }
+  router.all('/llm/probe', onlyMethods(['GET']), function(req, res) {
+    var probe = typeof opts.loadProbe === 'function' ? opts.loadProbe() : null;
+    audit('llm_probe', '', req.ip, !!(probe && typeof probe.getProbeStatus === 'function'));
+    if (!probe || typeof probe.getProbeStatus !== 'function') {
+      return res.json({ available: false, reason: 'the site language-model probe is not running on this server', providers: [] });
+    }
+    var st = probe.getProbeStatus() || {};
+    var finished = Number(st.finishedAt) || 0;
+    res.json({
+      available: true,
+      running: !!st.running,
+      finished_at: isoOrNull(finished),
+      age_s: finished ? Math.max(0, Math.round((Date.now() - finished) / 1000)) : null,
+      providers: (Array.isArray(st.providers) ? st.providers : []).slice(0, 12).map(function(p) {
+        return {
+          name: String(p.name || '').slice(0, 40),
+          configured: !!p.configured,
+          listed: p.listed | 0,
+          tested: p.tested | 0,
+          error: errClass(p.error),
+          retry_at: isoOrNull(Number(p.retryAt) || 0),
+          results: (Array.isArray(p.results) ? p.results : []).slice(0, 40).map(function(r) {
+            return {
+              model: String(r.model || '').slice(0, 120),
+              easy_ok: !!r.easyOk, easy_ms: r.easyMs | 0,
+              hard_tested: !!r.hardTested, hard_score: r.hardScore | 0, hard_ok: !!r.hardOk, hard_full: !!r.hardFull, hard_ms: r.hardMs | 0,
+              error: errClass(r.error), carried: !!r.carried
+            };
+          })
+        };
+      })
+    });
+  });
+
   // ── READ: the site's own game-knowledge engine, code-written answers only ──
   router.all('/game/lookup', onlyMethods(['GET']), function(req, res) {
     var q = typeof req.query.q === 'string' ? stripControl(req.query.q).trim().slice(0, 300) : '';

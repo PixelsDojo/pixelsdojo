@@ -63,6 +63,11 @@ async function ready(site) {
     if (t.length) break;
     await sleep(100);
   }
+  for (var j = 0; j < 600; j++) {                                   // the site seeds its admin user a moment after the tables exist
+    var u = await q(site, "SELECT id FROM users WHERE username = 'lizzysims'");
+    if (u.length) break;
+    await sleep(100);
+  }
 }
 async function stop(site) {
   if (site.sql) { try { site.sql.close(); } catch (e) { /* ignore */ } }
@@ -487,6 +492,90 @@ test('a restart on the same database is clean (additive migration, the Pixin use
     assert.strictEqual(more.status, 201);
     assert.strictEqual((await q(again, "SELECT COUNT(*) AS n FROM users WHERE email = 'pixin@bot.invalid'"))[0].n, 1);
   } finally { again.keepDir = false; await stop(again); }
+});
+
+// ── the site's own language-model probe, shared read-only with Pixin (names and pass/fail only) ────────────────────────
+function startFakeProvider(key) {
+  var http = require('node:http');
+  var calls = [];
+  var server = http.createServer(function(req, res) {
+    var chunks = [];
+    req.on('data', function(c) { chunks.push(c); });
+    req.on('end', function() {
+      var json = function(code, obj) { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+      if (req.headers.authorization !== 'Bearer ' + key) return json(401, { error: { message: 'bad key' } });
+      if (req.url.indexOf('/models') !== -1) return json(200, { data: [{ id: 'fake-large-70b', created: 1760000000 }, { id: 'fake-small-8b', created: 1750000000 }] });
+      var body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString() || '{}'); } catch (e) { /* ignore */ }
+      var prompt = JSON.stringify(body.messages || []);
+      calls.push(body.model);
+      var reply = 'Hello.';
+      if (prompt.indexOf('Zorblax Pot') !== -1) reply = 'Zorblax Pot is crafted at the Fizzwick Table. It needs 3 Quibble Stones and 2 Mazz Nuts and requires level 7.';
+      if (prompt.indexOf('Wibble Axe') !== -1) reply = 'Buy the Wibble Axe first because it costs 120 coins and needs level 5. The Grommet Axe is too far off.';
+      if (body.model === 'fake-small-8b') return json(404, { error: { message: 'The model fake-small-8b does not exist or is not served for this key' } });
+      json(200, { choices: [{ message: { role: 'assistant', content: reply }, finish_reason: 'stop' }] });
+    });
+  });
+  return new Promise(function(resolve) { server.listen(0, '127.0.0.1', function() { resolve({ server: server, port: server.address().port, calls: calls }); }); });
+}
+
+test('the door shares the site probe result with Pixin: names and pass/fail only, never a key, a host, a key variable or provider text', async function() {
+  var KEY = 'sk-secret-provider-key-0123456789';
+  var fake = await startFakeProvider(KEY);
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-door-probe-'));
+  var providersFile = path.join(dir, 'providers.json');
+  fs.writeFileSync(providersFile, JSON.stringify({ providers: [
+    { name: 'fakeprov', kind: 'openai', baseUrl: 'http://127.0.0.1:' + fake.port + '/v1', keyEnv: 'FAKEPROV_KEY' },
+    { name: 'nokeyprov', kind: 'openai', baseUrl: 'http://127.0.0.1:' + fake.port + '/v1', keyEnv: 'NOKEYPROV_KEY' }] }));
+  var site = startSite({ PIXIN_WIKI_TOKEN: TOKEN, PIXIN_DOOR_RATE_PER_MIN: '2000', LLM_PROVIDERS_FILE: providersFile, FAKEPROV_KEY: KEY, NOKEYPROV_KEY: null, LLM_PROBE_FIRST_DELAY_MS: '300',
+    LLM_PROBE_TIMEOUT_MS: '8000' }, dir);
+  site.keepDir = false;
+  try {
+    await ready(site);
+    var body = null;
+    for (var i = 0; i < 240; i++) {                    // up to 2 minutes: the whole suite runs sites in parallel, the probe is slow under load
+      var r = await api(site, '/llm/probe');
+      assert.strictEqual(r.status, 200);
+      body = await r.json();
+      if (body.available && body.finished_at) break;
+      await sleep(500);
+    }
+    assert.ok(body && body.finished_at, 'the site probe finished: ' + JSON.stringify(body));
+    var prov = body.providers.filter(function(p) { return p.name === 'fakeprov'; })[0];
+    assert.ok(prov && prov.configured === true, JSON.stringify(body));
+    var good = prov.results.filter(function(x) { return x.model === 'fake-large-70b'; })[0];
+    assert.ok(good && good.easy_ok === true && good.hard_full === true && good.hard_score === 6, JSON.stringify(prov.results));
+    var gone = prov.results.filter(function(x) { return x.model === 'fake-small-8b'; })[0];
+    assert.ok(gone && gone.easy_ok === false && typeof gone.error === 'string', 'a model the provider does not serve is reported as a failure class: ' + JSON.stringify(gone));
+    var none = body.providers.filter(function(p) { return p.name === 'nokeyprov'; })[0];
+    assert.ok(none && none.configured === false && none.results.length === 0);
+    // what must never be in it
+    var raw = JSON.stringify(body);
+    assert.ok(raw.indexOf(KEY) === -1, 'no key');
+    assert.ok(raw.indexOf('127.0.0.1') === -1 && raw.indexOf(String(fake.port)) === -1, 'no host or URL');
+    assert.ok(raw.indexOf('FAKEPROV_KEY') === -1 && raw.indexOf('keyEnv') === -1, 'no key variable name');
+    assert.ok(raw.indexOf('not served for this key') === -1 && raw.indexOf('detail') === -1, 'no text a provider returned');
+    // the door rules still hold
+    assert.strictEqual((await api(site, '/llm/probe', { token: null })).status, 401);
+    assert.strictEqual((await api(site, '/llm/probe', { method: 'POST', body: {} })).status, 405);
+    assert.strictEqual((await api(site, '/llm/probe', { method: 'PUT', body: {} })).status, 405);
+    var audit = await q(site, "SELECT COUNT(*) AS n FROM pixin_door_audit WHERE action = 'llm_probe'");
+    assert.ok(audit[0].n >= 1);
+    assert.ok(site.log.indexOf(KEY) === -1, 'the provider key is never logged');
+  } finally { await stop(site); fake.server.close(); }
+});
+
+test('the probe endpoint answers "not available" (not an error) when the companion is off', async function() {
+  var site = startSite({ PIXIN_WIKI_TOKEN: TOKEN, COMPANION_ENABLED: 'false' });
+  try {
+    await waitFor(site, function() { return site.log.indexOf('Server running on port') !== -1; }, 'site start');
+    site.sql = new sqlite3.Database(path.join(site.dir, 'pixels-dojo.db'));
+    var r = await api(site, '/llm/probe');
+    assert.strictEqual(r.status, 200);
+    var b = await r.json();
+    assert.strictEqual(b.available, false);
+    assert.deepStrictEqual(b.providers, []);
+  } finally { await stop(site); }
 });
 
 // ── the site's code rules for the new and changed code ──────────────────────────────────────────────────────────────────

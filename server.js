@@ -91,6 +91,10 @@ var pixinDoor = require('./routes/pixin-door').createPixinDoor({
   loadCompanion: function() {
     if (!COMPANION_LOCAL) return null;
     try { return require('./companion/dist/routes/websiteAsk'); } catch (e) { return null; }
+  },
+  loadProbe: function() {
+    if (!COMPANION_LOCAL) return null;
+    try { return require('./companion/dist/services/llmProbe'); } catch (e) { return null; }
   }
 });
 if (pixinDoor.enabled) {
