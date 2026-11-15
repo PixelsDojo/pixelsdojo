@@ -549,11 +549,21 @@ test('the door shares the site probe result with Pixin: names and pass/fail only
     assert.ok(gone && gone.easy_ok === false && typeof gone.error === 'string', 'a model the provider does not serve is reported as a failure class: ' + JSON.stringify(gone));
     var none = body.providers.filter(function(p) { return p.name === 'nokeyprov'; })[0];
     assert.ok(none && none.configured === false && none.results.length === 0);
+    // which key the site used: a keyed fingerprint Pixin can recompute, null when no key is set
+    var wantFp = crypto.createHmac('sha256', TOKEN).update(KEY).digest('hex').slice(0, 12);
+    assert.strictEqual(prov.key_fp, wantFp, 'key_fp is HMAC-SHA256(door token, key) cut to 12 hex characters');
+    assert.strictEqual(none.key_fp, null);
+    var plain6 = crypto.createHash('sha256').update(KEY).digest('hex').slice(0, 6);
+    // the SAME short fingerprint Pixin prints (first 6 hex characters of the key's SHA-256), in the site's startup log
+    assert.ok(site.log.indexOf('[llm-keys] fakeprov: FAKEPROV_KEY fingerprint ' + plain6 + ' (' + KEY.length + ' characters)') !== -1, 'startup fingerprint line: ' + site.log.split('\n').filter(function(l) { return l.indexOf('[llm-keys]') !== -1; }).join(' | '));
+    assert.ok(site.log.indexOf('[llm-keys] nokeyprov: NOKEYPROV_KEY is not set') !== -1);
+    assert.ok(site.log.indexOf(KEY) === -1, 'the key itself is never logged');
     // what must never be in it
     var raw = JSON.stringify(body);
     assert.ok(raw.indexOf(KEY) === -1, 'no key');
     assert.ok(raw.indexOf('127.0.0.1') === -1 && raw.indexOf(String(fake.port)) === -1, 'no host or URL');
     assert.ok(raw.indexOf('FAKEPROV_KEY') === -1 && raw.indexOf('keyEnv') === -1, 'no key variable name');
+    assert.ok(raw.indexOf(crypto.createHash('sha256').update(KEY).digest('hex')) === -1, 'no plain hash of the key in the response (only the keyed one)');
     assert.ok(raw.indexOf('not served for this key') === -1 && raw.indexOf('detail') === -1, 'no text a provider returned');
     // the door rules still hold
     assert.strictEqual((await api(site, '/llm/probe', { token: null })).status, 401);

@@ -95,8 +95,23 @@ var pixinDoor = require('./routes/pixin-door').createPixinDoor({
   loadProbe: function() {
     if (!COMPANION_LOCAL) return null;
     try { return require('./companion/dist/services/llmProbe'); } catch (e) { return null; }
+  },
+  loadProviders: function() {
+    if (!COMPANION_LOCAL) return null;
+    try { return require('./companion/dist/services/llmProviders'); } catch (e) { return null; }
   }
 });
+// Which key does each language-model provider use? One line per provider with a SHORT fingerprint (the first 6 hex characters of the
+// key's SHA-256: it cannot be turned back into the key). Pixin prints the same fingerprint for his keys, so the two can be compared by eye.
+try {
+  var llmProviders = COMPANION_LOCAL ? require('./companion/dist/services/llmProviders') : null;
+  if (llmProviders) {
+    llmProviders.loadProviders().forEach(function(p) {
+      var k = llmProviders.providerKey(p);
+      console.log('[llm-keys] ' + p.name + ': ' + p.keyEnv + (k ? ' fingerprint ' + require('crypto').createHash('sha256').update(k).digest('hex').slice(0, 6) + ' (' + k.length + ' characters)' : ' is not set'));
+    });
+  }
+} catch (e) { /* a log line must never stop the site */ }
 if (pixinDoor.enabled) {
   app.use('/api/pixin', pixinDoor.router);
   console.log('[pixin-door] mounted at /api/pixin' + (String(process.env.PIXIN_DOOR_PRIVATE_ONLY || '').trim() === '1' ? ' (private network only)' : ''));

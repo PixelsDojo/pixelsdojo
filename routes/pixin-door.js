@@ -513,6 +513,16 @@ function createPixinDoor(opts) {
     }
     var st = probe.getProbeStatus() || {};
     var finished = Number(st.finishedAt) || 0;
+    // Which key did the site use for each provider? A keyed fingerprint (HMAC of the key with the door token, cut to 12 hex characters):
+    // Pixin recomputes it for his own key and reuses these results only when the two match. It reveals nothing without the token.
+    var fps = {};
+    try {
+      var lp = typeof opts.loadProviders === 'function' ? opts.loadProviders() : null;
+      if (lp) lp.loadProviders().forEach(function(p) {
+        var k = lp.providerKey(p);
+        fps[p.name] = k ? crypto.createHmac('sha256', token).update(k).digest('hex').slice(0, 12) : null;
+      });
+    } catch (e) { fps = {}; }
     res.json({
       available: true,
       running: !!st.running,
@@ -522,6 +532,7 @@ function createPixinDoor(opts) {
         return {
           name: String(p.name || '').slice(0, 40),
           configured: !!p.configured,
+          key_fp: Object.prototype.hasOwnProperty.call(fps, p.name) ? fps[p.name] : null,
           listed: p.listed | 0,
           tested: p.tested | 0,
           error: errClass(p.error),
