@@ -103,6 +103,15 @@ db.serialize(() => {
   db.run('CREATE INDEX IF NOT EXISTS idx_pixin_door_audit_action ON pixin_door_audit(action, ts)');
   db.run('CREATE INDEX IF NOT EXISTS idx_pixin_door_audit_idem ON pixin_door_audit(idem)');
 
+  // Pixin transcript inbox: the owner pastes an AMA transcript in /admin, Pixin collects it through the door and it is deleted. Additive only.
+  db.run('CREATE TABLE IF NOT EXISTS pixin_inbox (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+    'created DATETIME DEFAULT CURRENT_TIMESTAMP, ' +
+    'kind TEXT, ref TEXT, title TEXT, body TEXT)');
+  // small key/value state Pixin publishes for the admin page (the AMAs waiting for a transcript)
+  db.run('CREATE TABLE IF NOT EXISTS pixin_state (' +
+    'key TEXT PRIMARY KEY, value TEXT, updated DATETIME DEFAULT CURRENT_TIMESTAMP)');
+
   // Likes
   db.run(`CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -11,6 +11,7 @@
 //   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
 //                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
 //          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
+//   INBOX  POST /inbox/amas  GET /inbox/pending  POST /inbox/ack   the owner's pasted AMA transcripts (see below); nothing here can touch the wiki
 //
 // Auth: Authorization: Bearer <PIXIN_WIKI_TOKEN>. Off (not mounted) unless the token is set and at least 32 chars.
 // Constant-time compare, stray spaces/quotes tolerated, bad-token limiter, request limiter, audit table.
@@ -424,6 +425,41 @@ function createPixinDoor(opts) {
       return res.status(429).json({ error: 'slow down: at most ' + perMinute + ' calls a minute' });
     }
     next();
+  });
+
+  // ── INBOX (the owner's transcripts): placed before the 128 KB parser, because a transcript is big. Authenticated above like every door call.
+  //    POST /inbox/amas   Pixin publishes the AMAs waiting for a transcript (the /admin page lists them)
+  //    GET  /inbox/pending   transcripts pasted in /admin, not collected yet (at most 3 at a time)
+  //    POST /inbox/ack   Pixin confirms it has the ones with these ids: they are deleted here
+  var inboxJson = express.json({ limit: '128kb' });
+  router.all('/inbox/amas', onlyMethods(['POST']), inboxJson, function(req, res) {
+    var list = req.body && Array.isArray(req.body.amas) ? req.body.amas : null;
+    if (!list || list.length > 50) return res.status(400).json({ error: 'amas must be a list of at most 50 items' });
+    var clean = [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i] || {};
+      var n = parseInt(a.n, 10);
+      if (!(n > 0)) return res.status(400).json({ error: 'every AMA needs a number n' });
+      clean.push({ n: n, title: stripControl(String(a.title || '')).slice(0, 200), stream: stripControl(String(a.stream || '')).slice(0, 60), link: stripControl(String(a.link || '')).slice(0, 300) });
+    }
+    dbRun("INSERT INTO pixin_state (key, value, updated) VALUES ('amas_waiting', ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = CURRENT_TIMESTAMP",
+      [JSON.stringify(clean)]).then(function() {
+      audit('inbox_amas', String(clean.length), req.ip, true);
+      res.json({ ok: true, count: clean.length });
+    }).catch(function(err) { fail(res, err, 'inbox_amas', req.ip); });
+  });
+  router.all('/inbox/pending', onlyMethods(['GET']), function(req, res) {
+    dbAll("SELECT id, created, kind, ref, title, body FROM pixin_inbox ORDER BY id LIMIT 3").then(function(rows) {
+      res.json({ ok: true, items: rows.map(function(r) { return { id: r.id, created: r.created, kind: r.kind, ref: r.ref, title: r.title, text: r.body }; }) });
+    }).catch(function(err) { fail(res, err, 'inbox_pending', req.ip); });
+  });
+  router.all('/inbox/ack', onlyMethods(['POST']), inboxJson, function(req, res) {
+    var ids = req.body && Array.isArray(req.body.ids) ? req.body.ids.map(function(x) { return parseInt(x, 10); }).filter(function(x) { return x > 0; }) : [];
+    if (!ids.length || ids.length > 20) return res.status(400).json({ error: 'ids must be a list of 1 to 20 numbers' });
+    dbRun('DELETE FROM pixin_inbox WHERE id IN (' + ids.map(function() { return '?'; }).join(',') + ')', ids).then(function(r) {
+      audit('inbox_ack', String(ids.length), req.ip, true);
+      res.json({ ok: true, deleted: r.changes });
+    }).catch(function(err) { fail(res, err, 'inbox_ack', req.ip); });
   });
 
   router.use(express.json({ limit: '128kb' }));

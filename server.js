@@ -1846,6 +1846,54 @@ app.get('/admin', requireAdmin, (req, res) => {
   });
 });
 
+// Admin: "Send transcript to Pixin" - the owner pastes an AMA transcript; Pixin collects it through the wiki door (routes/pixin-door.js /inbox/*)
+var PIXIN_TRANSCRIPT_MAX = 3000000;
+var PIXIN_TRANSCRIPT_MIN = 200;
+function pixinAmasWaiting(cb) {
+  db.get("SELECT value FROM pixin_state WHERE key = 'amas_waiting'", [], function(err, row) {
+    var list = [];
+    try { list = row && row.value ? JSON.parse(row.value) : []; } catch (e) { list = []; }
+    cb(Array.isArray(list) ? list : []);
+  });
+}
+function renderPixinTranscript(req, res, extra) {
+  pixinAmasWaiting(function(amas) {
+    db.get('SELECT COUNT(*) AS n FROM pixin_inbox', [], function(err, row) {
+      res.render('admin-pixin-transcript', {
+        user: req.session.user,
+        amas: amas,
+        pending: row && row.n ? row.n : 0,
+        sent: extra && extra.sent ? extra.sent : '',
+        error: extra && extra.error ? extra.error : '',
+        chosen: extra && extra.chosen ? extra.chosen : ''
+      });
+    });
+  });
+}
+app.get('/admin/pixin-transcript', requireAdmin, function(req, res) {
+  renderPixinTranscript(req, res, { sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '' });
+});
+app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
+  var origin = req.headers.origin;
+  if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) return res.status(403).send('Access denied');
+  var n = parseInt(req.body && req.body.ama, 10);
+  var text = String((req.body && req.body.transcript) || '').split('&lt;').join('<').split('&gt;').join('>').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  pixinAmasWaiting(function(amas) {
+    var ama = null;
+    amas.forEach(function(a) { if (a.n === n) ama = a; });
+    if (!ama) return renderPixinTranscript(req, res, { error: 'Choose one of the AMAs Pixin is waiting for.', chosen: '' });
+    if (text.length < PIXIN_TRANSCRIPT_MIN) return renderPixinTranscript(req, res, { error: 'That is too short to be a transcript (' + text.length + ' characters).', chosen: String(n) });
+    if (text.length > PIXIN_TRANSCRIPT_MAX) return renderPixinTranscript(req, res, { error: 'That is too long (' + text.length + ' characters, the limit is ' + PIXIN_TRANSCRIPT_MAX + ').', chosen: String(n) });
+    db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE created > datetime('now', '-1 day')", [], function(err, row) {
+      if (row && row.n >= 20) return renderPixinTranscript(req, res, { error: 'Too many transcripts waiting for Pixin; try again later.', chosen: String(n) });
+      db.run("INSERT INTO pixin_inbox (kind, ref, title, body) VALUES ('transcript', ?, ?, ?)", [String(n), ama.title, text], function(insErr) {
+        if (insErr) return renderPixinTranscript(req, res, { error: 'Could not save it. Please try again.', chosen: String(n) });
+        res.redirect('/admin/pixin-transcript?sent=' + encodeURIComponent(ama.title.slice(0, 120)));
+      });
+    });
+  });
+});
+
 // Admin: List and manage users
 app.get('/admin/users', requireAdmin, (req, res) => {
   db.all(`
