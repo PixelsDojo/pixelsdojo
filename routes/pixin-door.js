@@ -11,6 +11,7 @@
 //   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
 //                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
 //          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
+//   IMAGES POST /images   a picture for an article draft (checked, renamed, stored in the page-image folder); drafts use it in an img block
 //   INBOX  POST /inbox/amas  POST /inbox/state  GET /inbox/pending  GET /inbox/file/:id  POST /inbox/ack   what the owner sends from /admin (transcripts, voice examples,
 //          creators, answers, articles with files); nothing here can touch the wiki
 //
@@ -24,6 +25,8 @@
 'use strict';
 
 var crypto = require('crypto');
+var fs = require('fs');
+var path = require('path');
 var express = require('express');
 var cheerio = require('cheerio');
 var bcrypt = require('bcrypt');
@@ -32,6 +35,8 @@ var PIXIN_EMAIL = 'pixin@bot.invalid';
 var PIXIN_USERNAMES = ['pixin', 'pixin-bot', 'pixin-wiki-bot'];
 var DEFAULT_SITE_BASE = 'https://www.pixelsdojo.xyz';
 var MIN_TOKEN_CHARS = 32;
+var IMG_SRC_RE = /^\/images\/pages\/pixin-[0-9a-f]{16}\.(jpg|png|webp|gif)$/;
+var MAX_IMAGES_PER_DRAFT = 12;
 
 var RESERVED_SLUGS = ['terravilla-map-guide', 'start-here', 'planting-guide', 'recipes', 'unlock-guide', 'home', 'index'];
 var RESERVED_SLUG_PREFIXES = ['ama-'];
@@ -202,8 +207,9 @@ function strField(v, min, max, name, errors) {
   return s;
 }
 
-function buildBody(blocks, sources, errors) {
+function buildBody(blocks, sources, errors, imgOk) {
   var html = '';
+  var imgCount = 0;
   var plain = '';
   var hasH2 = false;
   if (!Array.isArray(blocks) || blocks.length === 0) { errors.push('blocks must be a non-empty list'); return { html: '', plain: '' }; }
@@ -231,8 +237,19 @@ function buildBody(blocks, sources, errors) {
         plain += li + '\n';
       });
       html += '</' + type + '>\n';
+    } else if (type === 'img') {
+      // a picture that came through POST /images (the file must exist on the site): the owner's own screenshots, placed in the article
+      var src = typeof b.src === 'string' ? b.src : '';
+      if (!IMG_SRC_RE.test(src)) { errors.push(where + '.src must be an address returned by the door\'s image upload'); return; }
+      if (typeof imgOk !== 'function' || !imgOk(src)) { errors.push(where + '.src is not a picture uploaded through the door'); return; }
+      if (++imgCount > MAX_IMAGES_PER_DRAFT) { errors.push('at most ' + MAX_IMAGES_PER_DRAFT + ' pictures in one draft'); return; }
+      var alt = strField(b.alt, 3, 160, where + '.alt', errors);
+      var cap = b.caption === undefined || b.caption === null || b.caption === '' ? '' : strField(b.caption, 1, 200, where + '.caption', errors);
+      html += '<p><img src="' + src + '" alt="' + escHtml(alt) + '" loading="lazy"></p>\n';
+      if (cap) html += '<p><em>' + inlineHtml(cap, errors, where + '.caption') + '</em></p>\n';
+      plain += alt + '\n';
     } else {
-      errors.push(where + '.type must be one of h2, h3, p, tldr, ul, ol');
+      errors.push(where + '.type must be one of h2, h3, p, tldr, ul, ol, img');
     }
   });
   if (!hasH2) errors.push('blocks must contain at least one h2 heading');
@@ -246,7 +263,7 @@ function buildBody(blocks, sources, errors) {
   return { html: html, plain: plain };
 }
 
-function validateDraft(body, categories) {
+function validateDraft(body, categories, imgOk) {
   var errors = [];
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { errors: ['the body must be a JSON object'] };
   Object.keys(body).forEach(function(k) {
@@ -290,7 +307,7 @@ function validateDraft(body, categories) {
     else idem = body.idempotency_key;
   }
 
-  var built = buildBody(body.blocks, sources, errors);
+  var built = buildBody(body.blocks, sources, errors, imgOk);
   if (!errors.length) {
     if (built.plain.replace(/\s+/g, ' ').trim().length < 150) errors.push('the body is too short (at least 150 characters of text)');
     if (built.html.length > 60000) errors.push('the body is too long (60,000 characters of HTML at most)');
@@ -317,6 +334,13 @@ function createPixinDoor(opts) {
   var requestCounter = makeCounter(perMinute, 60 * 1000);
   var badTokenCounter = makeCounter(10, 15 * 60 * 1000);
   var pixinUserId = null;
+  var imageDir = String(opts.imageDir || env.PIXIN_PAGE_IMAGES_DIR || '/app/data/images/pages');
+  var dailyImages = parseInt(env.PIXIN_DOOR_DAILY_IMAGES, 10) > 0 ? parseInt(env.PIXIN_DOOR_DAILY_IMAGES, 10) : 60;
+  try { fs.mkdirSync(imageDir, { recursive: true }); } catch (e) { /* the upload then answers with an error */ }
+  function imgOk(src) {
+    if (!IMG_SRC_RE.test(src)) return false;
+    try { return fs.statSync(path.join(imageDir, path.basename(src))).isFile(); } catch (e) { return false; }
+  }
 
   function dbAll(sql, params) {
     return new Promise(function(resolve, reject) { db.all(sql, params || [], function(err, rows) { if (err) reject(err); else resolve(rows || []); }); });
@@ -432,6 +456,34 @@ function createPixinDoor(opts) {
   //    POST /inbox/amas   Pixin publishes the AMAs waiting for a transcript (the /admin page lists them)
   //    GET  /inbox/pending   transcripts pasted in /admin, not collected yet (at most 3 at a time)
   //    POST /inbox/ack   Pixin confirms it has the ones with these ids: they are deleted here
+  // ── IMAGES: POST /images  the picture as the request body, Content-Type image/png|jpeg|webp|gif, at most 5 MB. The server checks the first bytes, names the file itself
+  //    (pixin-<random>.<ext>) in the site's page-image folder and returns its address; a draft can then use it in an {"type":"img","src":...,"alt":...} block.
+  var IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+  function imageKind(buf) {
+    if (buf.length > 12 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'image/jpeg';
+    if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'image/png';
+    if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+    if (buf.length > 6 && buf.slice(0, 4).toString() === 'GIF8') return 'image/gif';
+    return '';
+  }
+  router.all('/images', onlyMethods(['POST']), express.raw({ type: Object.keys(IMAGE_TYPES), limit: '5mb' }), function(req, res) {
+    var body = req.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) return res.status(415).json({ error: 'send the picture as the request body with Content-Type image/png, image/jpeg, image/webp or image/gif' });
+    var kind = imageKind(body);
+    var declared = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!kind || kind !== declared) return res.status(400).json({ error: 'the file is not a ' + declared + ' picture' });
+    dbGet("SELECT COUNT(*) AS n FROM pixin_door_audit WHERE action = 'image_upload' AND ok = 1 AND ts > datetime('now', '-1 day')").then(function(r) {
+      if (r && r.n >= dailyImages) return res.status(429).json({ error: 'daily picture limit reached (' + dailyImages + '); try tomorrow' });
+      var name = 'pixin-' + crypto.randomBytes(8).toString('hex') + '.' + IMAGE_TYPES[kind];
+      return new Promise(function(resolve, reject) {
+        fs.writeFile(path.join(imageDir, name), body, { flag: 'wx' }, function(err) { if (err) reject(err); else resolve(); });
+      }).then(function() {
+        audit('image_upload', name + ':' + body.length, req.ip, true);
+        res.status(201).json({ ok: true, url: '/images/pages/' + name, bytes: body.length });
+      });
+    }).catch(function(err) { fail(res, err, 'image_upload', req.ip); });
+  });
+
   var inboxJson = express.json({ limit: '128kb' });
   router.all('/inbox/amas', onlyMethods(['POST']), inboxJson, function(req, res) {
     var list = req.body && Array.isArray(req.body.amas) ? req.body.amas : null;
@@ -659,7 +711,7 @@ function createPixinDoor(opts) {
 
     // POST: create a draft
     categoriesList().then(function(categories) {
-      var v = validateDraft(req.body, categories);
+      var v = validateDraft(req.body, categories, imgOk);
       if (v.errors) { audit('draft_refused', v.errors[0], ip, false); return res.status(400).json({ error: 'invalid draft', problems: v.errors }); }
       var d = v.value;
       var chain = Promise.resolve(null);
@@ -713,4 +765,4 @@ function createPixinDoor(opts) {
 }
 
 module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SLUGS, _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
-  htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, isReservedSlug: isReservedSlug } };
+  htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, IMG_SRC_RE: IMG_SRC_RE, isReservedSlug: isReservedSlug } };

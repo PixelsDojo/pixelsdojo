@@ -85,7 +85,10 @@ app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ
 // Read the wiki + game knowledge, create wiki DRAFTS. Bearer token PIXIN_WIKI_TOKEN (32+ characters).
 // Not mounted at all unless the token is set. Mounted HERE, above the maintenance page, helmet, xss-clean (which
 // would mangle bodies), the site rate limiters and sessions: the door brings its own parser, limits and auth.
+// where the pictures of wiki pages live (and where the door puts the owner's article pictures); PIXIN_PAGE_IMAGES_DIR only changes it for tests
+var PAGE_IMAGES_DIR = process.env.PIXIN_PAGE_IMAGES_DIR || '/app/data/images/pages';
 var pixinDoor = require('./routes/pixin-door').createPixinDoor({
+  imageDir: PAGE_IMAGES_DIR,
   db: db,
   env: process.env,
   loadCompanion: function() {
@@ -349,7 +352,7 @@ app.use(express.static(path.join(__dirname, 'public'), staticOpts));
 
 app.use('/images/npcs',     express.static('/app/data/images/npcs',     staticOpts));
 app.use('/images/profiles', express.static('/app/data/images/profiles', staticOpts));
-app.use('/images/pages',    express.static('/app/data/images/pages',    staticOpts));
+app.use('/images/pages',    express.static(PAGE_IMAGES_DIR,             staticOpts));
 
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
   console.error('FATAL: SESSION_SECRET env var is not set. Set it in Railway to a long random string.');
