@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/site-meta') %>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixin — Pixels Dojo Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { background: #0a0e1a; color: #e4e4e4; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+    h1 { font-family: 'Press Start 2P', monospace; font-size: 0.9rem; color: var(--yellow); margin-bottom: 0.4rem; }
+    .sub { color: rgba(255,255,255,0.4); font-size: 0.85rem; margin-bottom: 2rem; }
+    .back-link { color: var(--cyan); text-decoration: none; font-size: 0.82rem; display: inline-block; margin-bottom: 2rem; opacity: 0.7; }
+    .back-link:hover { opacity: 1; }
+    .panel { background: #111827; border: 1px solid rgba(0,255,255,0.2); border-radius: 14px; padding: 1.75rem; margin-bottom: 1.5rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.5); margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    select, textarea { width: 100%; padding: 0.7rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 0.88rem; font-family: inherit; box-sizing: border-box; }
+    select option { color: #000; }
+    textarea { min-height: 380px; resize: vertical; }
+    .send-btn { background: var(--yellow); color: #000; border: none; border-radius: 10px; padding: 0.85rem 2rem; font-weight: 800; font-size: 0.9rem; cursor: pointer; }
+    .send-btn:hover { background: #ffe066; }
+    .ok { background: rgba(80,200,120,0.12); border: 1px solid rgba(80,200,120,0.4); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+    .err { background: rgba(255,90,90,0.12); border: 1px solid rgba(255,90,90,0.4); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+    .hint { color: rgba(255,255,255,0.5); font-size: 0.82rem; line-height: 1.5; }
+    h2.sec { font-family: 'Press Start 2P', monospace; font-size: 0.6rem; color: var(--cyan); margin: 0 0 1rem; letter-spacing: 0.08em; }
+    textarea.big { min-height: 220px; }
+    textarea.short { min-height: 70px; }
+    .qrow { border-top: 1px solid rgba(255,255,255,0.08); padding: 1rem 0; }
+    .qrow:first-of-type { border-top: 0; }
+  </style>
+</head>
+<body>
+<%- include('partials/header') %>
+
+<div class="wrap">
+  <a href="/admin" class="back-link">← Back to Admin</a>
+  <h1>Pixin 🐰</h1>
+  <p class="sub">Everything long goes to Pixin from here. He collects it within a minute and confirms each one on Telegram. Telegram is only for short commands.</p>
+
+  <% if (sent) { %>
+    <div class="ok">Sent ✅ <strong><%= sent %></strong>. Pixin confirms on Telegram within a minute.</div>
+  <% } %>
+  <% if (error) { %>
+    <div class="err"><%= error %></div>
+  <% } %>
+  <% if (pending) { %>
+    <p class="hint"><strong><%= pending %> sent, waiting for Pixin to pick up.</strong></p>
+  <% } %>
+
+  <div class="panel">
+    <h2 class="sec">AMA transcript</h2>
+    <% if (!amas.length) { %>
+      <p class="hint">Pixin is not waiting for any AMA transcript right now. When a new AMA or live stream is found, it appears here (and in Telegram, and in the WebUI file "AMA waiting.md").</p>
+    <% } else { %>
+      <form method="POST" action="/admin/pixin-transcript">
+        <div class="form-group">
+          <label for="ama">Which AMA</label>
+          <select id="ama" name="ama" required>
+            <% amas.forEach(function(a) { %>
+              <option value="<%= a.n %>" <%= String(a.n) === String(chosen) ? 'selected' : '' %>><%= a.stream %> — <%= a.title %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="transcript">Transcript (paste everything)</label>
+          <textarea id="transcript" name="transcript" required placeholder="On YouTube: open the video, press ...more, choose Show transcript, select all the text and paste it here."></textarea>
+        </div>
+        <button type="submit" class="send-btn">Send transcript</button>
+        <p class="hint" style="margin-top:1rem;">Up to about 3 million characters. Timestamps in the text are fine.</p>
+      </form>
+    <% } %>
+  </div>
+
+  <div class="panel">
+    <h2 class="sec">Open questions</h2>
+    <% if (!questions.length) { %>
+      <p class="hint">Pixin has no open questions for you right now.</p>
+    <% } else { %>
+      <% questions.forEach(function(q) { %>
+        <form class="qrow" method="POST" action="/admin/pixin/note">
+          <input type="hidden" name="q" value="<%= q.n %>">
+          <div class="form-group">
+            <label>Question <%= q.n %></label>
+            <p class="hint" style="color:#e4e4e4;"><%= q.text %></p>
+            <textarea class="short" name="answer" required placeholder="Your answer"></textarea>
+          </div>
+          <button type="submit" class="send-btn">Send answer</button>
+        </form>
+      <% }); %>
+    <% } %>
+  </div>
+
+  <form class="panel" method="POST" action="/admin/pixin/voice">
+    <h2 class="sec">Voice examples</h2>
+    <div class="form-group">
+      <label for="voice">Paste several of your posts, separated by an empty line</label>
+      <textarea id="voice" class="big" name="voice" required placeholder="gm farmers ...&#10;&#10;Next post here ..."><%= draftVoice %></textarea>
+    </div>
+    <button type="submit" class="send-btn">Send voice examples</button>
+    <p class="hint" style="margin-top:1rem;">Pixin uses them to write the voice guide (the same as sending "voice: ..." in Telegram, but many at once).</p>
+  </form>
+
+  <form class="panel" method="POST" action="/admin/pixin/creators">
+    <h2 class="sec">Creators to follow</h2>
+    <div class="form-group">
+      <label for="creators">X handles, one per line (the @ is optional)</label>
+      <textarea id="creators" class="big" name="creators" placeholder="handle1&#10;handle2"><%= draftCreators || creators.join('\n') %></textarea>
+    </div>
+    <button type="submit" class="send-btn">Save the creator list</button>
+    <p class="hint" style="margin-top:1rem;">Pixin reads these creators' timelines for the creator spotlight and X research. Editing the list and saving replaces it.</p>
+  </form>
+</div>
+
+<%- include('partials/footer') %>
+</body>
+</html>

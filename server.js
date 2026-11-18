@@ -1846,52 +1846,103 @@ app.get('/admin', requireAdmin, (req, res) => {
   });
 });
 
-// Admin: "Send transcript to Pixin" - the owner pastes an AMA transcript; Pixin collects it through the wiki door (routes/pixin-door.js /inbox/*)
+// Admin: the "Pixin" tab - everything long goes to Pixin from here (Telegram is only for short commands). The owner pastes or picks; Pixin collects it through
+// the wiki door (routes/pixin-door.js /inbox/*), confirms on Telegram in one line, and the site deletes its copy. Admin only.
 var PIXIN_TRANSCRIPT_MAX = 3000000;
 var PIXIN_TRANSCRIPT_MIN = 200;
-function pixinAmasWaiting(cb) {
-  db.get("SELECT value FROM pixin_state WHERE key = 'amas_waiting'", [], function(err, row) {
-    var list = [];
-    try { list = row && row.value ? JSON.parse(row.value) : []; } catch (e) { list = []; }
-    cb(Array.isArray(list) ? list : []);
+var PIXIN_BOX_MAX = { voice: 200000, creators: 20000, note: 20000 };
+function pixinState(key, fallback, cb) {
+  db.get('SELECT value FROM pixin_state WHERE key = ?', [key], function(err, row) {
+    var v = fallback;
+    try { if (row && row.value) v = JSON.parse(row.value); } catch (e) { v = fallback; }
+    cb(v);
   });
 }
-function renderPixinTranscript(req, res, extra) {
+function pixinAmasWaiting(cb) {
+  pixinState('amas_waiting', [], function(list) { cb(Array.isArray(list) ? list : []); });
+}
+function renderPixinAdmin(req, res, extra) {
+  extra = extra || {};
   pixinAmasWaiting(function(amas) {
-    db.get('SELECT COUNT(*) AS n FROM pixin_inbox', [], function(err, row) {
-      res.render('admin-pixin-transcript', {
-        user: req.session.user,
-        amas: amas,
-        pending: row && row.n ? row.n : 0,
-        sent: extra && extra.sent ? extra.sent : '',
-        error: extra && extra.error ? extra.error : '',
-        chosen: extra && extra.chosen ? extra.chosen : ''
+    pixinState('creators', [], function(creators) {
+      pixinState('open_questions', [], function(questions) {
+        db.all("SELECT kind, COUNT(*) AS n FROM pixin_inbox GROUP BY kind", [], function(err, rows) {
+          var pendingBy = {};
+          var pending = 0;
+          (rows || []).forEach(function(r) { pendingBy[r.kind] = r.n; pending += r.n; });
+          res.render('admin-pixin', {
+            user: req.session.user,
+            amas: amas,
+            creators: Array.isArray(creators) ? creators : [],
+            questions: Array.isArray(questions) ? questions : [],
+            pending: pending,
+            pendingBy: pendingBy,
+            sent: extra.sent || '',
+            error: extra.error || '',
+            chosen: extra.chosen || '',
+            draftCreators: extra.draftCreators || '',
+            draftVoice: extra.draftVoice || ''
+          });
+        });
       });
     });
   });
 }
-app.get('/admin/pixin-transcript', requireAdmin, function(req, res) {
-  renderPixinTranscript(req, res, { sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '' });
-});
-app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
+function pixinSameOrigin(req, res) {
   var origin = req.headers.origin;
-  if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) return res.status(403).send('Access denied');
+  if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) { res.status(403).send('Access denied'); return false; }
+  return true;
+}
+function pixinCleanText(raw) {
+  return String(raw || '').split('&lt;').join('<').split('&gt;').join('>').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+}
+function pixinQueue(req, res, kind, ref, title, body, okMessage, extraOnError) {
+  db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE created > datetime('now', '-1 day')", [], function(err, row) {
+    if (row && row.n >= 40) return renderPixinAdmin(req, res, Object.assign({ error: 'Too many things waiting for Pixin; try again later.' }, extraOnError || {}));
+    db.run('INSERT INTO pixin_inbox (kind, ref, title, body) VALUES (?, ?, ?, ?)', [kind, ref, title, body], function(insErr) {
+      if (insErr) return renderPixinAdmin(req, res, Object.assign({ error: 'Could not save it. Please try again.' }, extraOnError || {}));
+      res.redirect('/admin/pixin?sent=' + encodeURIComponent(okMessage.slice(0, 160)));
+    });
+  });
+}
+app.get('/admin/pixin', requireAdmin, function(req, res) {
+  renderPixinAdmin(req, res, { sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '' });
+});
+app.get('/admin/pixin-transcript', requireAdmin, function(req, res) { res.redirect('/admin/pixin'); });
+app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
   var n = parseInt(req.body && req.body.ama, 10);
-  var text = String((req.body && req.body.transcript) || '').split('&lt;').join('<').split('&gt;').join('>').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  var text = pixinCleanText(req.body && req.body.transcript);
   pixinAmasWaiting(function(amas) {
     var ama = null;
     amas.forEach(function(a) { if (a.n === n) ama = a; });
-    if (!ama) return renderPixinTranscript(req, res, { error: 'Choose one of the AMAs Pixin is waiting for.', chosen: '' });
-    if (text.length < PIXIN_TRANSCRIPT_MIN) return renderPixinTranscript(req, res, { error: 'That is too short to be a transcript (' + text.length + ' characters).', chosen: String(n) });
-    if (text.length > PIXIN_TRANSCRIPT_MAX) return renderPixinTranscript(req, res, { error: 'That is too long (' + text.length + ' characters, the limit is ' + PIXIN_TRANSCRIPT_MAX + ').', chosen: String(n) });
-    db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE created > datetime('now', '-1 day')", [], function(err, row) {
-      if (row && row.n >= 20) return renderPixinTranscript(req, res, { error: 'Too many transcripts waiting for Pixin; try again later.', chosen: String(n) });
-      db.run("INSERT INTO pixin_inbox (kind, ref, title, body) VALUES ('transcript', ?, ?, ?)", [String(n), ama.title, text], function(insErr) {
-        if (insErr) return renderPixinTranscript(req, res, { error: 'Could not save it. Please try again.', chosen: String(n) });
-        res.redirect('/admin/pixin-transcript?sent=' + encodeURIComponent(ama.title.slice(0, 120)));
-      });
-    });
+    if (!ama) return renderPixinAdmin(req, res, { error: 'Choose one of the AMAs Pixin is waiting for.' });
+    if (text.length < PIXIN_TRANSCRIPT_MIN) return renderPixinAdmin(req, res, { error: 'That is too short to be a transcript (' + text.length + ' characters).', chosen: String(n) });
+    if (text.length > PIXIN_TRANSCRIPT_MAX) return renderPixinAdmin(req, res, { error: 'That is too long (' + text.length + ' characters, the limit is ' + PIXIN_TRANSCRIPT_MAX + ').', chosen: String(n) });
+    pixinQueue(req, res, 'transcript', String(n), ama.title, text, 'Transcript sent: ' + ama.title, { chosen: String(n) });
   });
+});
+app.post('/admin/pixin/voice', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var text = pixinCleanText(req.body && req.body.voice);
+  if (text.length < 20) return renderPixinAdmin(req, res, { error: 'Paste at least one of your posts (separate posts with an empty line).' });
+  if (text.length > PIXIN_BOX_MAX.voice) return renderPixinAdmin(req, res, { error: 'That is too long (limit ' + PIXIN_BOX_MAX.voice + ' characters).', draftVoice: text.slice(0, 5000) });
+  pixinQueue(req, res, 'voice', '', 'voice examples', text, 'Voice examples sent', {});
+});
+app.post('/admin/pixin/creators', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var text = pixinCleanText(req.body && req.body.creators);
+  if (text.length > PIXIN_BOX_MAX.creators) return renderPixinAdmin(req, res, { error: 'That list is too long.', draftCreators: text.slice(0, 5000) });
+  pixinQueue(req, res, 'creators', '', 'creator list', text, 'Creator list sent', { draftCreators: text });
+});
+app.post('/admin/pixin/note', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var n = parseInt(req.body && req.body.q, 10);
+  var text = pixinCleanText(req.body && req.body.answer);
+  if (!(n > 0)) return renderPixinAdmin(req, res, { error: 'Choose a question.' });
+  if (!text) return renderPixinAdmin(req, res, { error: 'Type your answer first.' });
+  if (text.length > PIXIN_BOX_MAX.note) return renderPixinAdmin(req, res, { error: 'That answer is too long.' });
+  pixinQueue(req, res, 'note', String(n), 'answer to question ' + n, text, 'Answer sent for question ' + n, {});
 });
 
 // Admin: List and manage users

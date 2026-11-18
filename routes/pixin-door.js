@@ -448,6 +448,20 @@ function createPixinDoor(opts) {
       res.json({ ok: true, count: clean.length });
     }).catch(function(err) { fail(res, err, 'inbox_amas', req.ip); });
   });
+  // POST /inbox/state  Pixin publishes small facts for the admin page: the open questions, the creator list (replaces the stored value for that key)
+  var STATE_KEYS = ['amas_waiting', 'open_questions', 'creators'];
+  router.all('/inbox/state', onlyMethods(['POST']), express.json({ limit: '512kb' }), function(req, res) {
+    var key = req.body && typeof req.body.key === 'string' ? req.body.key : '';
+    if (STATE_KEYS.indexOf(key) === -1) return res.status(400).json({ error: 'key must be one of ' + STATE_KEYS.join(', ') });
+    var value = req.body.value;
+    if (!Array.isArray(value) || value.length > 200) return res.status(400).json({ error: 'value must be a list of at most 200 items' });
+    var text = JSON.stringify(value);
+    if (text.length > 200000) return res.status(400).json({ error: 'value is too large' });
+    dbRun("INSERT INTO pixin_state (key, value, updated) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = CURRENT_TIMESTAMP", [key, text]).then(function() {
+      audit('inbox_state', key + ':' + value.length, req.ip, true);
+      res.json({ ok: true, key: key, count: value.length });
+    }).catch(function(err) { fail(res, err, 'inbox_state', req.ip); });
+  });
   router.all('/inbox/pending', onlyMethods(['GET']), function(req, res) {
     dbAll("SELECT id, created, kind, ref, title, body FROM pixin_inbox ORDER BY id LIMIT 3").then(function(rows) {
       res.json({ ok: true, items: rows.map(function(r) { return { id: r.id, created: r.created, kind: r.kind, ref: r.ref, title: r.title, text: r.body }; }) });
