@@ -17,7 +17,8 @@
   <meta name="twitter:title" content="<%= page.title %>">
   <meta name="twitter:image" content="https://www.pixelsdojo.xyz/images/banner_with_pixels_dojo_in_white.webp">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"<%= page.title.replace(/"/g, '\\"') %>","url":"https://www.pixelsdojo.xyz/pages/<%= page.slug %>","publisher":{"@type":"Organization","name":"Pixels Dojo","url":"https://www.pixelsdojo.xyz"}}</script>
-  <link rel="stylesheet" href="/css/style.css">
+<% (page.videoLd || []).forEach(function(ld) { %>  <script type="application/ld+json"><%- ld %></script>
+<% }); %>  <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/chat-widget.css">
 </head>
 <body>

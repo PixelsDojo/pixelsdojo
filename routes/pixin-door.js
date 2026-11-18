@@ -37,6 +37,8 @@ var DEFAULT_SITE_BASE = 'https://www.pixelsdojo.xyz';
 var MIN_TOKEN_CHARS = 32;
 var IMG_SRC_RE = /^\/images\/pages\/pixin-[0-9a-f]{16}\.(jpg|png|webp|gif)$/;
 var MAX_IMAGES_PER_DRAFT = 12;
+var YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+var MAX_VIDEOS_PER_DRAFT = 3;
 
 var RESERVED_SLUGS = ['terravilla-map-guide', 'start-here', 'planting-guide', 'recipes', 'unlock-guide', 'home', 'index'];
 var RESERVED_SLUG_PREFIXES = ['ama-'];
@@ -210,6 +212,7 @@ function strField(v, min, max, name, errors) {
 function buildBody(blocks, sources, errors, imgOk) {
   var html = '';
   var imgCount = 0;
+  var videoCount = 0;
   var plain = '';
   var hasH2 = false;
   if (!Array.isArray(blocks) || blocks.length === 0) { errors.push('blocks must be a non-empty list'); return { html: '', plain: '' }; }
@@ -248,8 +251,16 @@ function buildBody(blocks, sources, errors, imgOk) {
       html += '<p><img src="' + src + '" alt="' + escHtml(alt) + '" loading="lazy"></p>\n';
       if (cap) html += '<p><em>' + inlineHtml(cap, errors, where + '.caption') + '</em></p>\n';
       plain += alt + '\n';
+    } else if (type === 'youtube') {
+      // a YouTube video: ONLY the 11-character video ID is accepted and stored (as the plain line [[youtube:ID|caption]]); the page view builds the embed
+      if (typeof b.id !== 'string' || !YOUTUBE_ID_RE.test(b.id)) { errors.push(where + '.id must be the 11-character YouTube video ID (letters, digits, - and _)'); return; }
+      if (++videoCount > MAX_VIDEOS_PER_DRAFT) { errors.push('at most ' + MAX_VIDEOS_PER_DRAFT + ' videos in one draft'); return; }
+      var vcap = b.caption === undefined || b.caption === null || b.caption === '' ? '' : strField(b.caption, 1, 200, where + '.caption', errors);
+      if (/[\[\]|<>]/.test(vcap)) { errors.push(where + '.caption cannot contain [ ] | < >'); return; }
+      html += '<p>[[youtube:' + b.id + (vcap ? '|' + escHtml(vcap) : '') + ']]</p>\n';
+      plain += (vcap || 'video') + '\n';
     } else {
-      errors.push(where + '.type must be one of h2, h3, p, tldr, ul, ol, img');
+      errors.push(where + '.type must be one of h2, h3, p, tldr, ul, ol, img, youtube');
     }
   });
   if (!hasH2) errors.push('blocks must contain at least one h2 heading');

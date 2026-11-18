@@ -263,6 +263,8 @@ app.use(helmet({
                    // when the merged companion is not enabled.
                    ].concat(COMPANION_LOCAL ? [] : [CONTENT_HQ_PUBLIC_URL]),
       frameSrc: ["'self'",
+                 // YouTube videos on wiki pages (privacy-friendly host only)
+                 "https://www.youtube-nocookie.com",
                  "https://translate.google.com", "https://translate.googleapis.com",
                  "https://*.google.com",
                  "https://platform.twitter.com", "https://syndication.twitter.com",
@@ -1892,6 +1894,7 @@ function renderPixinAdmin(req, res, extra) {
   });
 }
 var pixinSameSite = require('./routes/same-site');
+var youtubeEmbeds = require('./routes/youtube');
 function pixinSameOrigin(req, res) {
   if (pixinSameSite.isSameSite(req, process.env)) return true;
   res.status(403).send('This form was not sent from the Pixin page of this site. Reload /admin/pixin and try again.');
@@ -2214,6 +2217,11 @@ app.get('/pages/:slug', (req, res) => {
       } catch (e) {
         page.screenshots = [];
       }
+
+      // YouTube video lines ([[youtube:ID|caption]]) become embeds, and the page gets VideoObject structured data
+      var pageVideos = youtubeEmbeds.videosIn(page.content);
+      page.videoLd = pageVideos.map(function(v) { return youtubeEmbeds.videoLd(page, v); });
+      page.content = youtubeEmbeds.render(page.content);
 
       // Get author's post count
       if (page.author_id) {

@@ -670,6 +670,11 @@
       <div class="form-group"><label>Screenshots (up to 15)</label><input type="file" name="screenshots" accept="image/*" multiple></div>
       <div class="form-group">
         <label>Main Content</label>
+        <div class="yt-row" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin:0 0 0.6rem;">
+          <input type="text" id="ytLinkAdd" placeholder="▶ YouTube link (watch, youtu.be, shorts, live)" autocomplete="off" style="flex:2 1 240px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
+          <input type="text" id="ytCapAdd" placeholder="Caption (optional)" maxlength="200" autocomplete="off" style="flex:1 1 150px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
+          <button type="button" class="btn-primary" onclick="insertYouTube('add')" style="padding:0.45rem 0.9rem;font-size:0.8rem;">Insert YouTube video</button>
+        </div>
         <div id="quill-editor" style="height:400px;background:white;"></div>
         <textarea name="content" id="content-hidden" style="display:none;"></textarea>
       </div>
@@ -722,6 +727,11 @@
       <div class="form-group"><label>Add New Screenshots</label><input type="file" id="editScreenshots" name="screenshots" multiple accept="image/*"><small style="color:#888;">Existing screenshots stay unless replaced.</small></div>
       <div class="form-group">
         <label>Main Content</label>
+        <div class="yt-row" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin:0 0 0.6rem;">
+          <input type="text" id="ytLinkEdit" placeholder="▶ YouTube link (watch, youtu.be, shorts, live)" autocomplete="off" style="flex:2 1 240px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
+          <input type="text" id="ytCapEdit" placeholder="Caption (optional)" maxlength="200" autocomplete="off" style="flex:1 1 150px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
+          <button type="button" class="btn-primary" onclick="insertYouTube('edit')" style="padding:0.45rem 0.9rem;font-size:0.8rem;">Insert YouTube video</button>
+        </div>
         <div id="editQuillEditor" style="height:400px;background:white;"></div>
         <textarea name="content" id="editContent" style="display:none;"></textarea>
       </div>
@@ -856,6 +866,46 @@ function deletePage(id, title) {
     if (d.success) { showToast('🗑️ Page deleted'); location.reload(); }
     else showToast('❌ ' + (d.error || 'Delete failed'), false);
   });
+}
+
+// ── YouTube video line (stored as plain text [[youtube:ID|caption]]; the page view turns it into the embed) ──────────────
+// YOUTUBE-LINK-PARSER-START (the same rules as parseLink in routes/youtube.js; tests/youtube.test.js runs both on the same list)
+function youtubeIdFromLink(link) {
+  var text = String(link === undefined || link === null ? '' : link).trim();
+  if (!text) return null;
+  if (!/^https?:\/\//i.test(text)) text = 'https://' + text;
+  var u;
+  try { u = new URL(text); } catch (e) { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  var host = u.hostname.toLowerCase();
+  var id = null;
+  var yt = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'];
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    id = u.pathname.split('/').filter(Boolean)[0] || null;
+  } else if (yt.indexOf(host) !== -1) {
+    var parts = u.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'watch') id = u.searchParams.get('v');
+    else if (['shorts', 'live', 'embed', 'v'].indexOf(parts[0]) !== -1) id = parts[1] || null;
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+// YOUTUBE-LINK-PARSER-END
+function insertYouTube(which) {
+  var suffix = which === 'edit' ? 'Edit' : 'Add';
+  var quill = which === 'edit' ? editQuill : addQuill;
+  var linkEl = document.getElementById('ytLink' + suffix);
+  var capEl = document.getElementById('ytCap' + suffix);
+  if (!quill || !linkEl) return;
+  var id = youtubeIdFromLink(linkEl.value);
+  if (!id) { alert('That is not a YouTube link. Use a youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… or youtube.com/live/… link.'); return; }
+  var cap = (capEl && capEl.value ? capEl.value : '').replace(/[\[\]|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  var token = '[[youtube:' + id + (cap ? '|' + cap : '') + ']]';
+  var range = quill.getSelection(true);
+  var at = range ? range.index : quill.getLength();
+  quill.insertText(at, '\n' + token + '\n', 'user');
+  quill.setSelection(at + token.length + 2, 0);
+  linkEl.value = '';
+  if (capEl) capEl.value = '';
 }
 
 // ── Add Page (Quill) ───────────────────────────────────────────
