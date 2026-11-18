@@ -11,7 +11,8 @@
 //   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
 //                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
 //          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
-//   INBOX  POST /inbox/amas  GET /inbox/pending  POST /inbox/ack   the owner's pasted AMA transcripts (see below); nothing here can touch the wiki
+//   INBOX  POST /inbox/amas  POST /inbox/state  GET /inbox/pending  GET /inbox/file/:id  POST /inbox/ack   what the owner sends from /admin (transcripts, voice examples,
+//          creators, answers, articles with files); nothing here can touch the wiki
 //
 // Auth: Authorization: Bearer <PIXIN_WIKI_TOKEN>. Off (not mounted) unless the token is set and at least 32 chars.
 // Constant-time compare, stray spaces/quotes tolerated, bad-token limiter, request limiter, audit table.
@@ -464,13 +465,34 @@ function createPixinDoor(opts) {
   });
   router.all('/inbox/pending', onlyMethods(['GET']), function(req, res) {
     dbAll("SELECT id, created, kind, ref, title, body FROM pixin_inbox ORDER BY id LIMIT 3").then(function(rows) {
-      res.json({ ok: true, items: rows.map(function(r) { return { id: r.id, created: r.created, kind: r.kind, ref: r.ref, title: r.title, text: r.body }; }) });
+      if (!rows.length) return res.json({ ok: true, items: [] });
+      var ids = rows.map(function(r) { return r.id; });
+      return dbAll('SELECT id, inbox_id, name, mime, size FROM pixin_files WHERE inbox_id IN (' + ids.map(function() { return '?'; }).join(',') + ') ORDER BY id', ids).then(function(files) {
+        res.json({ ok: true, items: rows.map(function(r) {
+          return { id: r.id, created: r.created, kind: r.kind, ref: r.ref, title: r.title, text: r.body,
+            files: files.filter(function(f) { return f.inbox_id === r.id; }).map(function(f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size }; }) };
+        }) });
+      });
     }).catch(function(err) { fail(res, err, 'inbox_pending', req.ip); });
+  });
+  // one file that came with an item (a Word article, a picture), as the bytes
+  router.all('/inbox/file/:id', onlyMethods(['GET']), function(req, res) {
+    var id = parseInt(req.params.id, 10);
+    if (!(id > 0)) return res.status(400).json({ error: 'bad id' });
+    dbGet('SELECT name, mime, data FROM pixin_files WHERE id = ?', [id]).then(function(f) {
+      if (!f) return res.status(404).json({ error: 'not found' });
+      res.set('Content-Type', f.mime || 'application/octet-stream');
+      res.set('Content-Disposition', 'attachment');
+      res.send(f.data);
+    }).catch(function(err) { fail(res, err, 'inbox_file', req.ip); });
   });
   router.all('/inbox/ack', onlyMethods(['POST']), inboxJson, function(req, res) {
     var ids = req.body && Array.isArray(req.body.ids) ? req.body.ids.map(function(x) { return parseInt(x, 10); }).filter(function(x) { return x > 0; }) : [];
     if (!ids.length || ids.length > 20) return res.status(400).json({ error: 'ids must be a list of 1 to 20 numbers' });
-    dbRun('DELETE FROM pixin_inbox WHERE id IN (' + ids.map(function() { return '?'; }).join(',') + ')', ids).then(function(r) {
+    var marks = ids.map(function() { return '?'; }).join(',');
+    dbRun('DELETE FROM pixin_files WHERE inbox_id IN (' + marks + ')', ids).then(function() {
+      return dbRun('DELETE FROM pixin_inbox WHERE id IN (' + marks + ')', ids);
+    }).then(function(r) {
       audit('inbox_ack', String(ids.length), req.ip, true);
       res.json({ ok: true, deleted: r.changes });
     }).catch(function(err) { fail(res, err, 'inbox_ack', req.ip); });

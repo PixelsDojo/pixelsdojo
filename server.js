@@ -1946,6 +1946,88 @@ app.post('/admin/pixin/note', requireAdmin, function(req, res) {
   pixinQueue(req, res, 'note', String(n), 'answer to question ' + n, text, 'Answer sent for question ' + n, {});
 });
 
+// "My article": the owner's text (typed, pasted, or a Word .docx / .txt / .md file) plus pictures. Memory storage, checked here, kept in pixin_inbox / pixin_files until Pixin collects them.
+var PIXIN_ARTICLE_TEXT_MAX = 200000;
+var PIXIN_ARTICLE_MIN = 200;
+var PIXIN_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+var PIXIN_PICTURES_MAX = 10;
+var pixinArticleUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 11, fields: 10, fieldSize: 1024 * 1024 }
+}).fields([{ name: 'doc', maxCount: 1 }, { name: 'pictures', maxCount: PIXIN_PICTURES_MAX }]);
+function pixinImageMime(buf) {
+  if (buf.length > 12 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'image/jpeg';
+  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'image/png';
+  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+  if (buf.length > 6 && buf.slice(0, 4).toString() === 'GIF8') return 'image/gif';
+  return '';
+}
+function pixinFileName(name) {
+  return path.basename(String(name || 'file')).replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 80) || 'file';
+}
+app.post('/admin/pixin/article', requireAdmin, function(req, res) {
+  pixinArticleUpload(req, res, function(upErr) {
+    if (upErr) {
+      var big = upErr.code === 'LIMIT_FILE_SIZE' || upErr.code === 'LIMIT_FILE_COUNT';
+      return renderPixinAdmin(req, res, { error: big ? 'A file is too big (pictures up to 5 MB, a Word file up to 15 MB, at most ' + PIXIN_PICTURES_MAX + ' pictures).' : 'The upload failed. Please try again.' });
+    }
+    if (!pixinSameOrigin(req, res)) return;
+    var body = req.body || {};
+    var title = String(body.title || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 120);
+    var text = String(body.text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    var files = req.files || {};
+    var doc = files.doc && files.doc[0] ? files.doc[0] : null;
+    var pictures = files.pictures || [];
+    var rows = [];
+    if (doc) {
+      var lower = String(doc.originalname || '').toLowerCase();
+      if (/\.docx$/.test(lower)) {
+        if (!(doc.buffer.length > 4 && doc.buffer[0] === 0x50 && doc.buffer[1] === 0x4B)) return renderPixinAdmin(req, res, { error: 'That does not look like a Word .docx file.' });
+        rows.push({ name: pixinFileName(doc.originalname), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buf: doc.buffer });
+      } else if (/\.(txt|md|markdown)$/.test(lower)) {
+        text = (text ? text + '\n\n' : '') + doc.buffer.toString('utf8').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+      } else {
+        return renderPixinAdmin(req, res, { error: 'Use a Word .docx, .txt or .md file for the text.' });
+      }
+    }
+    if (!doc || rows.length === 0) {
+      if (text.length < PIXIN_ARTICLE_MIN) return renderPixinAdmin(req, res, { error: 'Paste your article text (at least ' + PIXIN_ARTICLE_MIN + ' characters) or choose a Word file.' });
+    }
+    if (text.length > PIXIN_ARTICLE_TEXT_MAX) return renderPixinAdmin(req, res, { error: 'That text is too long.' });
+    for (var i = 0; i < pictures.length; i++) {
+      var pic = pictures[i];
+      var mime = pixinImageMime(pic.buffer);
+      if (!mime) return renderPixinAdmin(req, res, { error: 'The picture "' + pixinFileName(pic.originalname) + '" is not a JPG, PNG, WebP or GIF image.' });
+      if (pic.buffer.length > PIXIN_PICTURE_MAX_BYTES) return renderPixinAdmin(req, res, { error: 'The picture "' + pixinFileName(pic.originalname) + '" is over 5 MB.' });
+      rows.push({ name: pixinFileName(pic.originalname), mime: mime, buf: pic.buffer });
+    }
+    db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE kind = 'article' AND created > datetime('now', '-1 day')", [], function(err, row) {
+      if (row && row.n >= 10) return renderPixinAdmin(req, res, { error: 'Too many articles waiting for Pixin; try again later.' });
+      db.run("INSERT INTO pixin_inbox (kind, ref, title, body) VALUES ('article', '', ?, ?)", [title, text], function(insErr) {
+        if (insErr) return renderPixinAdmin(req, res, { error: 'Could not save it. Please try again.' });
+        var inboxId = this.lastID;
+        var k = 0;
+        function next() {
+          if (k >= rows.length) {
+            return res.redirect('/admin/pixin?sent=' + encodeURIComponent('Article sent' + (pictures.length ? ' with ' + pictures.length + ' picture' + (pictures.length === 1 ? '' : 's') : '')));
+          }
+          var f = rows[k++];
+          db.run('INSERT INTO pixin_files (inbox_id, name, mime, size, data) VALUES (?, ?, ?, ?, ?)', [inboxId, f.name, f.mime, f.buf.length, f.buf], function(fErr) {
+            if (fErr) {
+              db.run('DELETE FROM pixin_files WHERE inbox_id = ?', [inboxId], function() {
+                db.run('DELETE FROM pixin_inbox WHERE id = ?', [inboxId], function() { renderPixinAdmin(req, res, { error: 'Could not save the files. Please try again.' }); });
+              });
+              return;
+            }
+            next();
+          });
+        }
+        next();
+      });
+    });
+  });
+});
+
 // Admin: List and manage users
 app.get('/admin/users', requireAdmin, (req, res) => {
   db.all(`

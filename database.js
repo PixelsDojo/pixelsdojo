@@ -108,6 +108,11 @@ db.serialize(() => {
     'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
     'created DATETIME DEFAULT CURRENT_TIMESTAMP, ' +
     'kind TEXT, ref TEXT, title TEXT, body TEXT)');
+  // files that come with an inbox item (a Word article, its pictures); deleted with the item when Pixin confirms
+  db.run('CREATE TABLE IF NOT EXISTS pixin_files (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+    'inbox_id INTEGER, name TEXT, mime TEXT, size INTEGER, data BLOB)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_pixin_files_inbox ON pixin_files(inbox_id)');
   // small key/value state Pixin publishes for the admin page (the AMAs waiting for a transcript)
   db.run('CREATE TABLE IF NOT EXISTS pixin_state (' +
     'key TEXT PRIMARY KEY, value TEXT, updated DATETIME DEFAULT CURRENT_TIMESTAMP)');

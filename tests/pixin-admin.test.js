@@ -12,6 +12,7 @@ var ROOT = path.resolve(__dirname, '..');
 var sqlite3 = require(path.join(ROOT, 'node_modules', 'sqlite3'));
 var sameSite = require(path.join(ROOT, 'routes', 'same-site.js'));
 var PORT = 24600 + Math.floor(Math.random() * 300);
+var DOOR_TOKEN = 'article-test-door-token-0123456789abcdef0123';
 function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 
 // ── unit: the same-site rule ──────────────────────────────────
@@ -50,7 +51,7 @@ function startServer() {
   srv.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-pixin-admin-test-'));
   srv.child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: srv.dir,
-    env: { PATH: process.env.PATH, HOME: process.env.HOME || srv.dir, PORT: String(PORT), NEWS_FEED_URL: 'http://127.0.0.1:9/feed' }
+    env: { PATH: process.env.PATH, HOME: process.env.HOME || srv.dir, PORT: String(PORT), NEWS_FEED_URL: 'http://127.0.0.1:9/feed', PIXIN_WIKI_TOKEN: DOOR_TOKEN }
   });
   srv.child.stdout.on('data', function(d) { srv.log += d.toString(); });
   srv.child.stderr.on('data', function(d) { srv.log += d.toString(); });
@@ -152,6 +153,115 @@ BOXES.forEach(function(box) {
     assert.strictEqual(visitor.status, 403);
     assert.strictEqual((await dbAll('SELECT kind FROM pixin_inbox')).length, 0);
   });
+});
+
+// ── "My article": text or a Word file, plus pictures (multipart), then Pixin collects them through the door ─────────────────────────────
+function multipart(parts) {
+  var boundary = '----pdtest' + Math.random().toString(16).slice(2);
+  var chunks = [];
+  parts.forEach(function(p) {
+    var head = '--' + boundary + '\r\nContent-Disposition: form-data; name="' + p.name + '"' + (p.filename ? '; filename="' + p.filename + '"' : '') + '\r\n' +
+      (p.type ? 'Content-Type: ' + p.type + '\r\n' : '') + '\r\n';
+    chunks.push(Buffer.from(head), Buffer.isBuffer(p.value) ? p.value : Buffer.from(String(p.value)), Buffer.from('\r\n'));
+  });
+  chunks.push(Buffer.from('--' + boundary + '--\r\n'));
+  return { type: 'multipart/form-data; boundary=' + boundary, body: Buffer.concat(chunks) };
+}
+function postRaw(p, m, headers) {
+  return new Promise(function(resolve, reject) {
+    var h = Object.assign({ 'Content-Type': m.type, 'Content-Length': m.body.length }, headers || {});
+    var r = http.request({ host: '127.0.0.1', port: PORT, path: p, method: 'POST', headers: h }, function(res) {
+      var chunks = [];
+      res.on('data', function(c) { chunks.push(c); });
+      res.on('end', function() { resolve({ status: res.statusCode, location: res.headers.location || '', body: Buffer.concat(chunks).toString() }); });
+    });
+    r.on('error', reject);
+    r.end(m.body);
+  });
+}
+function door(p, opts) {
+  return new Promise(function(resolve, reject) {
+    var r = http.request({ host: '127.0.0.1', port: PORT, path: '/api/pixin' + p, method: (opts && opts.method) || 'GET',
+      headers: Object.assign({ Authorization: 'Bearer ' + DOOR_TOKEN }, (opts && opts.body) ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(opts.body) } : {}) }, function(res) {
+      var chunks = [];
+      res.on('data', function(c) { chunks.push(c); });
+      res.on('end', function() { resolve({ status: res.statusCode, type: res.headers['content-type'] || '', buf: Buffer.concat(chunks) }); });
+    });
+    r.on('error', reject);
+    r.end((opts && opts.body) || undefined);
+  });
+}
+var PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), Buffer.from('fake png body for the test '.repeat(5))]);
+var JPG = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.from('fake jpg body for the test '.repeat(5))]);
+var DOCX_LIKE = Buffer.concat([Buffer.from([0x50, 0x4B, 0x03, 0x04]), Buffer.from('not a real docx but starts like a zip '.repeat(5))]);
+var BROWSER = Object.assign({ Origin: 'https://www.pixelsdojo.xyz', Referer: 'https://www.pixelsdojo.xyz/admin/pixin', 'Sec-Fetch-Site': 'same-origin' }, PROXY);
+var ARTICLE_TEXT = 'My guide to farming in Pixels. '.repeat(20);
+
+test('my article: text and two pictures go through the proxy-shaped request and Pixin collects them with the files', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var m = multipart([{ name: 'title', value: 'Farming guide' }, { name: 'text', value: ARTICLE_TEXT },
+    { name: 'pictures', filename: 'shot one.png', type: 'image/png', value: PNG }, { name: 'pictures', filename: 'two.jpg', type: 'image/jpeg', value: JPG }]);
+  var r = await postRaw('/admin/pixin/article', m, Object.assign({ Cookie: cookie }, BROWSER));
+  assert.strictEqual(r.status, 302, r.body.slice(0, 200));
+  assert.ok(r.location.indexOf('sent=') !== -1 && r.location.indexOf('2%20pictures') !== -1, r.location);
+  var p = await door('/inbox/pending');
+  var j = JSON.parse(p.buf.toString());
+  var it = j.items[0];
+  assert.strictEqual(it.kind, 'article');
+  assert.strictEqual(it.title, 'Farming guide');
+  assert.strictEqual(it.text, ARTICLE_TEXT.trim());
+  assert.deepStrictEqual(it.files.map(function(f) { return f.mime; }), ['image/png', 'image/jpeg']);
+  assert.strictEqual(it.files[0].name, 'shot one.png');
+  var f1 = await door('/inbox/file/' + it.files[0].id);
+  assert.strictEqual(f1.status, 200);
+  assert.strictEqual(f1.type, 'image/png');
+  assert.ok(f1.buf.equals(PNG));
+  var ack = await door('/inbox/ack', { method: 'POST', body: JSON.stringify({ ids: [it.id] }) });
+  assert.strictEqual(ack.status, 200);
+  assert.strictEqual((await dbAll('SELECT id FROM pixin_files')).length, 0);                 // the files go with the item
+  assert.strictEqual((await door('/inbox/file/' + it.files[0].id)).status, 404);
+  assert.strictEqual(JSON.parse((await door('/inbox/pending')).buf.toString()).items.length, 0);
+});
+
+test('my article: a Word file instead of typed text; the door hands it out as bytes', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var m = multipart([{ name: 'doc', filename: 'guide.docx', type: 'application/octet-stream', value: DOCX_LIKE }]);
+  var r = await postRaw('/admin/pixin/article', m, Object.assign({ Cookie: cookie }, BROWSER));
+  assert.strictEqual(r.status, 302, r.body.slice(0, 200));
+  var it = JSON.parse((await door('/inbox/pending')).buf.toString()).items[0];
+  assert.strictEqual(it.files[0].mime, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.ok((await door('/inbox/file/' + it.files[0].id)).buf.equals(DOCX_LIKE));
+  // a .txt file is read as the text itself
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var t = multipart([{ name: 'doc', filename: 'a.txt', type: 'text/plain', value: ARTICLE_TEXT }]);
+  assert.strictEqual((await postRaw('/admin/pixin/article', t, Object.assign({ Cookie: cookie }, BROWSER))).status, 302);
+  assert.strictEqual(JSON.parse((await door('/inbox/pending')).buf.toString()).items[0].text, ARTICLE_TEXT.trim());
+});
+
+test('my article: bad input is refused with a clear message, other sites and visitors are refused', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var headers = Object.assign({ Cookie: cookie }, BROWSER);
+  var short = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: 'too short' }]), headers);
+  assert.strictEqual(short.status, 200);
+  assert.ok(short.body.indexOf('Paste your article text') !== -1);
+  var notImage = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }, { name: 'pictures', filename: 'x.png', type: 'image/png', value: 'this is text, not a png' }]), headers);
+  assert.ok(notImage.body.indexOf('is not a JPG, PNG, WebP or GIF image') !== -1);
+  var notDocx = await postRaw('/admin/pixin/article', multipart([{ name: 'doc', filename: 'x.docx', value: 'plain text pretending' }]), headers);
+  assert.ok(notDocx.body.indexOf('does not look like a Word') !== -1);
+  var wrongType = await postRaw('/admin/pixin/article', multipart([{ name: 'doc', filename: 'x.pdf', value: 'x' }]), headers);
+  assert.ok(wrongType.body.indexOf('Use a Word .docx') !== -1);
+  var big = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }, { name: 'pictures', filename: 'big.png', type: 'image/png', value: Buffer.concat([PNG, Buffer.alloc(6 * 1024 * 1024)]) }]), headers);
+  assert.ok(big.body.indexOf('over 5 MB') !== -1);
+  var evil = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }]), Object.assign({ Cookie: cookie }, PROXY, { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }));
+  assert.strictEqual(evil.status, 403);
+  var visitor = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }]), BROWSER);
+  assert.strictEqual(visitor.status, 403);
+  assert.strictEqual((await dbAll('SELECT id FROM pixin_inbox')).length, 0);
+});
+
+test('the door files are token-only', async function() {
+  var r = await new Promise(function(resolve) { http.get({ host: '127.0.0.1', port: PORT, path: '/api/pixin/inbox/file/1' }, function(res) { res.resume(); resolve(res.statusCode); }); });
+  assert.strictEqual(r, 401);
 });
 
 test('tear down', async function() { await stopServer(); });
