@@ -530,10 +530,10 @@ function createPixinDoor(opts) {
     dbAll("SELECT id, created, kind, ref, title, body FROM pixin_inbox ORDER BY id LIMIT 3").then(function(rows) {
       if (!rows.length) return res.json({ ok: true, items: [] });
       var ids = rows.map(function(r) { return r.id; });
-      return dbAll('SELECT id, inbox_id, name, mime, size FROM pixin_files WHERE inbox_id IN (' + ids.map(function() { return '?'; }).join(',') + ') ORDER BY id', ids).then(function(files) {
+      return dbAll('SELECT id, inbox_id, name, mime, size, where_text, caption FROM pixin_files WHERE inbox_id IN (' + ids.map(function() { return '?'; }).join(',') + ') ORDER BY id', ids).then(function(files) {
         res.json({ ok: true, items: rows.map(function(r) {
           return { id: r.id, created: r.created, kind: r.kind, ref: r.ref, title: r.title, text: r.body,
-            files: files.filter(function(f) { return f.inbox_id === r.id; }).map(function(f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size }; }) };
+            files: files.filter(function(f) { return f.inbox_id === r.id; }).map(function(f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size, where: f.where_text || '', caption: f.caption || '' }; }) };
         }) });
       });
     }).catch(function(err) { fail(res, err, 'inbox_pending', req.ip); });
@@ -714,7 +714,7 @@ function createPixinDoor(opts) {
         audit('list_drafts', '', ip, true);
         res.json({ drafts: r.rows.map(function(p) {
           return { id: p.id, slug: p.slug, title: p.title, summary: p.summary, category: p.category, status: p.status,
-            created_at: p.created_at, updated_at: p.updated_at, admin_edit_path: '/admin/pages/' + p.id + '/edit',
+            created_at: p.created_at, updated_at: p.updated_at, admin_edit_path: '/admin?edit=' + p.id, preview_path: '/pages/' + p.slug,
             public_url: p.status === 'published' ? siteBase + '/pages/' + p.slug : null };
         }) });
       }).catch(function(err) { fail(res, err, 'list_drafts', ip); });
@@ -754,7 +754,7 @@ function createPixinDoor(opts) {
             "VALUES (?, ?, ?, ?, ?, '[]', ?, ?, 'draft', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             [r[1], d.title, d.html, d.category, d.difficulty, d.summary, r[0], d.keywords || null]).then(function(ins) {
             audit('draft_create', ins.lastID + ':' + r[1], ip, true, d.idem || null);
-            res.status(201).json({ ok: true, id: ins.lastID, slug: r[1], status: 'draft', admin_edit_path: '/admin/pages/' + ins.lastID + '/edit',
+            res.status(201).json({ ok: true, id: ins.lastID, slug: r[1], status: 'draft', admin_edit_path: '/admin?edit=' + ins.lastID, preview_path: '/pages/' + r[1],
               note: 'Saved as a draft. It is not public. The owner approves it in /admin.' });
           });
         });

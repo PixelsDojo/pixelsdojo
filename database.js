@@ -113,6 +113,12 @@ db.serialize(() => {
     'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
     'inbox_id INTEGER, name TEXT, mime TEXT, size INTEGER, data BLOB)');
   db.run('CREATE INDEX IF NOT EXISTS idx_pixin_files_inbox ON pixin_files(inbox_id)');
+  // where the owner wants a picture in her article ("under: The new backpack") and its caption; additive only, an existing column is fine
+  [['ALTER TABLE pixin_files ADD COLUMN where_text TEXT', 'where_text'], ['ALTER TABLE pixin_files ADD COLUMN caption TEXT', 'caption']].forEach(function(c) {
+    db.run(c[0], function(err) {
+      if (err && !String(err.message).includes('duplicate column name')) console.error('Error adding pixin_files.' + c[1] + ':', err.message);
+    });
+  });
   // small key/value state Pixin publishes for the admin page (the AMAs waiting for a transcript)
   db.run('CREATE TABLE IF NOT EXISTS pixin_state (' +
     'key TEXT PRIMARY KEY, value TEXT, updated DATETIME DEFAULT CURRENT_TIMESTAMP)');

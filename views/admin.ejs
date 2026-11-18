@@ -276,6 +276,7 @@
                 <td><%= new Date(page.created_at).toLocaleDateString() %></td>
                 <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
                   <button onclick="window.open('/pages/<%= page.slug %>','_blank')" class="btn-action btn-view">👁️</button>
+                  <% if (page.status === 'draft') { %><button onclick="setPageStatus(<%= page.id %>, 'publish')" class="btn-action btn-publish" style="background:rgba(65,225,20,0.15);color:#41e114;border:1px solid #41e114;">✅ Publish</button><% } else { %><button onclick="setPageStatus(<%= page.id %>, 'unpublish')" class="btn-action btn-unpublish" style="background:rgba(255,200,0,0.12);color:#ffc800;border:1px solid #ffc800;">📝 Unpublish</button><% } %>
                   <button onclick="editPage(<%= page.id %>)" class="btn-action btn-edit">✏️ Edit</button>
                   <button onclick="deletePage(<%= page.id %>, <%= JSON.stringify(page.title||'') %>)" class="btn-action btn-delete">🗑️</button>
                 </td>
@@ -675,6 +676,11 @@
           <input type="text" id="ytCapAdd" placeholder="Caption (optional)" maxlength="200" autocomplete="off" style="flex:1 1 150px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
           <button type="button" class="btn-primary" onclick="insertYouTube('add')" style="padding:0.45rem 0.9rem;font-size:0.8rem;">Insert YouTube video</button>
         </div>
+        <div class="mv-row" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin:0 0 0.6rem;font-size:0.78rem;color:rgba(255,255,255,0.6);">
+          <span>Move the line the cursor is on (a picture, a video or text):</span>
+          <button type="button" class="btn-primary" onclick="moveQuillBlock('add','up')" style="padding:0.3rem 0.7rem;font-size:0.78rem;">⬆ Up</button>
+          <button type="button" class="btn-primary" onclick="moveQuillBlock('add','down')" style="padding:0.3rem 0.7rem;font-size:0.78rem;">⬇ Down</button>
+        </div>
         <div id="quill-editor" style="height:400px;background:white;"></div>
         <textarea name="content" id="content-hidden" style="display:none;"></textarea>
       </div>
@@ -732,12 +738,20 @@
           <input type="text" id="ytCapEdit" placeholder="Caption (optional)" maxlength="200" autocomplete="off" style="flex:1 1 150px;padding:0.5rem 0.7rem;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#fff;font-size:0.82rem;">
           <button type="button" class="btn-primary" onclick="insertYouTube('edit')" style="padding:0.45rem 0.9rem;font-size:0.8rem;">Insert YouTube video</button>
         </div>
+        <div class="mv-row" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin:0 0 0.6rem;font-size:0.78rem;color:rgba(255,255,255,0.6);">
+          <span>Move the line the cursor is on (a picture, a video or text):</span>
+          <button type="button" class="btn-primary" onclick="moveQuillBlock('edit','up')" style="padding:0.3rem 0.7rem;font-size:0.78rem;">⬆ Up</button>
+          <button type="button" class="btn-primary" onclick="moveQuillBlock('edit','down')" style="padding:0.3rem 0.7rem;font-size:0.78rem;">⬇ Down</button>
+        </div>
         <div id="editQuillEditor" style="height:400px;background:white;"></div>
         <textarea name="content" id="editContent" style="display:none;"></textarea>
       </div>
     </form>
-    <div style="margin-top:1rem;">
+    <div style="margin-top:1rem;display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
       <button type="button" onclick="submitEditPage()" class="btn-primary">Save Changes</button>
+      <button type="button" id="editPublishBtn" onclick="publishFromEditor(true)" class="btn-primary" style="background:#41e114;display:none;">✅ Save &amp; Publish</button>
+      <button type="button" id="editUnpublishBtn" onclick="publishFromEditor(false)" class="btn-primary" style="background:#ffc800;display:none;">📝 Save &amp; Unpublish (back to draft)</button>
+      <span id="editStatusNote" style="font-size:0.8rem;color:rgba(255,255,255,0.6);"></span>
     </div>
   </div>
 </div>
@@ -908,6 +922,104 @@ function insertYouTube(which) {
   if (capEl) capEl.value = '';
 }
 
+// ── Publish / unpublish, move a line in the editor, and the ?edit=ID link ───────────────────────────────────────────────
+function setPageStatus(id, action) {
+  if (action === 'unpublish' && !confirm('Unpublish this page? It disappears from the public site and becomes a draft again.')) return;
+  fetch('/admin/pages/' + id + '/' + action, { method: 'POST' })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) { showToast(action === 'publish' ? '✅ Published' : '📝 Back to draft'); location.reload(); }
+    else showToast('❌ ' + (d.error || 'Failed'), false);
+  })
+  .catch(function(err) { showToast('❌ Error: ' + err.message, false); });
+}
+function showEditStatus(status) {
+  var isDraft = status === 'draft';
+  var pub = document.getElementById('editPublishBtn');
+  var unpub = document.getElementById('editUnpublishBtn');
+  var note = document.getElementById('editStatusNote');
+  if (pub) pub.style.display = isDraft ? '' : 'none';
+  if (unpub) unpub.style.display = isDraft ? 'none' : '';
+  if (note) note.textContent = isDraft ? 'This page is a DRAFT (not public).' : 'This page is PUBLISHED.';
+}
+function publishFromEditor(publish) {
+  if (editQuill) document.getElementById('editContent').value = editQuill.root.innerHTML;
+  var id = document.getElementById('editPageId').value;
+  var fd = new FormData(document.getElementById('editPageForm'));
+  fetch('/admin/pages/' + id + '/update', { method: 'POST', body: fd })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (!d.success) throw new Error(d.error || 'Save failed');
+    return fetch('/admin/pages/' + id + '/' + (publish ? 'publish' : 'unpublish'), { method: 'POST' }).then(function(r) { return r.json(); });
+  })
+  .then(function(d) {
+    if (d.success) { showToast(publish ? '✅ Saved and published' : '📝 Saved, back to draft'); closeModal('editPageModal'); location.reload(); }
+    else showToast('❌ ' + (d.error || 'Failed'), false);
+  })
+  .catch(function(err) { showToast('❌ ' + err.message, false); });
+}
+// QUILL-MOVE-START (pure: a Quill delta's ops in, the ops with the line holding `index` moved one line up or down out; tests/page-publish.test.js runs it)
+function quillMoveLine(ops, index, dir) {
+  var lines = [], cur = [], curLen = 0;
+  ops.forEach(function(op) {
+    if (typeof op.insert === 'string') {
+      var parts = op.insert.split('\n');
+      parts.forEach(function(text, i) {
+        if (text.length) {
+          var piece = { insert: text };
+          if (op.attributes) piece.attributes = op.attributes;
+          cur.push(piece);
+          curLen += text.length;
+        }
+        if (i < parts.length - 1) {
+          var nl = { insert: '\n' };
+          if (op.attributes) nl.attributes = op.attributes;
+          lines.push({ ops: cur, nl: nl, len: curLen + 1 });
+          cur = [];
+          curLen = 0;
+        }
+      });
+    } else {
+      cur.push(op);
+      curLen += 1;
+    }
+  });
+  if (cur.length) lines.push({ ops: cur, nl: { insert: '\n' }, len: curLen + 1 });
+  var pos = 0, at = lines.length - 1;
+  for (var i = 0; i < lines.length; i++) {
+    if (index < pos + lines[i].len) { at = i; break; }
+    pos += lines[i].len;
+  }
+  var to = at + (dir === 'up' ? -1 : 1);
+  if (to < 0 || to >= lines.length) return null;
+  var moved = lines[at];
+  lines[at] = lines[to];
+  lines[to] = moved;
+  var newIndex = 0;
+  for (var j = 0; j < to; j++) newIndex += lines[j].len;
+  var out = [];
+  lines.forEach(function(l) {
+    l.ops.forEach(function(o) { out.push(o); });
+    out.push(l.nl);
+  });
+  return { ops: out, index: newIndex };
+}
+// QUILL-MOVE-END
+function moveQuillBlock(which, dir) {
+  var quill = which === 'edit' ? editQuill : addQuill;
+  if (!quill) return;
+  var range = quill.getSelection(true);
+  var res = quillMoveLine(quill.getContents().ops, range ? range.index : 0, dir);
+  if (!res) { showToast('Already at the ' + (dir === 'up' ? 'top' : 'bottom'), false); return; }
+  quill.setContents(res.ops, 'user');
+  quill.setSelection(res.index, 0);
+}
+// a link like /admin?edit=12 (the one Pixin sends) opens that page in the editor
+(function() {
+  var m = /[?&]edit=(\d+)/.exec(window.location.search);
+  if (m) editPage(parseInt(m[1], 10));
+})();
+
 // ── Add Page (Quill) ───────────────────────────────────────────
 function showAddPageModal() {
   showModal('addPageModal');
@@ -1067,6 +1179,7 @@ function editPage(id) {
     }
     if (loEl && page.event_location)  loEl.value = page.event_location;
     toggleEventFields('edit');
+    showEditStatus(page.status || 'published');
     document.getElementById('editPageForm').action = '/admin/pages/' + id + '/update';
     showModal('editPageModal');
     if (!editQuill) {

@@ -1960,7 +1960,8 @@ var PIXIN_PICTURES_MAX = 10;
 var pixinArticleUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024, files: 11, fields: 10, fieldSize: 1024 * 1024 }
-}).fields([{ name: 'doc', maxCount: 1 }, { name: 'pictures', maxCount: PIXIN_PICTURES_MAX }]);
+}).fields([{ name: 'doc', maxCount: 1 }, { name: 'pictures', maxCount: PIXIN_PICTURES_MAX }].concat(
+  Array.apply(null, Array(PIXIN_PICTURES_MAX)).map(function(x, i) { return { name: 'pic_' + (i + 1), maxCount: 1 }; })));
 function pixinImageMime(buf) {
   if (buf.length > 12 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return 'image/jpeg';
   if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return 'image/png';
@@ -1983,7 +1984,18 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
     var text = String(body.text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
     var files = req.files || {};
     var doc = files.doc && files.doc[0] ? files.doc[0] : null;
-    var pictures = files.pictures || [];
+    // pictures: numbered rows (pic_N with its own "where" and caption) and the older plain multi-file field
+    var pictures = [];
+    for (var pr = 1; pr <= PIXIN_PICTURES_MAX; pr++) {
+      if (files['pic_' + pr] && files['pic_' + pr][0]) {
+        var pf = files['pic_' + pr][0];
+        pf.where = String(body['where_' + pr] || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        pf.caption = String(body['caption_' + pr] || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        pictures.push(pf);
+      }
+    }
+    (files.pictures || []).forEach(function(pf) { pictures.push(pf); });
+    if (pictures.length > PIXIN_PICTURES_MAX) return renderPixinAdmin(req, res, { error: 'At most ' + PIXIN_PICTURES_MAX + ' pictures.' });
     var rows = [];
     if (doc) {
       var lower = String(doc.originalname || '').toLowerCase();
@@ -2005,7 +2017,7 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
       var mime = pixinImageMime(pic.buffer);
       if (!mime) return renderPixinAdmin(req, res, { error: 'The picture "' + pixinFileName(pic.originalname) + '" is not a JPG, PNG, WebP or GIF image.' });
       if (pic.buffer.length > PIXIN_PICTURE_MAX_BYTES) return renderPixinAdmin(req, res, { error: 'The picture "' + pixinFileName(pic.originalname) + '" is over 5 MB.' });
-      rows.push({ name: pixinFileName(pic.originalname), mime: mime, buf: pic.buffer });
+      rows.push({ name: pixinFileName(pic.originalname), mime: mime, buf: pic.buffer, where: pic.where || '', caption: pic.caption || '' });
     }
     db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE kind = 'article' AND created > datetime('now', '-1 day')", [], function(err, row) {
       if (row && row.n >= 10) return renderPixinAdmin(req, res, { error: 'Too many articles waiting for Pixin; try again later.' });
@@ -2018,7 +2030,7 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
             return res.redirect('/admin/pixin?sent=' + encodeURIComponent('Article sent' + (pictures.length ? ' with ' + pictures.length + ' picture' + (pictures.length === 1 ? '' : 's') : '')));
           }
           var f = rows[k++];
-          db.run('INSERT INTO pixin_files (inbox_id, name, mime, size, data) VALUES (?, ?, ?, ?, ?)', [inboxId, f.name, f.mime, f.buf.length, f.buf], function(fErr) {
+          db.run('INSERT INTO pixin_files (inbox_id, name, mime, size, data, where_text, caption) VALUES (?, ?, ?, ?, ?, ?, ?)', [inboxId, f.name, f.mime, f.buf.length, f.buf, f.where || '', f.caption || ''], function(fErr) {
             if (fErr) {
               db.run('DELETE FROM pixin_files WHERE inbox_id = ?', [inboxId], function() {
                 db.run('DELETE FROM pixin_inbox WHERE id = ?', [inboxId], function() { renderPixinAdmin(req, res, { error: 'Could not save the files. Please try again.' }); });
@@ -2107,6 +2119,21 @@ app.get('/admin/pages/:id/edit', requireAdmin, (req, res) => {
     res.json(page);
   });
 });
+
+// Publish / unpublish a page (admin only; any page, including Pixin's drafts). The wiki door can only create drafts and still cannot do this.
+function adminSetPageStatus(req, res, status) {
+  if (!pixinSameOrigin(req, res)) return;
+  db.run('UPDATE pages SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, req.params.id], function(err) {
+    if (err) {
+      console.error('Page status change failed:', err.message);
+      return res.status(500).json({ error: 'Database error' });
+    }
+    if (this.changes === 0) return res.status(404).json({ error: 'Page not found' });
+    res.json({ success: true, status: status });
+  });
+}
+app.post('/admin/pages/:id/publish',   requireAdmin, function(req, res) { adminSetPageStatus(req, res, 'published'); });
+app.post('/admin/pages/:id/unpublish', requireAdmin, function(req, res) { adminSetPageStatus(req, res, 'draft'); });
 
 // Update page – ignore submitted slug, always keep original
 app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15), (req, res) => {

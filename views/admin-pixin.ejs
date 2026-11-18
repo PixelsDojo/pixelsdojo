@@ -64,8 +64,59 @@
       <input id="adoc" type="file" name="doc" accept=".docx,.txt,.md,.markdown">
     </div>
     <div class="form-group">
-      <label for="apics">Pictures (screenshots, up to 10, 5 MB each)</label>
-      <input id="apics" type="file" name="pictures" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+      <label>Pictures (screenshots, up to 10, 5 MB each)</label>
+      <p class="hint" style="margin:0 0 0.5rem;">Name each file after what it shows (for example "Floating backpack.png"): Pixin puts it under the heading or paragraph with the same words. Or write where it goes: <em>under: The new floating backpack</em> or <em>after: the paragraph that starts with ...</em>. What you write wins. The file name is also the caption unless you write one.</p>
+      <div class="pic-row" id="picrow1" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_1" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_1" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_1" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow2" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_2" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_2" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_2" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow3" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_3" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_3" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_3" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow4" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_4" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_4" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_4" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow5" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_5" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_5" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_5" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow6" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_6" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_6" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_6" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow7" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_7" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_7" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_7" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow8" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_8" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_8" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_8" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow9" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_9" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_9" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_9" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="pic-row" id="picrow10" style="display:none;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="file" name="pic_10" accept="image/png,image/jpeg,image/webp,image/gif">
+        <input type="text" name="where_10" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="caption_10" maxlength="200" placeholder="Caption (optional; otherwise the file name is used)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <button type="button" class="send-btn" id="addPicRow" onclick="addPicRow()" style="background:transparent;color:var(--cyan);border:1px solid var(--cyan);padding:0.4rem 1rem;font-size:0.8rem;">+ Add another picture</button>
     </div>
     <button type="submit" class="send-btn">Send article</button>
     <p class="hint" style="margin-top:1rem;">Pixin makes a wiki DRAFT (not public), sends you the link on Telegram, and puts an X share post in the next list. You publish in /admin when you are happy. Pictures are kept safe and placed in the article once the picture upload is switched on.</p>
@@ -135,6 +186,15 @@
   </form>
 </div>
 
+<script>
+function addPicRow() {
+  for (var n = 1; n <= 10; n++) {
+    var row = document.getElementById('picrow' + n);
+    if (row && row.style.display === 'none') { row.style.display = ''; if (n === 10) document.getElementById('addPicRow').style.display = 'none'; return; }
+  }
+  document.getElementById('addPicRow').style.display = 'none';
+}
+</script>
 <%- include('partials/footer') %>
 </body>
 </html>
