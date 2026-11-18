@@ -199,7 +199,7 @@ var ARTICLE_TEXT = 'My guide to farming in Pixels. '.repeat(20);
 
 test('my article: text and two pictures go through the proxy-shaped request and Pixin collects them with the files', async function() {
   await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
-  var m = multipart([{ name: 'title', value: 'Farming guide' }, { name: 'text', value: ARTICLE_TEXT },
+  var m = multipart([{ name: 'title', value: 'Farming guide' }, { name: 'level', value: 'Beginner' }, { name: 'text', value: ARTICLE_TEXT },
     { name: 'pictures', filename: 'shot one.png', type: 'image/png', value: PNG }, { name: 'pictures', filename: 'two.jpg', type: 'image/jpeg', value: JPG }]);
   var r = await postRaw('/admin/pixin/article', m, Object.assign({ Cookie: cookie }, BROWSER));
   assert.strictEqual(r.status, 302, r.body.slice(0, 200));
@@ -209,6 +209,7 @@ test('my article: text and two pictures go through the proxy-shaped request and 
   var it = j.items[0];
   assert.strictEqual(it.kind, 'article');
   assert.strictEqual(it.title, 'Farming guide');
+  assert.strictEqual(it.ref, 'Beginner');                                                       // the level chosen on the form travels with the article
   assert.strictEqual(it.text, ARTICLE_TEXT.trim());
   assert.deepStrictEqual(it.files.map(function(f) { return f.mime; }), ['image/png', 'image/jpeg']);
   assert.strictEqual(it.files[0].name, 'shot one.png');
@@ -221,6 +222,13 @@ test('my article: text and two pictures go through the proxy-shaped request and 
   assert.strictEqual((await dbAll('SELECT id FROM pixin_files')).length, 0);                 // the files go with the item
   assert.strictEqual((await door('/inbox/file/' + it.files[0].id)).status, 404);
   assert.strictEqual(JSON.parse((await door('/inbox/pending')).buf.toString()).items.length, 0);
+});
+
+test('my article: an unknown level is ignored (Pixin decides)', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var m = multipart([{ name: 'level', value: 'Expert<script>' }, { name: 'text', value: ARTICLE_TEXT }]);
+  assert.strictEqual((await postRaw('/admin/pixin/article', m, Object.assign({ Cookie: cookie }, BROWSER))).status, 302);
+  assert.strictEqual(JSON.parse((await door('/inbox/pending')).buf.toString()).items[0].ref, '');
 });
 
 test('my article: a Word file instead of typed text; the door hands it out as bytes', async function() {

@@ -1981,6 +1981,7 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
     if (!pixinSameOrigin(req, res)) return;
     var body = req.body || {};
     var title = String(body.title || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 120);
+    var level = ['Beginner', 'Intermediate', 'Advanced'].indexOf(String(body.level || '')) !== -1 ? String(body.level) : '';
     var text = String(body.text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
     var files = req.files || {};
     var doc = files.doc && files.doc[0] ? files.doc[0] : null;
@@ -2021,7 +2022,7 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
     }
     db.get("SELECT COUNT(*) AS n FROM pixin_inbox WHERE kind = 'article' AND created > datetime('now', '-1 day')", [], function(err, row) {
       if (row && row.n >= 10) return renderPixinAdmin(req, res, { error: 'Too many articles waiting for Pixin; try again later.' });
-      db.run("INSERT INTO pixin_inbox (kind, ref, title, body) VALUES ('article', '', ?, ?)", [title, text], function(insErr) {
+      db.run("INSERT INTO pixin_inbox (kind, ref, title, body) VALUES ('article', ?, ?, ?)", [level, title, text], function(insErr) {
         if (insErr) return renderPixinAdmin(req, res, { error: 'Could not save it. Please try again.' });
         var inboxId = this.lastID;
         var k = 0;
