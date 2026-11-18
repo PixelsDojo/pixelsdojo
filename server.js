@@ -1888,10 +1888,11 @@ function renderPixinAdmin(req, res, extra) {
     });
   });
 }
+var pixinSameSite = require('./routes/same-site');
 function pixinSameOrigin(req, res) {
-  var origin = req.headers.origin;
-  if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) { res.status(403).send('Access denied'); return false; }
-  return true;
+  if (pixinSameSite.isSameSite(req, process.env)) return true;
+  res.status(403).send('This form was not sent from the Pixin page of this site. Reload /admin/pixin and try again.');
+  return false;
 }
 function pixinCleanText(raw) {
   return String(raw || '').split('&lt;').join('<').split('&gt;').join('>').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
