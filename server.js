@@ -1657,6 +1657,28 @@ app.post('/api/chat', function(req, res) {
           });
         }
 
+        // Priority 2b: nothing matched yet (a general question such as "how do I level up quickly"):
+        // offer the one published page whose title (or, failing that, summary) best matches the question's words.
+        if (links.length === 0 && questionWords.length > 0) {
+          var bestPage = null;
+          var bestScore = 0;
+          dbRows.forEach(function(p) {
+            var t = (p.title || '').toLowerCase();
+            var sm = (p.summary || '').toLowerCase();
+            var inTitle = 0;
+            var inSummary = 0;
+            questionWords.forEach(function(w) {
+              var stem = w.length > 5 ? w.slice(0, 5) : w;
+              if (t.includes(stem)) inTitle++;
+              else if (sm.includes(stem)) inSummary++;
+            });
+            if (inTitle === 0 && inSummary < 2) return;
+            var score = inTitle * 3 + inSummary;
+            if (score > bestScore) { bestScore = score; bestPage = p; }
+          });
+          if (bestPage) { seen.add('/pages/' + bestPage.slug); links.push({ title: bestPage.title, url: '/pages/' + bestPage.slug }); }
+        }
+
         // Priority 3: static wiki pages — skipped for WIKI_FALLBACK answers
         if (!isWikiFallback) {
           _chatStaticPages.forEach(function(s) {

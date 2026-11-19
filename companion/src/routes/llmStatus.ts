@@ -84,7 +84,9 @@ router.get("/api/debug/llm", (req: Request, res: Response) => {
     "<h2>Every model tested</h2><table><tr><th>Provider</th><th>Model</th><th>Easy test</th><th>Hard test</th><th>Tier</th><th>Why not</th></tr>" +
     (rows.join("") || "<tr><td colspan=\"6\">nothing tested yet</td></tr>") + "</table>" +
     "<h2>Paused right now</h2><p>" + (s.breakers.length ? s.breakers.map((b) => esc(b.key) + " (" + esc(b.why) + ", " + b.secondsLeft + " s)").join("<br>") : "nothing") + "</p>" +
-    "<h2>Website chat</h2><p>" + Object.entries(s.websiteAsk).map(([k, v]) => esc(k) + ": " + v).join(" · ") + "</p>" +
+    "<h2>Website chat</h2><p>" + Object.entries(s.websiteAsk).filter(([, v]) => typeof v === "number").map(([k, v]) => esc(k) + ": " + v).join(" · ") + "</p>" +
+    "<h3>Why it fell back</h3><p>" + (Object.entries((s.websiteAsk.fallbackReasons ?? {}) as Record<string, number>).map(([k, v]) => esc(k) + ": " + v).join("<br>") || "no fallbacks yet") + "</p>" +
+    "<p>" + (((s.websiteAsk.recentFallbacks ?? []) as Array<{ at: string; reason: string; q: string }>).map((f) => esc(f.at) + " — " + esc(f.reason) + " — " + esc(f.q)).join("<br>")) + "</p>" +
     "<p>Player-word aliases: " + s.aliases.curated + " yours + " + s.aliases.generated + " generated · Land crawler: " + esc(s.landCrawler) + "</p>" +
     "</body></html>";
   res.set("Cache-Control", "no-store");

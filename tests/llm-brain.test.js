@@ -331,6 +331,35 @@ test('repeat questions come from the cache: no second call to any provider', asy
   assert.strictEqual(chatCount(), callsAfterFirst, 'the cache made no provider call');
 });
 
+test('general gameplay question ("how do I level up quickly"): no guide matches, but the model IS asked, and the status page says why for every fallback', async function() {
+  reset(); websiteAsk._resetWebsiteAskForTests();
+  var r = await websiteAsk.handleWebsiteQuestionDetailed('how do I level up quickly');
+  assert.ok(chatCount() > 0, 'the model was asked');
+  assert.strictEqual(r.mode, 'llm', r.mode + ': ' + r.answer.slice(0, 120));
+  assert.ok(r.answer && !/I'm not sure about that one/i.test(r.answer), r.answer);
+  assert.ok(r.sources === undefined);                                                                   // sources are for the code-only door
+  var st = websiteAsk.websiteAskStats();
+  assert.strictEqual(st.llmAnswers, 1);
+  assert.strictEqual(st.fallbacks, 0);
+  // with the model failing, it is a fallback, and the reason is recorded (counts + last questions), with no key in it
+  reset(); websiteAsk._resetWebsiteAskForTests();
+  fake.override = 'empty';
+  var bad = await websiteAsk.handleWebsiteQuestionDetailed('how do I level up quickly');
+  assert.strictEqual(bad.mode, 'fallback');
+  st = websiteAsk.websiteAskStats();
+  assert.strictEqual(st.fallbacks, 1);
+  assert.ok(Object.keys(st.fallbackReasons).length === 1 && /model reply rejected|unavailable|failed/.test(Object.keys(st.fallbackReasons)[0]), JSON.stringify(st.fallbackReasons));
+  assert.strictEqual(st.recentFallbacks.length, 1);
+  assert.ok(/level up quickly/.test(st.recentFallbacks[0].q));
+  assert.ok(!/SECRET/.test(JSON.stringify(st)));
+  // a question that is not about the game at all still gets the honest fallback, with its reason, and never reaches a model
+  reset(); websiteAsk._resetWebsiteAskForTests();
+  var off = await websiteAsk.handleWebsiteQuestionDetailed('zzz qqq');
+  assert.strictEqual(off.mode, 'fallback');
+  assert.strictEqual(chatCount(), 0);
+  assert.ok(/nothing matches/.test(Object.keys(websiteAsk.websiteAskStats().fallbackReasons)[0]));
+});
+
 test('facts-only check: a reply that invents numbers or names is thrown away and the code-written answer is used (and not cached)', async function() {
   reset(); websiteAsk._resetWebsiteAskForTests();
   fake.override = 'invent';

@@ -268,4 +268,27 @@ export function searchKnowledge(question: string, limit = 2): KnowledgeHit[] {
   return hits.filter((h) => (anyStrong ? h.strong : true)).slice(0, limit);
 }
 
+// Looser search for general gameplay questions ("how do I level up quickly"): any entry that shares
+// at least one meaningful word, best first. Only ever used as background for a model, never shown as an answer by itself.
+export function searchKnowledgeLoose(question: string, limit = 3): KnowledgeHit[] {
+  const { docs, df } = loadDocs();
+  const qToks = new Set(contentTokens(question));
+  const hits: KnowledgeHit[] = [];
+  for (const d of docs) {
+    let overlap = 0;
+    let shared = 0;
+    for (const t of qToks) {
+      if (!d.toks.has(t)) continue;
+      const freq = df.get(t) || 1;
+      if (freq > docs.length * 0.5) continue;
+      shared++;
+      overlap += Math.log(1 + docs.length / freq) + (d.titleToks.indexOf(t) !== -1 ? 2 : 0);
+    }
+    if (shared < 1) continue;
+    hits.push({ source: d.source, id: d.id, title: d.title, text: d.text, score: overlap + (d.source === "tip" ? -0.5 : 0), strong: false });
+  }
+  hits.sort((a, b) => b.score - a.score);
+  return hits.slice(0, limit);
+}
+
 export function _resetKnowledgeCachesForTests(): void { itemIndex = null; docCache = null; }

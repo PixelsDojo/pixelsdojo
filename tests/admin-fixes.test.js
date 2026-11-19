@@ -24,7 +24,7 @@ async function startServer() {
   srv.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-fixes-test-'));
   srv.child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: srv.dir,
-    env: { PATH: process.env.PATH, HOME: process.env.HOME || srv.dir, PORT: String(PORT), NEWS_FEED_URL: 'http://127.0.0.1:9/feed', PIXIN_WIKI_TOKEN: TOKEN, PIXIN_PAGE_IMAGES_DIR: path.join(srv.dir, 'imgs') }
+    env: { PATH: process.env.PATH, HOME: process.env.HOME || srv.dir, PORT: String(PORT), NEWS_FEED_URL: 'http://127.0.0.1:9/feed', PIXIN_WIKI_TOKEN: TOKEN, PIXIN_PAGE_IMAGES_DIR: path.join(srv.dir, 'imgs'), COMPANION_ENABLED: 'true', PIXELS_SERVER: 'http://127.0.0.1:9', PIXELS_SERVER_URL: 'http://127.0.0.1:9', DATABASE_PATH: path.join(srv.dir, 'pixels-assistant.db') }
   });
   srv.child.stdout.on('data', function(d) { srv.log += d.toString(); });
   srv.child.stderr.on('data', function(d) { srv.log += d.toString(); });
@@ -35,7 +35,7 @@ async function startServer() {
     if (Date.now() > deadline) throw new Error('timeout\n' + srv.log);
     await sleep(100);
   }
-  await sleep(1500);
+  await sleep(4000);
 }
 async function stopServer() {
   if (srv.child && srv.exited === null) await new Promise(function(resolve) { srv.child.on('exit', resolve); srv.child.kill('SIGTERM'); });
@@ -210,10 +210,20 @@ test('BUG 1: the chat widget answers a question (200 with an answer) and the pag
   var r = await request('POST', '/api/chat', body, Object.assign({ 'Content-Type': 'application/json' }, BROWSER));
   assert.strictEqual(r.status, 200, r.body.slice(0, 200));
   var j = JSON.parse(r.body);
-  assert.ok(typeof j.answer === 'string' && j.answer.length > 0, r.body.slice(0, 200));
+  assert.ok(typeof j.answer === 'string' && j.answer.length > 0 && j.answer.indexOf('having a bit of trouble') === -1, r.body.slice(0, 200));
   var pg = await request('GET', '/pages/fix-pub');
   var csp = pg.headers['content-security-policy'] || '';
   assert.ok(/connect-src[^;]*'self'/.test(csp), 'connect-src allows this site');
+});
+
+test('BUG 1b: a general question ("how do I level up quickly") gets a link to the best matching wiki page', async function() {
+  await dbRun("INSERT INTO pages (slug, title, content, category, difficulty, summary, author_id, status, created_at, updated_at) VALUES ('leveling-up-fast', 'Leveling Up Fast', '<p>x</p>', 'guides', 'Beginner', 'How to level your skills quickly', 1, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+  await dbRun("INSERT INTO pages (slug, title, content, category, difficulty, summary, author_id, status, created_at, updated_at) VALUES ('merch-guide', 'Merch Guide', '<p>x</p>', 'guides', 'Beginner', 'About merch', 1, 'published', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+  var body = Buffer.from(JSON.stringify({ question: 'how do I level up quickly', sessionId: 'fixes-test-2' }));
+  var r = await request('POST', '/api/chat', body, Object.assign({ 'Content-Type': 'application/json' }, BROWSER));
+  var j = JSON.parse(r.body);
+  assert.strictEqual(r.status, 200);
+  assert.ok(j.links && j.links.length >= 1 && j.links[0].url === '/pages/leveling-up-fast', JSON.stringify(j.links));
 });
 
 test('tear down', async function() { await stopServer(); });

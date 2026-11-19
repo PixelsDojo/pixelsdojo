@@ -6,7 +6,7 @@ import { guardJob } from "../services/guard";
 import { normalizeText } from "../services/text";
 import { findAliasInQuestion } from "../services/aliases";
 import {
-  Intent, KnowledgeHit, detectIntent, findItemByNameInQuestion, findItemsByWord, findUnknownItemInQuestion, hasFacts, knownItemNames, searchKnowledge, usedInSentence,
+  Intent, KnowledgeHit, detectIntent, findItemByNameInQuestion, findItemsByWord, findUnknownItemInQuestion, hasFacts, knownItemNames, searchKnowledge, searchKnowledgeLoose, usedInSentence,
 } from "../services/knowledge";
 import { validateRephrase } from "../services/rephraseValidator";
 
@@ -238,6 +238,16 @@ const CACHE_TTL_MS = 6 * 60 * 60_000;
 const CACHE_MAX = 500;
 const answerCache = new Map<string, { answer: string; model: string; at: number }>();
 const stats = { requests: 0, cacheHits: 0, llmAnswers: 0, codeAnswers: 0, fallbacks: 0, llmRejected: 0 };
+// Why each fallback happened (counts) and the last few with the question, so the status page can answer "why did it not answer?"
+const fallbackReasons = new Map<string, number>();
+const recentFallbacks: Array<{ at: string; reason: string; q: string }> = [];
+function noteFallback(reason: string, q: string): void {
+  const key = reason.replace(/[^\w .:()\-,]/g, "").slice(0, 120);
+  fallbackReasons.set(key, (fallbackReasons.get(key) ?? 0) + 1);
+  recentFallbacks.push({ at: new Date().toISOString(), reason: key, q: q.replace(/\s+/g, " ").slice(0, 80) });
+  if (recentFallbacks.length > 20) recentFallbacks.shift();
+  console.warn("[website-ask] fallback: " + key);
+}
 
 function cacheKey(q: string): string { return normalizeText(q); }
 function cacheGet(q: string): { answer: string; model: string } | null {
@@ -255,12 +265,14 @@ function cacheSet(q: string, answer: string, model: string): void {
   answerCache.set(cacheKey(q), { answer, model, at: Date.now() });
 }
 
-export function websiteAskStats(): Record<string, number> {
-  return { ...stats, cached: answerCache.size };
+export function websiteAskStats(): Record<string, unknown> {
+  return { ...stats, cached: answerCache.size, fallbackReasons: Object.fromEntries(fallbackReasons), recentFallbacks: recentFallbacks.slice() };
 }
 export function _resetWebsiteAskForTests(): void {
   answerCache.clear();
   for (const k of Object.keys(stats)) (stats as Record<string, number>)[k] = 0;
+  fallbackReasons.clear();
+  recentFallbacks.length = 0;
 }
 
 // --- item answers (code only) ---
@@ -295,6 +307,14 @@ function answerForRows(rows: CatalogRow[], q: string, intent: Intent): string {
 }
 
 // --- knowledge (guides / wiki / tips) answers ---
+
+// A question about playing the game (not small talk): asked of the model when no guide matches
+const GENERAL_Q_RE =
+  /\b(?:how|what|where|when|which|why|should|can|could|best|fastest|quick(?:ly|est)?|fast(?:er)?|level(?:ing|ling)?|xp|skills?|tips?|improve|progress|grind|train|unlock|earn|start|upgrade)\b/i;
+
+// ...and it must mention something about playing (so "capital of france" never reaches a model)
+const GAME_WORD_RE =
+  /\b(?:level(?:ing|ling|s)?|lvl|xp|experience|skills?|progress(?:ion)?|upgrade|unlock|grind(?:ing)?|train(?:ing)?|energy|coins?|quests?|craft\w*|gather\w*|farm\w*|mine|mining|forest\w*|cook\w*|fish\w*|land|speck|pets?|guilds?|taskboard|marketplace|tools?|income|money|rich|pixels?|inventory|storage|trade|trading|sell\w*|crops?)\b/i;
 
 const HARD_RE =
   /\b(?:worth|better|best|compare|comparison|versus|vs|difference|should\s+i|why|strategy|recommend|pros|cons|is\s+it\s+good|advice|optimi[sz]e|efficient|profit|income)\b/i;
@@ -349,7 +369,7 @@ export function checkRephrase(facts: string, reply: string, confident: boolean):
 
 async function phraseKnowledge(
   q: string, hits: KnowledgeHit[], extra: string, deadline: number, codeOnly = false,
-): Promise<{ answer: string; mode: "llm" | "code" | "fallback"; model?: string }> {
+): Promise<{ answer: string; mode: "llm" | "code" | "fallback"; model?: string; why?: string }> {
   const blocks = hits.map((h) => "[" + h.source + ": " + h.title + "]\n" + trimText(h.text, 1400));
   if (extra) blocks.push(extra);
   const facts = blocks.join("\n\n---\n");
@@ -357,6 +377,7 @@ async function phraseKnowledge(
   // Code's own answer only from an entry that really matches. A loosely related entry is shown
   // only if a model judged it fit; with no model the honest answer is the wiki line.
   const codeAnswer = confident ? summaryOf(hits[0].text) : "";
+  let why = codeOnly ? "code-only call (no model by design)" : "";
 
   const prompt = [
     PIXIN_INTRO, "", STANDING_INSTRUCTIONS, "", "---", "Knowledge base:", facts, "---", "", "Question: " + q,
@@ -372,16 +393,18 @@ async function phraseKnowledge(
       const checked = checkRephrase(facts, r.text, confident);
       if (checked.ok) {
         // a model that says it is not sure is a valid answer for a weak match, but not worth remembering
-        return { answer: checked.text, mode: /i'?m not sure about that one/i.test(checked.text) ? "fallback" : "llm", model: r.model };
+        const notSure = /i'?m not sure about that one/i.test(checked.text);
+        return { answer: checked.text, mode: notSure ? "fallback" : "llm", model: r.model, why: notSure ? "model said it is not sure" : undefined };
       }
       stats.llmRejected++;
+      why = "model reply rejected: " + checked.why;
       console.warn("[website-ask] model reply rejected (" + checked.why + ") — using the code-written answer");
     } catch (err) {
-      if (!(err instanceof LLMUnavailableError)) throw err;
+      why = err instanceof LLMUnavailableError ? err.message : "model call failed: " + String((err as Error)?.message ?? err).slice(0, 80);
     }
   }
   if (codeAnswer) return { answer: codeAnswer, mode: "code" };
-  return { answer: WIKI_FALLBACK, mode: "fallback" };
+  return { answer: WIKI_FALLBACK, mode: "fallback", why: why || "weak match and no model answer" };
 }
 
 // ---------------------------------------------------------------------------
@@ -395,15 +418,15 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
   const codeOnly = opts?.codeOnly === true;
   let sources: WebsiteSource[] = [];
   stats.requests++;
-  const done = (answer: string, mode: WebsiteAnswer["mode"], model?: string): WebsiteAnswer => {
+  const done = (answer: string, mode: WebsiteAnswer["mode"], model?: string, why?: string): WebsiteAnswer => {
     if (mode === "code") stats.codeAnswers++;
     else if (mode === "llm") stats.llmAnswers++;
-    else if (mode === "fallback") stats.fallbacks++;
+    else if (mode === "fallback") { stats.fallbacks++; noteFallback(why ?? "unspecified", question); }
     return { answer, mode, model, ms: Date.now() - t0, ...(codeOnly && sources.length ? { sources } : {}) };
   };
 
   const q = question.trim().slice(0, 500);
-  if (!q) return done(WIKI_FALLBACK, "fallback");
+  if (!q) return done(WIKI_FALLBACK, "fallback", undefined, "empty question");
 
   // Personal / in-game-only queries → companion redirect
   if (PERSONAL_RE.test(q)) return done(COMPANION_REDIRECT, "redirect");
@@ -460,7 +483,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
     const unknown = findUnknownItemInQuestion(q);
     if (unknown) {
       sources = [{ type: "catalog", id: String(unknown.item_id ?? ""), title: unknown.display_name }];
-      return done(unknown.display_name + " is an item in the game, but I don't have reliable details on how to get it or what it's for yet — check the wiki: https://www.pixelsdojo.xyz", "fallback");
+      return done(unknown.display_name + " is an item in the game, but I don't have reliable details on how to get it or what it's for yet — check the wiki: https://www.pixelsdojo.xyz", "fallback", undefined, "item known but no game data");
     }
   }
 
@@ -469,7 +492,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
     sources = kbSources(kb);
     const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
-    return done(r.answer, r.mode, r.model);
+    return done(r.answer, r.mode, r.model, r.why);
   }
 
   // 4) Player words from static/aliases.json ("iron ore", "planks", "Clayum")
@@ -504,7 +527,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
     sources = kbSources(kb);
     const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
-    return done(r.answer, r.mode, r.model);
+    return done(r.answer, r.mode, r.model, r.why);
   }
 
   // 7) A rare word that sits inside a few item names ("bread", "flour")
@@ -520,11 +543,22 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: { b
     sources = kbSources(kb);
     const r = await phraseKnowledge(q, kb, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly);
     if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
-    return done(r.answer, r.mode, r.model);
+    return done(r.answer, r.mode, r.model, r.why);
+  }
+
+  // 9) A general gameplay question no guide matches ("how do I level up quickly"): the model is asked with the
+  //    closest wiki/guide/tip entries plus Lizzy's beginner ladder as background, and its reply goes through the same fact check.
+  if (!codeOnly && GENERAL_Q_RE.test(q) && GAME_WORD_RE.test(q)) {
+    const loose = searchKnowledgeLoose(q, 3);
+    const extra = "[guide: Beginner ladder]\n" + BEGINNER_GUIDE;
+    sources = loose.length ? kbSources(loose) : [{ type: "guide", id: "beginner", title: "Beginner ladder" }];
+    const r = await phraseKnowledge(q, loose, extra, deadline, false);
+    if (r.mode === "llm") cacheSet(q, r.answer, r.model ?? "");
+    return done(r.answer, r.mode, r.model, r.why);
   }
 
   // Nothing relevant found: say so — never hand the model unrelated text
-  return done(WIKI_FALLBACK, "fallback");
+  return done(WIKI_FALLBACK, "fallback", undefined, codeOnly ? "code-only call: no guide or item matches" : "not a gameplay question and nothing matches");
 }
 
 export async function handleWebsiteQuestion(question: string): Promise<string> {
