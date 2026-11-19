@@ -239,6 +239,11 @@ nav a:hover {
     min-width: 0;
 }
 
+/* the footer inside the content column: its padding is counted in its width (it was 48px wider than the column and made the page scroll sideways) */
+.main-content-area footer {
+    box-sizing: border-box;
+}
+
 /* Constrain images inside article content at ALL screen sizes */
 .content-body img {
   max-width: 100%;

@@ -130,6 +130,7 @@
       padding: 0.85rem 1rem;
       transition: border-color 0.2s;
       display: block;
+      min-width: 0;            /* a grid item may shrink below its longest no-wrap link, so the link ellipsis works and the card never pushes the page wider */
     }
     .home-topic-card:hover {
       border-color: rgba(65,225,20,0.4);
