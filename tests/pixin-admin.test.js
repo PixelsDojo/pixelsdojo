@@ -224,6 +224,38 @@ test('my article: text and two pictures go through the proxy-shaped request and 
   assert.strictEqual(JSON.parse((await door('/inbox/pending')).buf.toString()).items.length, 0);
 });
 
+test('my article: YouTube links keep only the video ID, with their own where and caption, and bad links are refused', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var m = multipart([{ name: 'text', value: ARTICLE_TEXT },
+    { name: 'yt_1', value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s' }, { name: 'ytwhere_1', value: 'under:  The new   floating backpack' }, { name: 'ytcap_1', value: 'The [backpack] | tour <b>' },
+    { name: 'yt_2', value: 'youtu.be/abcdefghijk' }, { name: 'ytwhere_2', value: '' }, { name: 'ytcap_2', value: '' },
+    { name: 'yt_3', value: '' }, { name: 'pic_1', filename: 'shot.png', type: 'image/png', value: PNG }]);
+  var r = await postRaw('/admin/pixin/article', m, Object.assign({ Cookie: cookie }, BROWSER));
+  assert.strictEqual(r.status, 302, r.body.slice(0, 200));
+  assert.ok(r.location.indexOf('2%20videos') !== -1 && r.location.indexOf('1%20picture') !== -1, r.location);
+  var files = JSON.parse((await door('/inbox/pending')).buf.toString()).items[0].files;
+  var vids = files.filter(function(f) { return f.mime === 'video/youtube'; });
+  assert.deepStrictEqual(vids.map(function(f) { return f.name; }), ['dQw4w9WgXcQ', 'abcdefghijk']);                 // only the 11-character IDs
+  assert.deepStrictEqual(vids.map(function(f) { return f.where; }), ['under: The new floating backpack', '']);
+  assert.deepStrictEqual(vids.map(function(f) { return f.caption; }), ['The backpack tour b', '']);                      // [ ] | < > never reach the caption
+  assert.ok(files.some(function(f) { return f.mime === 'image/png'; }));
+  var v = await door('/inbox/file/' + vids[0].id);
+  assert.strictEqual(v.buf.length, 0);                                                                              // no bytes: a video is only its ID
+  var item = JSON.parse((await door('/inbox/pending')).buf.toString()).items[0];
+  await door('/inbox/ack', { method: 'POST', body: JSON.stringify({ ids: [item.id] }) });
+  assert.strictEqual((await dbAll('SELECT id FROM pixin_files')).length, 0);
+  // a link that is not YouTube is refused with a clear message, nothing is stored
+  var bad = multipart([{ name: 'text', value: ARTICLE_TEXT }, { name: 'yt_2', value: 'https://vimeo.com/123456789' }]);
+  var rb = await postRaw('/admin/pixin/article', bad, Object.assign({ Cookie: cookie }, BROWSER));
+  assert.strictEqual(rb.status, 200);
+  assert.ok(rb.body.indexOf('YouTube link 2 is not a YouTube link') !== -1);
+  var evil = multipart([{ name: 'text', value: ARTICLE_TEXT }, { name: 'yt_1', value: 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ' }]);
+  assert.ok((await postRaw('/admin/pixin/article', evil, Object.assign({ Cookie: cookie }, BROWSER))).body.indexOf('is not a YouTube link') !== -1);
+  assert.strictEqual((await dbAll('SELECT id FROM pixin_inbox')).length, 0);
+  var page = await new Promise(function(resolve, reject) { http.get({ host: '127.0.0.1', port: PORT, path: '/admin/pixin', headers: { Cookie: cookie } }, function(res) { var c = []; res.on('data', function(d) { c.push(d); }); res.on('end', function() { resolve(Buffer.concat(c).toString()); }); }).on('error', reject); });
+  assert.ok(page.indexOf('name="yt_3"') !== -1 && page.indexOf('name="ytwhere_1"') !== -1 && page.indexOf('name="ytcap_2"') !== -1);
+});
+
 test('my article: an unknown level is ignored (Pixin decides)', async function() {
   await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
   var m = multipart([{ name: 'level', value: 'Expert<script>' }, { name: 'text', value: ARTICLE_TEXT }]);

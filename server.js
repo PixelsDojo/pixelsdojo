@@ -1998,6 +1998,18 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
     (files.pictures || []).forEach(function(pf) { pictures.push(pf); });
     if (pictures.length > PIXIN_PICTURES_MAX) return renderPixinAdmin(req, res, { error: 'At most ' + PIXIN_PICTURES_MAX + ' pictures.' });
     var rows = [];
+    var videoCount = 0;
+    // YouTube links (up to 3), each with an optional "where" and caption: only the 11-character video ID is kept (as a row with the pseudo type video/youtube and no bytes)
+    for (var yv = 1; yv <= 3; yv++) {
+      var ytLink = String(body['yt_' + yv] || '').trim();
+      if (!ytLink) continue;
+      var ytId = youtubeEmbeds.parseLink(ytLink);
+      if (!ytId) return renderPixinAdmin(req, res, { error: 'YouTube link ' + yv + ' is not a YouTube link (use youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/... or youtube.com/live/...).' });
+      rows.push({ name: ytId, mime: 'video/youtube', buf: Buffer.alloc(0),
+        where: String(body['ytwhere_' + yv] || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200),
+        caption: String(body['ytcap_' + yv] || '').replace(/[\u0000-\u001F\u007F\[\]|<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) });
+      videoCount++;
+    }
     if (doc) {
       var lower = String(doc.originalname || '').toLowerCase();
       if (/\.docx$/.test(lower)) {
@@ -2028,7 +2040,7 @@ app.post('/admin/pixin/article', requireAdmin, function(req, res) {
         var k = 0;
         function next() {
           if (k >= rows.length) {
-            return res.redirect('/admin/pixin?sent=' + encodeURIComponent('Article sent' + (pictures.length ? ' with ' + pictures.length + ' picture' + (pictures.length === 1 ? '' : 's') : '')));
+            return res.redirect('/admin/pixin?sent=' + encodeURIComponent('Article sent' + (pictures.length ? ' with ' + pictures.length + ' picture' + (pictures.length === 1 ? '' : 's') : '') + (videoCount ? ' and ' + videoCount + ' video' + (videoCount === 1 ? '' : 's') : '')));
           }
           var f = rows[k++];
           db.run('INSERT INTO pixin_files (inbox_id, name, mime, size, data, where_text, caption) VALUES (?, ?, ?, ?, ?, ?, ?)', [inboxId, f.name, f.mime, f.buf.length, f.buf, f.where || '', f.caption || ''], function(fErr) {

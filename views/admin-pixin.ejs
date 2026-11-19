@@ -127,6 +127,25 @@
       </div>
       <button type="button" class="send-btn" id="addPicRow" onclick="addPicRow()" style="background:transparent;color:var(--cyan);border:1px solid var(--cyan);padding:0.4rem 1rem;font-size:0.8rem;">+ Add another picture</button>
     </div>
+    <div class="form-group">
+      <label>YouTube videos (optional, up to 3)</label>
+      <p class="hint" style="margin:0 0 0.5rem;">Pasted as a link; only the video ID is kept. Same rules as the pictures: what you write in Where wins, else the caption's words are matched to a heading or paragraph, else it goes just before the FAQ. Videos are not linked in the X or Facebook posts (the link there stays the article).</p>
+      <div class="yt-row" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="text" name="yt_1" maxlength="300" autocomplete="off" placeholder="▶ YouTube link 1 (watch, youtu.be, shorts, live)" style="width:100%;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytwhere_1" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytcap_1" maxlength="200" placeholder="Caption (optional)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="yt-row" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="text" name="yt_2" maxlength="300" autocomplete="off" placeholder="▶ YouTube link 2 (watch, youtu.be, shorts, live)" style="width:100%;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytwhere_2" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytcap_2" maxlength="200" placeholder="Caption (optional)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+      <div class="yt-row" style="border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:0.6rem;margin-bottom:0.5rem;">
+        <input type="text" name="yt_3" maxlength="300" autocomplete="off" placeholder="▶ YouTube link 3 (watch, youtu.be, shorts, live)" style="width:100%;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytwhere_3" maxlength="200" placeholder="Where (optional), e.g. under: The new floating backpack" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+        <input type="text" name="ytcap_3" maxlength="200" placeholder="Caption (optional)" style="width:100%;margin-top:0.4rem;padding:0.5rem 0.7rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.82rem;box-sizing:border-box;">
+      </div>
+    </div>
     <button type="submit" class="send-btn">Send article</button>
     <p class="hint" style="margin-top:1rem;">Pixin makes a wiki DRAFT (not public), sends you the link on Telegram, and puts an X share post in the next list. You publish in /admin when you are happy. Pictures are kept safe and placed in the article once the picture upload is switched on.</p>
   </form>
