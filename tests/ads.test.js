@@ -131,19 +131,26 @@ test('ads on: the CSP allows the A-Ads frame and nothing else new', async functi
   ['https://www.youtube-nocookie.com', 'https://platform.twitter.com', 'https://embed.hel.io'].forEach(function(h) { assert.ok(on.indexOf(h) !== -1 && off.indexOf(h) !== -1, h); });
 });
 
-test('ads on: the homepage has exactly ONE ad, below the hero and above the page body, in the same box as the wiki ad', async function() {
+test('ads on: the homepage has exactly ONE ad, in the same box as the wiki ad, between the recent-articles list and Browse by topic', async function() {
   var r = await get(onSrv.port, '/');
   assert.strictEqual(r.status, 200);
   assert.strictEqual((r.body.match(/<iframe[^>]*a-ads\.com/g) || []).length, 1, 'one A-Ads frame');
   assert.strictEqual((r.body.match(/A-ADS unit/g) || []).length, 1);
   assert.ok(r.body.indexOf('data-aa="2462621"') !== -1 && r.body.indexOf('https://acceptable.a-ads.com/2462621/?size=Adaptive') !== -1);
   assert.strictEqual((r.body.match(/min-height:150px/g) || []).length, 1);                              // same reserved box as the wiki ad: no jump when it loads
-  var hero = r.body.indexOf('home-search-hero"'), ad = r.body.indexOf('aads-home'), wrapper = r.body.indexOf('<div class="main-wrapper">');
-  assert.ok(hero !== -1 && ad > hero && wrapper > ad, 'after the hero, before the main layout');
+  var hero = r.body.indexOf('<div class="home-search-hero">'), wrapper = r.body.indexOf('<div class="main-wrapper">');
+  var list = r.body.indexOf('<ul class="home-recent-list">'), ad = r.body.indexOf('aads-home'), topics = r.body.indexOf('Browse by topic</div>');
+  assert.ok(hero !== -1 && wrapper > hero, 'the search hero comes first');
+  assert.ok(list > wrapper && ad > list && topics > ad, 'order: recent articles, then the ad, then Browse by topic');
+  var listHtml = r.body.slice(list, r.body.indexOf('</ul>', list));
+  assert.ok((listHtml.match(/<li>/g) || []).length >= 1 && (listHtml.match(/<li>/g) || []).length <= 5, 'at most the latest 5');
+  assert.strictEqual(listHtml.indexOf('<img'), -1, 'no thumbnails in the list');
+  assert.ok(r.body.indexOf('All articles') > list && r.body.indexOf('All articles') < ad, '"All articles" link closes the list');
   var off = await get(offSrv.port, '/');
   assert.strictEqual(off.status, 200);
   assert.strictEqual(off.body.indexOf('a-ads'), -1, 'AADS_UNIT_ID empty: nothing on the homepage');
   assert.strictEqual(off.body.indexOf('aads-'), -1);
+  assert.ok(off.body.indexOf('<ul class="home-recent-list">') !== -1, 'the list is there with ads off too');
 });
 
 test('ads on: NOT on drafts, login, merch, the companion, admin, other pages', async function() {

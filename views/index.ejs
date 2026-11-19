@@ -268,55 +268,57 @@
       text-decoration: none;
     }
 
-    /* ── Recent guides grid ──────────────────────────────────────── */
-    .home-recent-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-      gap: 0.7rem;
-      margin-bottom: 0.6rem;
-    }
-    .home-recent-card {
-      background: var(--card-bg, #111827);
+    /* ── Recent articles: compact list, no thumbnails ────────────── */
+    .home-recent-list {
+      list-style: none;
+      margin: 0 0 0.35rem;
+      padding: 0;
       border: 1px solid rgba(255,255,255,0.07);
       border-radius: 8px;
       overflow: hidden;
+      background: rgba(255,255,255,0.02);
+    }
+    .home-recent-list li + li { border-top: 1px solid rgba(255,255,255,0.06); }
+    .home-recent-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+      padding: 0.4rem 0.75rem;
       text-decoration: none;
-      display: block;
-      transition: border-color 0.2s;
-    }
-    .home-recent-card:hover { border-color: rgba(0,255,255,0.3); }
-    .home-recent-img {
-      height: 72px;
-      overflow: hidden;
-      background: linear-gradient(135deg, #1a2240, #0f1628);
-    }
-    .home-recent-img img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .home-recent-body {
-      padding: 0.65rem 0.75rem;
-    }
-    .home-recent-title {
+      color: rgba(255,255,255,0.85);
       font-size: 0.82rem;
-      color: #e8e8e8;
-      font-weight: 600;
-      line-height: 1.35;
-      margin-bottom: 0.25rem;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      line-height: 1.3;
     }
-    .home-recent-meta {
-      font-size: 0.72rem;
-      color: rgba(255,255,255,0.38);
+    .home-recent-row:hover { background: rgba(0,255,255,0.05); color: #fff; }
+    .home-recent-row-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .home-recent-row-tag {
+      flex: 0 0 auto;
+      max-width: 7.5rem;
+      font-size: 0.66rem;
+      color: var(--cyan);
+      opacity: 0.8;
+      border: 1px solid rgba(0,255,255,0.25);
+      border-radius: 10px;
+      padding: 0.05rem 0.5rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .home-recent-row-date {
+      flex: 0 0 auto;
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.4);
+      white-space: nowrap;
     }
     .home-recent-footer {
       text-align: right;
-      margin-bottom: 1.8rem;
+      margin: 0.35rem 0 0.2rem;
     }
     .home-recent-footer a {
       font-size: 0.8rem;
@@ -473,7 +475,8 @@
       .home-search-hero h1 { font-size: 0.7rem; }
       .home-topics-grid { grid-template-columns: 1fr; }
       .home-picks-grid  { grid-template-columns: 1fr; }
-      .home-recent-grid { grid-template-columns: 1fr 1fr; }
+      .home-recent-row { padding: 0.4rem 0.6rem; gap: 0.5rem; }
+      .home-recent-row-tag { display: none; }   /* one tidy line on a phone: title + date */
       .home-featured-row { grid-template-columns: 1fr; }
       .home-quick-grid  { grid-template-columns: 1fr 1fr; }
       .home-hero-bottom::before { display: none; }
@@ -499,9 +502,6 @@
       <a href="/category/community" class="home-cat-pill community">👥 Community</a>
     </div>
   </div>
-<% if (typeof homeAd !== 'undefined' && homeAd) { %>
-<%- homeAd %>
-<% } %>
   <div class="main-wrapper">
 
     <!-- Sidebar -->
@@ -541,7 +541,39 @@
 
     <div class="main-content-area">
 
-      <!-- ── TOPICS GRID — first thing they see ── -->
+      <!-- ── RECENT ARTICLES — compact list, latest 5, no thumbnails ── -->
+      <% if (recentPages && recentPages.length > 0) { %>
+        <div class="home-section-label">📚 Recent articles</div>
+        <ul class="home-recent-list">
+          <% recentPages.slice(0, 5).forEach(function(page) { %>
+            <%
+              var rd = page.created_at ? new Date(String(page.created_at).replace(' ', 'T') + 'Z') : null;
+              var rdLabel = '';
+              if (rd && !isNaN(rd.getTime())) {
+                rdLabel = rd.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+                if (rd.getUTCFullYear() !== new Date().getUTCFullYear()) rdLabel += ' ' + rd.getUTCFullYear();
+              }
+            %>
+            <li>
+              <a href="/pages/<%= page.slug %>" class="home-recent-row">
+                <span class="home-recent-row-title"><%= page.title %></span>
+                <% if (page.category) { %><span class="home-recent-row-tag"><%= page.category %></span><% } %>
+                <% if (rdLabel) { %><span class="home-recent-row-date"><%= rdLabel %></span><% } %>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+        <div class="home-recent-footer">
+          <a href="/all-posts">All articles →</a>
+        </div>
+      <% } %>
+
+      <!-- ── A-ADS: one unit (empty AADS_UNIT_ID = nothing) ── -->
+      <% if (typeof homeAd !== 'undefined' && homeAd) { %>
+<%- homeAd %>
+      <% } %>
+
+      <!-- ── TOPICS GRID ── -->
       <div class="home-section-label">📖 Browse by topic</div>
 
       <% if (homeTopics && homeTopics.length > 0) { %>
@@ -596,38 +628,6 @@
         </div>
         <div class="home-picks-footer">
           <a href="/tweets">View all Dojo Picks →</a>
-        </div>
-      <% } %>
-
-      <!-- ── RECENT GUIDES ── -->
-      <% if (recentPages && recentPages.length > 0) { %>
-        <div class="home-section-label">📚 Recent guides</div>
-        <div class="home-recent-grid">
-          <% recentPages.slice(0, 8).forEach(function(page) { %>
-            <%
-              var thumbnail = '/images/ama-placeholder.webp';
-              try {
-                var shots = JSON.parse(page.screenshots || '[]');
-                if (shots.length > 0) thumbnail = shots[0];
-              } catch(e) {}
-            %>
-            <a href="/pages/<%= page.slug %>" class="home-recent-card">
-              <div class="home-recent-img">
-                <img src="<%= thumbnail %>" alt="<%= page.title %>" loading="lazy"
-                     onerror="this.src='/images/ama-placeholder.webp'">
-              </div>
-              <div class="home-recent-body">
-                <div class="home-recent-title"><%= page.title %></div>
-                <div class="home-recent-meta">
-                  <% if (page.author_display_name) { %>by <%= page.author_display_name %><% } %>
-                  <% if (page.upvotes) { %> · ⭐ <%= page.upvotes %><% } %>
-                </div>
-              </div>
-            </a>
-          <% }) %>
-        </div>
-        <div class="home-recent-footer">
-          <a href="/all-posts">View all guides →</a>
         </div>
       <% } %>
 
