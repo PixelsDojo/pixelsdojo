@@ -154,7 +154,7 @@ test('ads on: the homepage has exactly ONE ad, in the same box as the wiki ad, b
 });
 
 test('ads on: NOT on drafts, login, merch, the companion, admin, other pages', async function() {
-  var paths = ['/login', '/register', '/merch', '/merch/nft-merch', '/checkout', '/cart', '/companion', '/admin', '/news', '/amas', '/topics', '/search?q=farm', '/terms', '/privacy'];
+  var paths = ['/login', '/register', '/community-requests', '/merch', '/merch/nft-merch', '/checkout', '/cart', '/companion', '/admin', '/news', '/amas', '/topics', '/search?q=farm', '/terms', '/privacy'];
   for (var i = 0; i < paths.length; i++) {
     var r = await get(onSrv.port, paths[i]);
     assert.strictEqual(r.body.indexOf('a-ads.com'), -1, 'no ad on ' + paths[i] + ' (' + r.status + ')');

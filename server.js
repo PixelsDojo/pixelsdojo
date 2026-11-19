@@ -2557,6 +2557,7 @@ app.delete('/comments/:id', (req, res) => {
 
 // ─── Sitemap ──────────────────────────────────────────────────────────────────
 app.get('/sitemap.xml', function(req, res) {
+  pixinState('community_requests', [], function(communityList) {
   db.all(
     "SELECT slug, updated_at FROM pages WHERE status = 'published' OR status IS NULL ORDER BY updated_at DESC",
     [],
@@ -2574,6 +2575,7 @@ app.get('/sitemap.xml', function(req, res) {
         { loc: base + '/events',             lastmod: null, priority: '0.6' },
         { loc: base + '/all-posts',          lastmod: null, priority: '0.7' },
       ];
+      if (communityData(communityList).total > 0) staticUrls.push({ loc: base + '/community-requests', lastmod: null, priority: '0.6' });      // only once it has something to show
       var rows = (!err && pages) ? pages : [];
       var xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
       xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
@@ -2591,6 +2593,7 @@ app.get('/sitemap.xml', function(req, res) {
       res.send(xml);
     }
   );
+  });
 });
 
 // Improved error handler – JSON for API calls, HTML for browser pages
@@ -2961,6 +2964,47 @@ app.get('/wiki/planting-guide', function(req, res) {
 
 app.get('/privacy', function(req, res) {
   res.render('privacy', { user: req.session.user || null });
+});
+
+// Community requests: what players ask for most on the Pixels community hub. The numbers are a snapshot Pixin pushes through the wiki door ONLY after the owner approved
+// the round-up (state key community_requests), made of code-built fields only (title, votes, comments, section, date). Player suggestions, not a roadmap.
+var COMMUNITY_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function communityDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? (parseInt(m[3], 10) + ' ' + COMMUNITY_MONTHS[parseInt(m[2], 10) - 1] + ' ' + m[1]) : '';
+}
+function communityData(list) {
+  var data = { meta: null, sections: { top: [], new: [], progress: [], funded: [] }, total: 0 };
+  (Array.isArray(list) ? list : []).forEach(function(it) {
+    if (!it || typeof it !== 'object') return;
+    if (it.kind === 'meta' && /^\d{4}-\d{2}-\d{2}$/.test(String(it.as_of || ''))) data.meta = { as_of: it.as_of, as_of_text: communityDate(it.as_of), open_total: parseInt(it.open_total, 10) || 0 };
+    if (it.kind === 'request' && data.sections[it.section] && typeof it.title === 'string' && it.title) {
+      data.sections[it.section].push({ title: it.title.slice(0, 140), votes: parseInt(it.votes, 10) || 0, comments: parseInt(it.comments, 10) || 0, date_text: communityDate(it.date) });
+      data.total++;
+    }
+  });
+  return data;
+}
+function communityLd(data, faq) {
+  var graph = [{ '@type': 'FAQPage', mainEntity: faq.map(function(f) { return { '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } }; }) }];
+  if (data.sections.top.length) {
+    graph.push({ '@type': 'ItemList', name: 'Most voted Pixels community requests', itemListElement: data.sections.top.map(function(r, i) { return { '@type': 'ListItem', position: i + 1, name: r.title }; }) });
+  }
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).split('<').join('\\u003c');          // request titles are public text from other people: no </script> can end the block
+}
+var COMMUNITY_FAQ = [
+  { q: 'What are Pixels community requests?', a: 'Requests are ideas that players post on the Pixels community hub. Other players can vote for the ones they want to see in the game.' },
+  { q: 'Does a lot of votes mean the feature is coming?', a: 'No. Votes show what players want. They are not a promise, a plan or a schedule, and only the Pixels team can say what is planned.' },
+  { q: 'How often is this page updated?', a: 'About once a month, when Pixels Dojo posts its community requests round-up. The date at the top shows the latest update.' },
+  { q: 'Where do the numbers come from?', a: 'From the public Pixels community hub on the date shown. Votes change quickly, so the hub has the live numbers.' },
+  { q: 'Where can I read about the game as it is today?', a: 'The Pixels Dojo wiki has guides for farming, crafting, skills and more. Start at the topics page.' }
+];
+app.get('/community-requests', function(req, res) {
+  pixinState('community_requests', [], function(list) {
+    var data = communityData(list);
+    res.set('Cache-Control', 'public, max-age=300');
+    res.render('community-requests', { user: req.session.user || null, data: data, hasData: data.total > 0, faq: COMMUNITY_FAQ, ld: communityLd(data, COMMUNITY_FAQ) });
+  });
 });
 
 app.get('/terms', function(req, res) {

@@ -513,12 +513,43 @@ function createPixinDoor(opts) {
     }).catch(function(err) { fail(res, err, 'inbox_amas', req.ip); });
   });
   // POST /inbox/state  Pixin publishes small facts for the admin page: the open questions, the creator list (replaces the stored value for that key)
-  var STATE_KEYS = ['amas_waiting', 'open_questions', 'creators', 'ready_posts'];
+  var STATE_KEYS = ['amas_waiting', 'open_questions', 'creators', 'ready_posts', 'community_requests'];
+  // community_requests: the approved snapshot behind the public /community-requests page. Only fields made by CODE are kept (no model-written text, nothing about who
+  // wrote a request): a meta line {kind:'meta', as_of, open_total} and requests {kind:'request', section, title, votes, comments, date}. Anything else is dropped.
+  var COMMUNITY_SECTIONS = ['top', 'new', 'progress', 'funded'];
+  function cleanCommunity(value) {
+    if (value.length > 60) return { error: 'community_requests: at most 60 items' };
+    var out = [];
+    var metas = 0;
+    for (var i = 0; i < value.length; i++) {
+      var it = value[i] || {};
+      if (it.kind === 'meta') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(it.as_of || ''))) return { error: 'community_requests: the meta line needs as_of as YYYY-MM-DD' };
+        if (++metas > 1) return { error: 'community_requests: only one meta line' };
+        out.push({ kind: 'meta', as_of: String(it.as_of), open_total: Math.max(0, Math.min(1000000, parseInt(it.open_total, 10) || 0)) });
+      } else if (it.kind === 'request') {
+        if (COMMUNITY_SECTIONS.indexOf(it.section) === -1) return { error: 'community_requests: section must be one of ' + COMMUNITY_SECTIONS.join(', ') };
+        var title = stripControl(String(it.title || '')).replace(/\s+/g, ' ').trim().slice(0, 140);
+        if (!title) return { error: 'community_requests: every request needs a title' };
+        out.push({ kind: 'request', section: it.section, title: title,
+          votes: Math.max(0, Math.min(1000000, parseInt(it.votes, 10) || 0)), comments: Math.max(0, Math.min(1000000, parseInt(it.comments, 10) || 0)),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || '')) ? String(it.date) : '' });
+      } else {
+        return { error: 'community_requests: every item needs kind meta or request' };
+      }
+    }
+    return { value: out };
+  }
   router.all('/inbox/state', onlyMethods(['POST']), express.json({ limit: '512kb' }), function(req, res) {
     var key = req.body && typeof req.body.key === 'string' ? req.body.key : '';
     if (STATE_KEYS.indexOf(key) === -1) return res.status(400).json({ error: 'key must be one of ' + STATE_KEYS.join(', ') });
     var value = req.body.value;
     if (!Array.isArray(value) || value.length > 200) return res.status(400).json({ error: 'value must be a list of at most 200 items' });
+    if (key === 'community_requests') {
+      var cleaned = cleanCommunity(value);
+      if (cleaned.error) return res.status(400).json({ error: cleaned.error });
+      value = cleaned.value;
+    }
     var text = JSON.stringify(value);
     if (text.length > 200000) return res.status(400).json({ error: 'value is too large' });
     dbRun("INSERT INTO pixin_state (key, value, updated) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = CURRENT_TIMESTAMP", [key, text]).then(function() {
