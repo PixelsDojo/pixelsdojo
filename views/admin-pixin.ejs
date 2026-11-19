@@ -193,6 +193,21 @@
     <% } %>
   </div>
 
+  <div class="panel">
+    <h2 class="sec">Ready to post</h2>
+    <% if (!readyPosts.length) { %>
+      <p class="hint">Nothing is waiting in "Ready to post".</p>
+    <% } else { %>
+      <ul class="hint" style="margin:0 0 1rem 1.2rem;">
+        <% readyPosts.forEach(function(p) { %><li>#<%= p.id %> · <%= p.kind %> · <%= p.topic %> (<%= p.day %>)</li><% }); %>
+      </ul>
+      <form method="POST" action="/admin/pixin/posted-all" onsubmit="return confirm('Mark all <%= readyPosts.length %> as posted? They leave Ready to post and Pixin logs them as posted.');">
+        <button type="submit" class="send-btn">Mark all as posted</button>
+      </form>
+      <p class="hint" style="margin-top:1rem;">When you have posted them. They leave the "Ready to post" file and Pixin logs them in his tracker. In Telegram: <em>posted 14</em> for one, <em>posted all</em> for everything.</p>
+    <% } %>
+  </div>
+
   <form class="panel" method="POST" action="/admin/pixin/voice">
     <h2 class="sec">Voice examples</h2>
     <div class="form-group">

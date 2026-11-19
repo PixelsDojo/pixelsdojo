@@ -1878,6 +1878,7 @@ function renderPixinAdmin(req, res, extra) {
   pixinAmasWaiting(function(amas) {
     pixinState('creators', [], function(creators) {
       pixinState('open_questions', [], function(questions) {
+       pixinState('ready_posts', [], function(readyPosts) {
         db.all("SELECT kind, COUNT(*) AS n FROM pixin_inbox GROUP BY kind", [], function(err, rows) {
           var pendingBy = {};
           var pending = 0;
@@ -1893,9 +1894,11 @@ function renderPixinAdmin(req, res, extra) {
             error: extra.error || '',
             chosen: extra.chosen || '',
             draftCreators: extra.draftCreators || '',
-            draftVoice: extra.draftVoice || ''
+            draftVoice: extra.draftVoice || '',
+            readyPosts: Array.isArray(readyPosts) ? readyPosts : []
           });
         });
+       });
       });
     });
   });
@@ -1935,6 +1938,10 @@ app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
     if (text.length > PIXIN_TRANSCRIPT_MAX) return renderPixinAdmin(req, res, { error: 'That is too long (' + text.length + ' characters, the limit is ' + PIXIN_TRANSCRIPT_MAX + ').', chosen: String(n) });
     pixinQueue(req, res, 'transcript', String(n), ama.title, text, 'Transcript sent: ' + ama.title, { chosen: String(n) });
   });
+});
+app.post('/admin/pixin/posted-all', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  pixinQueue(req, res, 'posted', 'all', 'mark all as posted', '', 'Mark all as posted sent', {});
 });
 app.post('/admin/pixin/voice', requireAdmin, function(req, res) {
   if (!pixinSameOrigin(req, res)) return;

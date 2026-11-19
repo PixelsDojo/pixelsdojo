@@ -513,7 +513,7 @@ function createPixinDoor(opts) {
     }).catch(function(err) { fail(res, err, 'inbox_amas', req.ip); });
   });
   // POST /inbox/state  Pixin publishes small facts for the admin page: the open questions, the creator list (replaces the stored value for that key)
-  var STATE_KEYS = ['amas_waiting', 'open_questions', 'creators'];
+  var STATE_KEYS = ['amas_waiting', 'open_questions', 'creators', 'ready_posts'];
   router.all('/inbox/state', onlyMethods(['POST']), express.json({ limit: '512kb' }), function(req, res) {
     var key = req.body && typeof req.body.key === 'string' ? req.body.key : '';
     if (STATE_KEYS.indexOf(key) === -1) return res.status(400).json({ error: 'key must be one of ' + STATE_KEYS.join(', ') });

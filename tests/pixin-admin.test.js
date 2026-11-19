@@ -256,6 +256,24 @@ test('my article: YouTube links keep only the video ID, with their own where and
   assert.ok(page.indexOf('name="yt_3"') !== -1 && page.indexOf('name="ytwhere_1"') !== -1 && page.indexOf('name="ytcap_2"') !== -1);
 });
 
+test('Mark all as posted: the page lists what waits, the button is admin-only and queues one inbox item for Pixin', async function() {
+  await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
+  var state = await door('/inbox/state', { method: 'POST', body: JSON.stringify({ key: 'ready_posts', value: [{ id: 14, kind: 'Thread', topic: 'AMA recap', day: '2026-11-18' }, { id: 15, kind: 'Facebook post', topic: 'article facebook', day: '2026-11-19' }] }) });
+  assert.strictEqual(state.status, 200);
+  var page = await new Promise(function(resolve, reject) { http.get({ host: '127.0.0.1', port: PORT, path: '/admin/pixin', headers: { Cookie: cookie } }, function(res) { var c = []; res.on('data', function(d) { c.push(d); }); res.on('end', function() { resolve(Buffer.concat(c).toString()); }); }).on('error', reject); });
+  assert.ok(page.indexOf('#14 · Thread · AMA recap') !== -1 && page.indexOf('#15 · Facebook post') !== -1 && page.indexOf('Mark all as posted') !== -1 && page.indexOf('/admin/pixin/posted-all') !== -1);
+  assert.strictEqual((await post('/admin/pixin/posted-all', {}, {})).status, 403);                                           // a visitor
+  assert.strictEqual((await post('/admin/pixin/posted-all', {}, Object.assign({ Cookie: cookie, Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }, PROXY))).status, 403);
+  var r = await post('/admin/pixin/posted-all', {}, Object.assign({ Cookie: cookie, Origin: 'https://www.pixelsdojo.xyz', 'Sec-Fetch-Site': 'same-origin' }, PROXY));
+  assert.strictEqual(r.status, 302);
+  var it = JSON.parse((await door('/inbox/pending')).buf.toString()).items[0];
+  assert.deepStrictEqual([it.kind, it.ref], ['posted', 'all']);
+  await door('/inbox/ack', { method: 'POST', body: JSON.stringify({ ids: [it.id] }) });
+  await door('/inbox/state', { method: 'POST', body: JSON.stringify({ key: 'ready_posts', value: [] }) });
+  var empty = await new Promise(function(resolve, reject) { http.get({ host: '127.0.0.1', port: PORT, path: '/admin/pixin', headers: { Cookie: cookie } }, function(res) { var c = []; res.on('data', function(d) { c.push(d); }); res.on('end', function() { resolve(Buffer.concat(c).toString()); }); }).on('error', reject); });
+  assert.ok(empty.indexOf('Nothing is waiting in "Ready to post"') !== -1 && empty.indexOf('/admin/pixin/posted-all') === -1);
+});
+
 test('my article: an unknown level is ignored (Pixin decides)', async function() {
   await dbRun('DELETE FROM pixin_files'); await dbRun('DELETE FROM pixin_inbox');
   var m = multipart([{ name: 'level', value: 'Expert<script>' }, { name: 'text', value: ARTICLE_TEXT }]);
