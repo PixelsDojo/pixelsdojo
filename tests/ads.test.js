@@ -131,9 +131,23 @@ test('ads on: the CSP allows the A-Ads frame and nothing else new', async functi
   ['https://www.youtube-nocookie.com', 'https://platform.twitter.com', 'https://embed.hel.io'].forEach(function(h) { assert.ok(on.indexOf(h) !== -1 && off.indexOf(h) !== -1, h); });
 });
 
-test('ads on: NOT on drafts, the homepage, login, merch, the companion, admin, other pages', async function() {
-  ['/', '/login', '/merch', '/companion', '/admin', '/news', '/amas', '/search?q=farm', '/topics', '/register'].forEach(function() { /* listed below */ });
-  var paths = ['/', '/login', '/register', '/merch', '/companion', '/admin', '/news', '/amas', '/topics', '/search?q=farm', '/terms', '/privacy'];
+test('ads on: the homepage has exactly ONE ad, below the hero and above the page body, in the same box as the wiki ad', async function() {
+  var r = await get(onSrv.port, '/');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual((r.body.match(/<iframe[^>]*a-ads\.com/g) || []).length, 1, 'one A-Ads frame');
+  assert.strictEqual((r.body.match(/A-ADS unit/g) || []).length, 1);
+  assert.ok(r.body.indexOf('data-aa="2462621"') !== -1 && r.body.indexOf('https://acceptable.a-ads.com/2462621/?size=Adaptive') !== -1);
+  assert.strictEqual((r.body.match(/min-height:150px/g) || []).length, 1);                              // same reserved box as the wiki ad: no jump when it loads
+  var hero = r.body.indexOf('home-search-hero"'), ad = r.body.indexOf('aads-home'), wrapper = r.body.indexOf('<div class="main-wrapper">');
+  assert.ok(hero !== -1 && ad > hero && wrapper > ad, 'after the hero, before the main layout');
+  var off = await get(offSrv.port, '/');
+  assert.strictEqual(off.status, 200);
+  assert.strictEqual(off.body.indexOf('a-ads'), -1, 'AADS_UNIT_ID empty: nothing on the homepage');
+  assert.strictEqual(off.body.indexOf('aads-'), -1);
+});
+
+test('ads on: NOT on drafts, login, merch, the companion, admin, other pages', async function() {
+  var paths = ['/login', '/register', '/merch', '/merch/nft-merch', '/checkout', '/cart', '/companion', '/admin', '/news', '/amas', '/topics', '/search?q=farm', '/terms', '/privacy'];
   for (var i = 0; i < paths.length; i++) {
     var r = await get(onSrv.port, paths[i]);
     assert.strictEqual(r.body.indexOf('a-ads.com'), -1, 'no ad on ' + paths[i] + ' (' + r.status + ')');

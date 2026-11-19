@@ -499,7 +499,9 @@
       <a href="/category/community" class="home-cat-pill community">👥 Community</a>
     </div>
   </div>
-
+<% if (typeof homeAd !== 'undefined' && homeAd) { %>
+<%- homeAd %>
+<% } %>
   <div class="main-wrapper">
 
     <!-- Sidebar -->

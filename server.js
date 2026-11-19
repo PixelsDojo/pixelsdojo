@@ -89,7 +89,7 @@ app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ
 var adsEmbed = require('./routes/ads');
 var adsConfig = adsEmbed.config(process.env);
 if (String(process.env.AADS_UNIT_ID || '').trim() && !adsConfig.unit) console.log('[ads] AADS_UNIT_ID is not a number (3 to 10 digits): ads are OFF');
-else if (adsConfig.unit) console.log('[ads] A-Ads unit ' + adsConfig.unit + ' is ON for published wiki pages');
+else if (adsConfig.unit) console.log('[ads] A-Ads unit ' + adsConfig.unit + ' is ON for published wiki pages and below the homepage hero');
 // where the pictures of wiki pages live (and where the door puts the owner's article pictures); PIXIN_PAGE_IMAGES_DIR only changes it for tests
 var PAGE_IMAGES_DIR = process.env.PIXIN_PAGE_IMAGES_DIR || '/app/data/images/pages';
 var pixinDoor = require('./routes/pixin-door').createPixinDoor({
@@ -621,7 +621,9 @@ app.get('/', (req, res) => {
                         mostViewed,
                         categoryData,
                         currentWeekTweets: currentWeekTweets,
-                        homeTopics: homeTopics
+                        homeTopics: homeTopics,
+                        // ONE A-Ads unit below the homepage hero (same unit and markup as the wiki ad); '' while AADS_UNIT_ID is empty
+                        homeAd: adsConfig.unit ? adsEmbed.slotHtml(adsConfig.unit, 'home') : ''
                       });
                     }
                   );
