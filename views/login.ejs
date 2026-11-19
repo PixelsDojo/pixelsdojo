@@ -143,6 +143,7 @@
 
     <!-- Email / password form -->
     <form method="POST" action="/login">
+    <input type="hidden" name="redirect" value="<%= (typeof redirect !== 'undefined' && redirect) ? redirect : '' %>">
       <div class="form-group">
         <label class="auth-label" for="username">Username</label>
         <input class="auth-input" type="text" id="username" name="username"

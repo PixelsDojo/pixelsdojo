@@ -684,7 +684,10 @@
         <div id="quill-editor" style="height:400px;background:white;"></div>
         <textarea name="content" id="content-hidden" style="display:none;"></textarea>
       </div>
-      <button type="submit" class="btn-primary" style="width:100%;margin-top:1rem;">Create Page</button>
+      <div style="display:flex;gap:0.6rem;margin-top:1rem;">
+        <button type="submit" name="status" value="draft" id="addSaveDraftBtn" class="btn-primary" style="flex:1;background:#ffc800;color:#000;">📝 Save as draft</button>
+        <button type="submit" name="status" value="published" id="addPublishBtn" class="btn-primary" style="flex:1;">✅ Save &amp; Publish</button>
+      </div>
     </form>
   </div>
 </div>
@@ -749,8 +752,8 @@
     </form>
     <div style="margin-top:1rem;display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
       <button type="button" onclick="submitEditPage()" class="btn-primary">Save Changes</button>
-      <button type="button" id="editPublishBtn" onclick="publishFromEditor(true)" class="btn-primary" style="background:#41e114;display:none;">✅ Save &amp; Publish</button>
-      <button type="button" id="editUnpublishBtn" onclick="publishFromEditor(false)" class="btn-primary" style="background:#ffc800;display:none;">📝 Save &amp; Unpublish (back to draft)</button>
+      <button type="button" id="editPublishBtn" onclick="publishFromEditor(true)" class="btn-primary" style="background:#41e114;">✅ Save &amp; Publish</button>
+      <button type="button" id="editUnpublishBtn" onclick="publishFromEditor(false)" class="btn-primary" style="background:#ffc800;color:#000;">📝 Save as draft</button>
       <span id="editStatusNote" style="font-size:0.8rem;color:rgba(255,255,255,0.6);"></span>
     </div>
   </div>
@@ -805,6 +808,22 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+// SESSION-GUARD: an expired admin session answers fetch() with 401 + login link; send the person to log in and back
+(function() {
+  var realFetch = window.fetch;
+  window.fetch = function() {
+    return realFetch.apply(this, arguments).then(function(r) {
+      if (r && r.status === 401) {
+        r.clone().json().then(function(d) {
+          var to = (d && d.login) ? d.login : '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
+          alert('Your session expired. Please log in again - you will come back to this page.');
+          location.href = to;
+        }).catch(function() {});
+      }
+      return r;
+    });
+  };
+})();
 // ── State ──────────────────────────────────────────────────────
 var analyticsLoaded = false;
 var usersLoaded     = false;
@@ -938,8 +957,8 @@ function showEditStatus(status) {
   var pub = document.getElementById('editPublishBtn');
   var unpub = document.getElementById('editUnpublishBtn');
   var note = document.getElementById('editStatusNote');
-  if (pub) pub.style.display = isDraft ? '' : 'none';
-  if (unpub) unpub.style.display = isDraft ? 'none' : '';
+  if (pub) pub.style.display = '';
+  if (unpub) unpub.style.display = '';
   if (note) note.textContent = isDraft ? 'This page is a DRAFT (not public).' : 'This page is PUBLISHED.';
 }
 function publishFromEditor(publish) {

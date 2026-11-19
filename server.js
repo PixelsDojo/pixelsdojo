@@ -462,8 +462,22 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 // Admin protection middleware
+// Only same-site paths are allowed as a post-login target (no //host, no backslashes, no schemes)
+function safeRedirectPath(p) {
+  if (typeof p !== 'string' || p.length === 0 || p.length > 500) return '/';
+  if (p.charAt(0) !== '/' || p.charAt(1) === '/') return '/';
+  if (/[\r\n\\]/.test(p)) return '/';
+  return p;
+}
 function requireAdmin(req, res, next) {
-  if (!req.session.user || !req.session.user.is_admin) {
+  if (!req.session.user) {
+    const accept = req.headers.accept || '';
+    const wantsJson = req.xhr || req.method !== 'GET' || (req.headers['sec-fetch-mode'] && req.headers['sec-fetch-mode'] !== 'navigate') || (accept.indexOf('text/html') === -1 && accept.indexOf('*/*') === -1 && accept !== '');
+    const back = encodeURIComponent(safeRedirectPath(req.originalUrl));
+    if (wantsJson) return res.status(401).json({ error: 'Please log in again', login: '/login?redirect=' + back });
+    return res.redirect('/login?redirect=' + back);
+  }
+  if (!req.session.user.is_admin) {
     return res.status(403).send('Access denied - admin only');
   }
   next();
@@ -1141,17 +1155,20 @@ app.post('/register', authLimiter, (req, res) => {
 
 // Login
 app.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect('/');
-  res.render('login', { error: null, user: null });
+  const back = safeRedirectPath(req.query.redirect);
+  if (req.session.user) return res.redirect(back);
+  res.render('login', { error: null, user: null, redirect: back === '/' ? '' : back });
 });
 
 app.post('/login', authLimiter, (req, res) => {
   const { username, password } = req.body;
   db.get('SELECT * FROM users WHERE username = ?', [username], (err, user) => {
-    if (err || !user) return res.render('login', { error: 'Invalid username or password', user: null });
+    const backTo = safeRedirectPath(req.body.redirect);
+    const backField = backTo === '/' ? '' : backTo;
+    if (err || !user) return res.render('login', { error: 'Invalid username or password', user: null, redirect: backField });
 
     bcrypt.compare(password, user.password, (err, match) => {
-      if (err) return res.render('login', { error: 'Server error', user: null });
+      if (err) return res.render('login', { error: 'Server error', user: null, redirect: backField });
       if (match) {
         req.session.user = {
           id: user.id,
@@ -1162,9 +1179,9 @@ app.post('/login', authLimiter, (req, res) => {
           is_admin: !!user.is_admin,
           is_contributor: !!user.is_contributor
         };
-        return res.redirect('/');
+        return res.redirect(backTo);
       }
-      res.render('login', { error: 'Invalid username or password', user: null });
+      res.render('login', { error: 'Invalid username or password', user: null, redirect: backField });
     });
   });
 });
@@ -1973,7 +1990,7 @@ var PIXIN_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 var PIXIN_PICTURES_MAX = 10;
 var pixinArticleUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024, files: 11, fields: 10, fieldSize: 1024 * 1024 }
+  limits: { fileSize: 15 * 1024 * 1024, files: 25, fields: 100, fieldSize: 1024 * 1024 }
 }).fields([{ name: 'doc', maxCount: 1 }, { name: 'pictures', maxCount: PIXIN_PICTURES_MAX }].concat(
   Array.apply(null, Array(PIXIN_PICTURES_MAX)).map(function(x, i) { return { name: 'pic_' + (i + 1), maxCount: 1 }; })));
 function pixinImageMime(buf) {
@@ -2107,6 +2124,7 @@ app.post('/admin/users/:id/toggle-contributor', requireAdmin, (req, res) => {
 // Create new page
 app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, res) => {
   const { title, slug, content, category, difficulty, summary, pro_tips, event_expiry, event_location } = req.body;
+  const newStatus = req.body.status === 'draft' ? 'draft' : 'published';
   if (!title || !slug || !content) return res.status(400).send('Missing required fields');
 
   const cleanSlug = slug.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
@@ -2126,9 +2144,9 @@ app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, re
   }
 
   db.run(
-    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, expires_on, event_location, author_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, expiryToSave, event_location || null, req.session.user.id],
+    `INSERT INTO pages (slug, title, content, category, difficulty, screenshots, summary, pro_tips, expires_on, event_location, author_id, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+    [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, expiryToSave, event_location || null, req.session.user.id, newStatus],
     (err) => {
       if (err) return res.status(500).send('Error saving page: ' + err.message);
       res.redirect('/admin');

@@ -141,7 +141,7 @@ test('refused when logged out and when logged in as a normal user (both endpoint
   var paths = ['/admin/analytics-data', '/admin/users-data'];
   for (var i = 0; i < paths.length; i++) {
     var anon = await getJson(paths[i]);
-    assert.strictEqual(anon.status, 403, 'logged out ' + paths[i]);
+    assert.strictEqual(anon.status, 401, 'logged out ' + paths[i]);
     var plain = await getJson(paths[i], plainCookie);
     assert.strictEqual(plain.status, 403, 'normal user ' + paths[i]);
     var body = await plain.text();

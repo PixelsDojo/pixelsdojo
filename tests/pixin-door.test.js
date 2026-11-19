@@ -439,7 +439,7 @@ test('listen: the site answers on IPv4 (public pages, login, admin, merch, compa
       assert.ok(r.status === 200, 'IPv4 ' + pages[i] + ' -> ' + r.status);
     }
     var admin = await fetch(site.base + '/admin', { redirect: 'manual' });
-    assert.ok([302, 403].indexOf(admin.status) !== -1, 'admin is closed to visitors: ' + admin.status);
+    assert.ok([302, 401, 403].indexOf(admin.status) !== -1, 'admin is closed to visitors: ' + admin.status);
     var merch = await fetch(site.base + '/merch', { redirect: 'manual', signal: AbortSignal.timeout(20000) });
     assert.ok(merch.status >= 200 && merch.status < 600, 'merch answers: ' + merch.status);
     var chat = await fetch(site.base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'where do I get Clayum' }) });

@@ -230,6 +230,22 @@
 </div>
 
 <script>
+// SESSION-GUARD: an expired admin session answers fetch() with 401 + login link; send the person to log in and back
+(function() {
+  var realFetch = window.fetch;
+  window.fetch = function() {
+    return realFetch.apply(this, arguments).then(function(r) {
+      if (r && r.status === 401) {
+        r.clone().json().then(function(d) {
+          var to = (d && d.login) ? d.login : '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
+          alert('Your session expired. Please log in again - you will come back to this page.');
+          location.href = to;
+        }).catch(function() {});
+      }
+      return r;
+    });
+  };
+})();
 function addPicRow() {
   for (var n = 1; n <= 10; n++) {
     var row = document.getElementById('picrow' + n);

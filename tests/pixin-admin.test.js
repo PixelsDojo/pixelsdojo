@@ -150,7 +150,7 @@ BOXES.forEach(function(box) {
     var evilOld = await post(box.path, box.form, Object.assign({ Cookie: cookie, Origin: 'https://evil.example' }, PROXY));
     assert.strictEqual(evilOld.status, 403);
     var visitor = await post(box.path, box.form, Object.assign({ Origin: 'https://www.pixelsdojo.xyz', 'Sec-Fetch-Site': 'same-origin' }, PROXY));
-    assert.strictEqual(visitor.status, 403);
+    assert.strictEqual(visitor.status, 401);
     assert.strictEqual((await dbAll('SELECT kind FROM pixin_inbox')).length, 0);
   });
 });
@@ -262,7 +262,7 @@ test('Mark all as posted: the page lists what waits, the button is admin-only an
   assert.strictEqual(state.status, 200);
   var page = await new Promise(function(resolve, reject) { http.get({ host: '127.0.0.1', port: PORT, path: '/admin/pixin', headers: { Cookie: cookie } }, function(res) { var c = []; res.on('data', function(d) { c.push(d); }); res.on('end', function() { resolve(Buffer.concat(c).toString()); }); }).on('error', reject); });
   assert.ok(page.indexOf('#14 · Thread · AMA recap') !== -1 && page.indexOf('#15 · Facebook post') !== -1 && page.indexOf('Mark all as posted') !== -1 && page.indexOf('/admin/pixin/posted-all') !== -1);
-  assert.strictEqual((await post('/admin/pixin/posted-all', {}, {})).status, 403);                                           // a visitor
+  assert.strictEqual((await post('/admin/pixin/posted-all', {}, {})).status, 401);                                           // a visitor
   assert.strictEqual((await post('/admin/pixin/posted-all', {}, Object.assign({ Cookie: cookie, Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }, PROXY))).status, 403);
   var r = await post('/admin/pixin/posted-all', {}, Object.assign({ Cookie: cookie, Origin: 'https://www.pixelsdojo.xyz', 'Sec-Fetch-Site': 'same-origin' }, PROXY));
   assert.strictEqual(r.status, 302);
@@ -313,7 +313,7 @@ test('my article: bad input is refused with a clear message, other sites and vis
   var evil = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }]), Object.assign({ Cookie: cookie }, PROXY, { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }));
   assert.strictEqual(evil.status, 403);
   var visitor = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }]), BROWSER);
-  assert.strictEqual(visitor.status, 403);
+  assert.strictEqual(visitor.status, 401);
   assert.strictEqual((await dbAll('SELECT id FROM pixin_inbox')).length, 0);
 });
 
