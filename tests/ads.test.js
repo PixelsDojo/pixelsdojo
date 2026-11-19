@@ -180,4 +180,10 @@ test('an admin previewing a draft sees no ad; a wrong variable switches ads off 
   } finally { await stop(bad); }
 });
 
+test('the rejected Coinzilla verification tag is gone from every view', function() {
+  var bad = [];
+  (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(function(e) { var f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/coinzilla/i.test(fs.readFileSync(f, 'utf8'))) bad.push(f); }); })(path.join(ROOT, 'views'));
+  assert.deepStrictEqual(bad, []);
+});
+
 test('tear down', async function() { await stop(onSrv); await stop(offSrv); });
