@@ -239,8 +239,8 @@ nav a:hover {
     min-width: 0;
 }
 
-/* the footer inside the content column: its padding is counted in its width (it was 48px wider than the column and made the page scroll sideways) */
-.main-content-area footer {
+/* the footer's padding is counted in its width on EVERY page (it was 48px wider than its box and made the page scroll sideways) */
+footer {
     box-sizing: border-box;
 }
 
@@ -833,6 +833,7 @@ footer {
     justify-content: space-between;
     align-items: stretch;         /* ← makes all blocks same height */
     gap: 1.5rem;
+    flex-wrap: wrap;              /* in a narrow column (the pages with a sidebar) the blocks wrap onto a second line instead of pushing the page wider */
     max-width: 1400px;
     margin: 0 auto;
 }
