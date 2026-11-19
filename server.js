@@ -85,6 +85,11 @@ app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ
 // Read the wiki + game knowledge, create wiki DRAFTS. Bearer token PIXIN_WIKI_TOKEN (32+ characters).
 // Not mounted at all unless the token is set. Mounted HERE, above the maintenance page, helmet, xss-clean (which
 // would mangle bodies), the site rate limiters and sessions: the door brings its own parser, limits and auth.
+// A-Ads: the unit number comes from a Railway variable (AADS_UNIT_ID); empty = no ads, no CSP change
+var adsEmbed = require('./routes/ads');
+var adsConfig = adsEmbed.config(process.env);
+if (String(process.env.AADS_UNIT_ID || '').trim() && !adsConfig.unit) console.log('[ads] AADS_UNIT_ID is not a number (3 to 10 digits): ads are OFF');
+else if (adsConfig.unit) console.log('[ads] A-Ads unit ' + adsConfig.unit + ' is ON for published wiki pages');
 // where the pictures of wiki pages live (and where the door puts the owner's article pictures); PIXIN_PAGE_IMAGES_DIR only changes it for tests
 var PAGE_IMAGES_DIR = process.env.PIXIN_PAGE_IMAGES_DIR || '/app/data/images/pages';
 var pixinDoor = require('./routes/pixin-door').createPixinDoor({
@@ -265,12 +270,14 @@ app.use(helmet({
       frameSrc: ["'self'",
                  // YouTube videos on wiki pages (privacy-friendly host only)
                  "https://www.youtube-nocookie.com",
+                 // A-Ads (only while AADS_UNIT_ID is set): their ad frame, nothing else
+                 ].concat(adsConfig.unit ? [adsEmbed.FRAME_HOST] : []).concat([
                  "https://translate.google.com", "https://translate.googleapis.com",
                  "https://*.google.com",
                  "https://platform.twitter.com", "https://syndication.twitter.com",
                  "https://twitter.com",
                  // Helio crypto payments
-                 "https://embed.hel.io", "https://*.hel.io"],
+                 "https://embed.hel.io", "https://*.hel.io"]),
       workerSrc: ["'self'", "blob:"],
       objectSrc: ["'none'"],
       formAction: ["'self'", "https://www.payfast.co.za"]
@@ -2218,6 +2225,13 @@ app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15
 });
 
 // Public view single page (GET /pages/:slug)
+// ads.txt: only when ADS_TXT is set (the line the ad network gives); otherwise it does not exist
+app.get('/ads.txt', (req, res) => {
+  var text = adsEmbed.adsTxt(process.env);
+  if (!text) return res.status(404).send('Not found');
+  res.type('text/plain').send(text + '\n');
+});
+
 app.get('/pages/:slug', (req, res) => {
   db.get(
     `SELECT p.*,
@@ -2256,6 +2270,13 @@ app.get('/pages/:slug', (req, res) => {
         page.screenshots = JSON.parse(page.screenshots || '[]');
       } catch (e) {
         page.screenshots = [];
+      }
+
+      // A-Ads on PUBLISHED wiki pages only (never a draft, never another kind of page): one in the article, optionally one below it
+      page.adBelow = '';
+      if (adsConfig.unit && page.status !== 'draft') {
+        page.content = adsEmbed.insertInArticle(page.content, adsEmbed.slotHtml(adsConfig.unit, 'in-article'));
+        page.adBelow = adsConfig.unit2 ? adsEmbed.slotHtml(adsConfig.unit2, 'below') : '';
       }
 
       // YouTube video lines ([[youtube:ID|caption]]) become embeds, and the page gets VideoObject structured data
