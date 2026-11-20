@@ -165,11 +165,41 @@
           </select>
         </div>
         <div class="form-group">
+          <label for="ama_date">Real air date (optional)</label>
+          <input id="ama_date" type="date" name="ama_date" style="padding:0.6rem 0.8rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.9rem;">
+          <p class="hint" style="margin:0.4rem 0 0;">Only if the date shown above is not the day it really aired (YouTube gives the day the stream was scheduled). Pixin uses it for the recap.</p>
+        </div>
+        <div class="form-group">
           <label for="transcript">Transcript (paste everything)</label>
           <textarea id="transcript" name="transcript" required placeholder="On YouTube: open the video, press ...more, choose Show transcript, select all the text and paste it here."></textarea>
         </div>
         <button type="submit" class="send-btn">Send transcript</button>
         <p class="hint" style="margin-top:1rem;">Up to about 3 million characters. Timestamps in the text are fine.</p>
+      </form>
+    <% } %>
+  </div>
+
+  <div class="panel">
+    <h2 class="sec">AMA date</h2>
+    <% if (dateError) { %><div class="err"><%= dateError %></div><% } %>
+    <% if (!allAmas.length) { %>
+      <p class="hint">Pixin has not found any AMA yet.</p>
+    <% } else { %>
+      <form method="POST" action="/admin/pixin-ama-date">
+        <p class="hint" style="margin-top:0;">YouTube's date can be the day the stream was scheduled, not the day it aired. Choose the AMA and its real air date. Pixin changes the date everywhere and makes the recap thread and wiki draft again with the right date (an earlier wiki draft stays in /admin: delete it there).</p>
+        <div class="form-group">
+          <label for="dama">Which AMA</label>
+          <select id="dama" name="ama" required>
+            <% allAmas.forEach(function(a) { %>
+              <option value="<%= a.n %>" <%= (String(a.n) === String(chosenDate) ? 'selected' : '') %>><%= a.stream %> — <%= a.title %><%= ((a.status && a.status !== 'waiting') ? ' (' + a.status + ')' : '') %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="dama_date">Real air date</label>
+          <input id="dama_date" type="date" name="ama_date" required style="padding:0.6rem 0.8rem;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fff;font-size:0.9rem;">
+        </div>
+        <button type="submit" class="send-btn">Change date</button>
       </form>
     <% } %>
   </div>

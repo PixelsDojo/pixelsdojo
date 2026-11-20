@@ -112,14 +112,15 @@ test('set up: server and an admin', async function() {
     body: 'username=adminuser&password=Passw0rd!x' });
   assert.strictEqual(l.status, 302);
   cookie = l.headers.getSetCookie().map(function(c) { return c.split(';')[0]; }).join('; ');
-  await dbRun("INSERT INTO pixin_state (key, value) VALUES ('amas_waiting', ?)", [JSON.stringify([{ n: 7, title: 'Pixels AMA test', stream: 'Mon 16 Nov 2026, 17:00 SAST', link: '' }])]);
+  await dbRun("INSERT INTO pixin_state (key, value) VALUES ('amas_waiting', ?)", [JSON.stringify([{ n: 7, title: 'Pixels AMA test', stream: 'Mon 16 Nov 2026, 17:00 SAST', link: '' }, { n: 8, title: 'Closed AMA test', stream: 'Mon 16 Nov 2026', link: '', status: 'got', date: '2026-11-16' }])]);
 });
 
 var BOXES = [
   { name: 'voice', path: '/admin/pixin/voice', form: { voice: 'first post of mine here\n\nsecond post of mine here' }, kind: 'voice' },
   { name: 'creators', path: '/admin/pixin/creators', form: { creators: '@FarmQueen\nBuilderBob' }, kind: 'creators' },
   { name: 'note', path: '/admin/pixin/note', form: { q: '1', answer: '12 December' }, kind: 'note' },
-  { name: 'transcript', path: '/admin/pixin-transcript', form: { ama: '7', transcript: 'Luke: welcome. '.repeat(30) }, kind: 'transcript' }
+  { name: 'transcript', path: '/admin/pixin-transcript', form: { ama: '7', transcript: 'Luke: welcome. '.repeat(30) }, kind: 'transcript' },
+  { name: 'ama-date', path: '/admin/pixin-ama-date', form: { ama: '7', ama_date: '2026-11-18' }, kind: 'ama_date' }
 ];
 
 BOXES.forEach(function(box) {
@@ -315,6 +316,60 @@ test('my article: bad input is refused with a clear message, other sites and vis
   var visitor = await postRaw('/admin/pixin/article', multipart([{ name: 'text', value: ARTICLE_TEXT }]), BROWSER);
   assert.strictEqual(visitor.status, 401);
   assert.strictEqual((await dbAll('SELECT id FROM pixin_inbox')).length, 0);
+});
+
+test('AMA date: the form lists every AMA (also one that already got its transcript), the date goes to Pixin as its own inbox item', async function() {
+  await dbRun('DELETE FROM pixin_inbox');
+  var page = await fetch('http://127.0.0.1:' + PORT + '/admin/pixin', { headers: { Cookie: cookie } }).then(function(r) { return r.text(); });
+  assert.ok(page.indexOf('action="/admin/pixin-ama-date"') !== -1);
+  var dateForm = page.slice(page.indexOf('action="/admin/pixin-ama-date"'));
+  assert.ok(dateForm.indexOf('Closed AMA test') !== -1 && dateForm.indexOf('(got)') !== -1, 'the closed AMA can be chosen for a date change');
+  var transcriptForm = page.slice(page.indexOf('action="/admin/pixin-transcript"'), page.indexOf('action="/admin/pixin-ama-date"'));
+  assert.ok(transcriptForm.indexOf('Pixels AMA test') !== -1 && transcriptForm.indexOf('Closed AMA test') === -1, 'the transcript box still lists only AMAs that wait for a transcript');
+  assert.ok(transcriptForm.indexOf('name="ama_date"') !== -1, 'a date field sits next to the transcript box');
+  var headers = Object.assign({ Cookie: cookie, Origin: 'https://www.pixelsdojo.xyz' }, PROXY);
+  var r = await post('/admin/pixin-ama-date', { ama: '8', ama_date: '2026-11-18' }, headers);
+  assert.strictEqual(r.status, 302);
+  var rows = await dbAll('SELECT kind, ref, body FROM pixin_inbox');
+  assert.deepStrictEqual(rows, [{ kind: 'ama_date', ref: '8', body: '2026-11-18' }]);
+  await dbRun('DELETE FROM pixin_inbox');
+  for (var bad of [{ ama: '8', ama_date: '18/11/2026' }, { ama: '8', ama_date: '2026-02-30' }, { ama: '8', ama_date: '2031-01-01' }, { ama: '8', ama_date: '2020-01-01' }, { ama: '99', ama_date: '2026-11-18' }, { ama: '8', ama_date: '' }]) {
+    var b = await post('/admin/pixin-ama-date', bad, headers);
+    assert.strictEqual(b.status, 200, JSON.stringify(bad));
+    assert.ok(b.body.indexOf('class="err"') !== -1, JSON.stringify(bad));
+  }
+  assert.strictEqual((await dbAll('SELECT kind FROM pixin_inbox')).length, 0);
+  assert.strictEqual((await post('/admin/pixin-ama-date', { ama: '8', ama_date: '2026-11-18' }, { Origin: 'https://evil.example', Host: 'www.pixelsdojo.xyz' })).status, 401);          // a visitor
+  var evil = await post('/admin/pixin-ama-date', { ama: '8', ama_date: '2026-11-18' }, Object.assign({ Cookie: cookie, Origin: 'https://evil.example' }, PROXY));
+  assert.strictEqual(evil.status, 403);
+  assert.strictEqual((await dbAll('SELECT kind FROM pixin_inbox')).length, 0);
+});
+
+test('AMA date next to the transcript: both reach Pixin, the date FIRST; a bad date stops both', async function() {
+  await dbRun('DELETE FROM pixin_inbox');
+  var headers = Object.assign({ Cookie: cookie, Origin: 'https://www.pixelsdojo.xyz' }, PROXY);
+  var r = await post('/admin/pixin-transcript', { ama: '7', ama_date: '2026-11-18', transcript: 'Luke: welcome. '.repeat(30) }, headers);
+  assert.strictEqual(r.status, 302);
+  var rows = await dbAll('SELECT kind, ref, body FROM pixin_inbox ORDER BY id');
+  assert.deepStrictEqual(rows.map(function(x) { return x.kind; }), ['ama_date', 'transcript']);
+  assert.strictEqual(rows[0].body, '2026-11-18');
+  await dbRun('DELETE FROM pixin_inbox');
+  var bad = await post('/admin/pixin-transcript', { ama: '7', ama_date: 'tomorrow', transcript: 'Luke: welcome. '.repeat(30) }, headers);
+  assert.strictEqual(bad.status, 200);
+  assert.ok(bad.body.indexOf('air date must be a real day') !== -1);
+  assert.strictEqual((await dbAll('SELECT kind FROM pixin_inbox')).length, 0);
+  var empty = await post('/admin/pixin-transcript', { ama: '7', ama_date: '', transcript: 'Luke: welcome. '.repeat(30) }, headers);          // no date typed: the transcript alone, as before
+  assert.strictEqual(empty.status, 302);
+  assert.deepStrictEqual((await dbAll('SELECT kind FROM pixin_inbox')).map(function(x) { return x.kind; }), ['transcript']);
+});
+
+test('the door keeps each AMA\'s status and date and drops anything else', async function() {
+  var r = await fetch('http://127.0.0.1:' + PORT + '/api/pixin/inbox/amas', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DOOR_TOKEN },
+    body: JSON.stringify({ amas: [{ n: 1, title: 'A', stream: 'x', link: '', status: 'got', date: '2026-11-18', secret: 'no' }, { n: 2, title: 'B', stream: 'y', status: 'weird', date: 'nope' }] }) });
+  assert.strictEqual(r.status, 200);
+  var stored = JSON.parse((await dbAll("SELECT value FROM pixin_state WHERE key = 'amas_waiting'"))[0].value);
+  assert.deepStrictEqual(stored, [{ n: 1, title: 'A', stream: 'x', link: '', status: 'got', date: '2026-11-18' }, { n: 2, title: 'B', stream: 'y', link: '', status: 'waiting', date: '' }]);
+  await dbRun("UPDATE pixin_state SET value = ? WHERE key = 'amas_waiting'", [JSON.stringify([{ n: 7, title: 'Pixels AMA test', stream: 'Mon 16 Nov 2026, 17:00 SAST', link: '' }, { n: 8, title: 'Closed AMA test', stream: 'Mon 16 Nov 2026', link: '', status: 'got', date: '2026-11-16' }])]);
 });
 
 test('the door files are token-only', async function() {

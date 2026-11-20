@@ -504,7 +504,8 @@ function createPixinDoor(opts) {
       var a = list[i] || {};
       var n = parseInt(a.n, 10);
       if (!(n > 0)) return res.status(400).json({ error: 'every AMA needs a number n' });
-      clean.push({ n: n, title: stripControl(String(a.title || '')).slice(0, 200), stream: stripControl(String(a.stream || '')).slice(0, 60), link: stripControl(String(a.link || '')).slice(0, 300) });
+      clean.push({ n: n, title: stripControl(String(a.title || '')).slice(0, 200), stream: stripControl(String(a.stream || '')).slice(0, 60), link: stripControl(String(a.link || '')).slice(0, 300),
+        status: ['waiting', 'got', 'done', 'skipped'].indexOf(a.status) !== -1 ? a.status : 'waiting', date: /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || '')) ? String(a.date) : '' });
     }
     dbRun("INSERT INTO pixin_state (key, value, updated) VALUES ('amas_waiting', ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = CURRENT_TIMESTAMP",
       [JSON.stringify(clean)]).then(function() {

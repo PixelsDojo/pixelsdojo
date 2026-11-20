@@ -1911,12 +1911,25 @@ function pixinState(key, fallback, cb) {
     cb(v);
   });
 }
-function pixinAmasWaiting(cb) {
+function pixinAmasAll(cb) {                      // every AMA Pixin knows (the date form can fix one that already got its transcript)
   pixinState('amas_waiting', [], function(list) { cb(Array.isArray(list) ? list : []); });
+}
+function pixinAmasWaiting(cb) {                  // the ones still waiting for a transcript (an older Pixin sends no status: those are waiting)
+  pixinAmasAll(function(list) { cb(list.filter(function(a) { return !a.status || a.status === 'waiting'; })); });
+}
+function pixinDateOk(text) {                     // YYYY-MM-DD, a real day, not in the future, not older than a year
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || '').trim());
+  if (!m) return '';
+  var d = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)));
+  if (d.getUTCFullYear() !== parseInt(m[1], 10) || d.getUTCMonth() !== parseInt(m[2], 10) - 1 || d.getUTCDate() !== parseInt(m[3], 10)) return '';
+  var now = Date.now();
+  if (d.getTime() > now + 2 * 86400000 || d.getTime() < now - 400 * 86400000) return '';
+  return m[1] + '-' + m[2] + '-' + m[3];
 }
 function renderPixinAdmin(req, res, extra) {
   extra = extra || {};
-  pixinAmasWaiting(function(amas) {
+  pixinAmasAll(function(allAmas) {
+   var amas = allAmas.filter(function(a) { return !a.status || a.status === 'waiting'; });
     pixinState('creators', [], function(creators) {
       pixinState('open_questions', [], function(questions) {
        pixinState('ready_posts', [], function(readyPosts) {
@@ -1927,6 +1940,7 @@ function renderPixinAdmin(req, res, extra) {
           res.render('admin-pixin', {
             user: req.session.user,
             amas: amas,
+            allAmas: allAmas,
             creators: Array.isArray(creators) ? creators : [],
             questions: Array.isArray(questions) ? questions : [],
             pending: pending,
@@ -1934,6 +1948,8 @@ function renderPixinAdmin(req, res, extra) {
             sent: extra.sent || '',
             error: extra.error || '',
             chosen: extra.chosen || '',
+            dateError: extra.dateError || '',
+            chosenDate: extra.chosenDate || '',
             draftCreators: extra.draftCreators || '',
             draftVoice: extra.draftVoice || '',
             readyPosts: Array.isArray(readyPosts) ? readyPosts : []
@@ -1977,9 +1993,30 @@ app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
     if (!ama) return renderPixinAdmin(req, res, { error: 'Choose one of the AMAs Pixin is waiting for.' });
     if (text.length < PIXIN_TRANSCRIPT_MIN) return renderPixinAdmin(req, res, { error: 'That is too short to be a transcript (' + text.length + ' characters).', chosen: String(n) });
     if (text.length > PIXIN_TRANSCRIPT_MAX) return renderPixinAdmin(req, res, { error: 'That is too long (' + text.length + ' characters, the limit is ' + PIXIN_TRANSCRIPT_MAX + ').', chosen: String(n) });
-    pixinQueue(req, res, 'transcript', String(n), ama.title, text, 'Transcript sent: ' + ama.title, { chosen: String(n) });
+    var airDate = pixinDateOk(req.body && req.body.ama_date);
+    if (req.body && String(req.body.ama_date || '').trim() && !airDate) return renderPixinAdmin(req, res, { error: 'The air date must be a real day like 2026-11-18 (not in the future).', chosen: String(n) });
+    if (!airDate) return pixinQueue(req, res, 'transcript', String(n), ama.title, text, 'Transcript sent: ' + ama.title, { chosen: String(n) });
+    // a date typed next to the transcript: Pixin gets it FIRST (the inbox is read in order), then the transcript
+    db.run('INSERT INTO pixin_inbox (kind, ref, title, body) VALUES (?, ?, ?, ?)', ['ama_date', String(n), ama.title, airDate], function(insErr) {
+      if (insErr) return renderPixinAdmin(req, res, { error: 'Could not save it. Please try again.', chosen: String(n) });
+      pixinQueue(req, res, 'transcript', String(n), ama.title, text, 'Transcript and air date (' + airDate + ') sent: ' + ama.title, { chosen: String(n) });
+    });
   });
 });
+// Admin: change an AMA's air date (the YouTube feed gives the day the stream was scheduled, which can be earlier than the day it aired). Pixin applies it, redoes what was made with the old date
+app.post('/admin/pixin-ama-date', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var n = parseInt(req.body && req.body.ama, 10);
+  var airDate = pixinDateOk(req.body && req.body.ama_date);
+  pixinAmasAll(function(all) {
+    var ama = null;
+    all.forEach(function(a) { if (a.n === n) ama = a; });
+    if (!ama) return renderPixinAdmin(req, res, { dateError: 'Choose one of the AMAs in the list.' });
+    if (!airDate) return renderPixinAdmin(req, res, { dateError: 'The air date must be a real day like 2026-11-18 (not in the future, not older than a year).', chosenDate: String(n) });
+    pixinQueue(req, res, 'ama_date', String(n), ama.title, airDate, 'AMA date sent: ' + ama.title + ' = ' + airDate, { dateError: 'Too many things are waiting for Pixin; try again later.', chosenDate: String(n) });
+  });
+});
+app.get('/admin/pixin-ama-date', requireAdmin, function(req, res) { res.redirect('/admin/pixin'); });
 app.post('/admin/pixin/posted-all', requireAdmin, function(req, res) {
   if (!pixinSameOrigin(req, res)) return;
   pixinQueue(req, res, 'posted', 'all', 'mark all as posted', '', 'Mark all as posted sent', {});
