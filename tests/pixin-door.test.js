@@ -158,6 +158,22 @@ test('slugs: made from the title, reserved ones are never used', function() {
   assert.ok(!T.isReservedSlug('farming-basics'));
 });
 
+// ── the health answer carries the commit the site is running ────────────────
+test('door health shows the running commit (7 hex characters, nothing else from the variable) or unknown', async function() {
+  var a = startSite({ PIXIN_WIKI_TOKEN: TOKEN, RAILWAY_GIT_COMMIT_SHA: 'ABCDEF1234567890; <script>' });
+  var b = startSite({ PIXIN_WIKI_TOKEN: TOKEN, RAILWAY_GIT_COMMIT_SHA: null });
+  try {
+    await ready(a);
+    await ready(b);
+    var ra = await (await fetch(a.base + '/api/pixin/health', { headers: { Authorization: 'Bearer ' + TOKEN } })).json();
+    assert.strictEqual(ra.commit, 'abcdef1');
+    assert.strictEqual(ra.ok, true);
+    var rb = await (await fetch(b.base + '/api/pixin/health', { headers: { Authorization: 'Bearer ' + TOKEN } })).json();
+    assert.strictEqual(rb.commit, 'unknown');
+    assert.strictEqual(rb.door, 'pixin');
+  } finally { await stop(a); await stop(b); }
+});
+
 // ── off by default ──────────────────────────────────────────────────────────────────────────────────────────────────────
 test('the door is not mounted without a token, or with a short one; the site works as before', async function() {
   var a = startSite({ PIXIN_WIKI_TOKEN: null });

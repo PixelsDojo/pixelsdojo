@@ -614,7 +614,9 @@ function createPixinDoor(opts) {
 
   router.get('/health', function(req, res) {
     var companion = typeof opts.loadCompanion === 'function' ? opts.loadCompanion() : null;
-    res.json({ ok: true, door: 'pixin', version: 1, game_lookup: !!companion, private_only: privateOnly, daily_draft_limit: dailyDrafts });
+    // the commit this site is running (Railway sets it for a deploy from GitHub): Pixin shows it next to his own so Lizzy can see what is live; 'unknown' when it is not set
+    var sha = String(process.env.RAILWAY_GIT_COMMIT_SHA || '').replace(/[^0-9a-f]/gi, '').toLowerCase().slice(0, 7);
+    res.json({ ok: true, door: 'pixin', version: 1, game_lookup: !!companion, private_only: privateOnly, daily_draft_limit: dailyDrafts, commit: sha || 'unknown' });
   });
 
   // ── READ: wiki search / list ──
