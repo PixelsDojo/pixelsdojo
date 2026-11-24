@@ -11,6 +11,8 @@
 //   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
 //                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
 //          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
+//   EDITS  POST /wiki/suggestions   a SUGGESTED edit to an existing page (exact-text replace / insert / summary). Stored as pending; nothing on the page changes until the owner
+//          approves it in /admin/suggestions. GET /wiki/suggestions lists Pixin's own with their status. At most 5 a day, 2 pending per page.
 //   IMAGES POST /images   a picture for an article draft (checked, renamed, stored in the page-image folder); drafts use it in an img block
 //   INBOX  POST /inbox/amas  POST /inbox/state  GET /inbox/pending  GET /inbox/file/:id  POST /inbox/ack   what the owner sends from /admin (transcripts, voice examples,
 //          creators, answers, articles with files); nothing here can touch the wiki
@@ -29,6 +31,7 @@ var fs = require('fs');
 var path = require('path');
 var express = require('express');
 var cheerio = require('cheerio');
+var suggestions = require('./page-suggestions');
 var bcrypt = require('bcrypt');
 
 var PIXIN_EMAIL = 'pixin@bot.invalid';
@@ -794,6 +797,41 @@ function createPixinDoor(opts) {
         });
       });
     }
+  });
+
+  // ── SUGGESTED EDITS to existing pages: stored as pending, applied only by the owner in /admin/suggestions ──
+  var dailySuggestions = parseInt(env.PIXIN_DOOR_DAILY_SUGGESTIONS, 10) > 0 ? parseInt(env.PIXIN_DOOR_DAILY_SUGGESTIONS, 10) : 5;
+  router.all('/wiki/suggestions', onlyMethods(['GET', 'POST']), function(req, res) {
+    var ip = req.ip;
+    if (req.method === 'GET') {
+      return dbAll("SELECT id, slug, kind, reason, status, created_at, decided_at FROM page_suggestions ORDER BY id DESC LIMIT 100", []).then(function(rows) {
+        audit('list_suggestions', '', ip, true);
+        res.json({ suggestions: rows });
+      }).catch(function(err) { fail(res, err, 'list_suggestions', ip); });
+    }
+    var v = suggestions.validate(req.body);
+    if (v.errors) { audit('suggestion_refused', v.errors[0], ip, false); return res.status(400).json({ error: 'invalid suggestion', problems: v.errors }); }
+    var d = v.value;
+    dbGet("SELECT id, slug, title, content, summary FROM pages WHERE slug = ? AND (status = 'published' OR status IS NULL)", [d.slug]).then(function(page) {
+      if (!page) { audit('suggestion_refused', 'no such page', ip, false); return res.status(404).json({ error: 'no published page with that address' }); }
+      var test = suggestions.apply(page, d);
+      if (test.error) { audit('suggestion_refused', test.error, ip, false); return res.status(400).json({ error: 'invalid suggestion', problems: [test.error] }); }
+      return Promise.all([
+        dbGet("SELECT COUNT(*) AS n FROM page_suggestions WHERE created_at > datetime('now', '-1 day')", []),
+        dbGet("SELECT COUNT(*) AS n FROM page_suggestions WHERE page_id = ? AND status = 'pending'", [page.id]),
+        d.idem ? dbGet('SELECT id FROM page_suggestions WHERE idem = ?', [d.idem]) : Promise.resolve(null)
+      ]).then(function(r) {
+        if (r[2]) return res.json({ ok: true, duplicate: true, id: r[2].id, note: 'this idempotency_key was already used; nothing new was created' });
+        if (r[0] && r[0].n >= dailySuggestions) { audit('suggestion_refused', 'daily limit', ip, false); return res.status(429).json({ error: 'daily suggestion limit reached (' + dailySuggestions + '); try tomorrow' }); }
+        if (r[1] && r[1].n >= 2) { audit('suggestion_refused', 'pending limit', ip, false); return res.status(429).json({ error: 'that page already has 2 suggestions waiting for the owner' }); }
+        return dbRun("INSERT INTO page_suggestions (page_id, slug, kind, find_text, replace_text, anchor_text, new_text, new_summary, reason, status, idem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+          [page.id, page.slug, d.kind, d.find, d.replace, d.anchor, d.text, d.summary, d.reason, d.idem || null]).then(function(ins) {
+          audit('suggestion_create', ins.lastID + ':' + page.slug, ip, true, d.idem || null);
+          res.status(201).json({ ok: true, id: ins.lastID, slug: page.slug, status: 'pending', admin_path: '/admin/suggestions',
+            note: 'Saved as a suggestion. Nothing on the page changes until the owner approves it in /admin/suggestions.' });
+        });
+      });
+    }).catch(function(err) { fail(res, err, 'suggestion_create', ip); });
   });
 
   router.use(function(req, res) { res.status(404).json({ error: 'not found' }); });

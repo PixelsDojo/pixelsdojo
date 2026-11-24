@@ -2017,6 +2017,49 @@ app.post('/admin/pixin-ama-date', requireAdmin, function(req, res) {
   });
 });
 app.get('/admin/pixin-ama-date', requireAdmin, function(req, res) { res.redirect('/admin/pixin'); });
+// ── Suggested edits to existing pages (Pixin proposes through the door; nothing changes until Approve here; no page is ever deleted) ──
+var pageSuggestions = require('./routes/page-suggestions');
+function suggestionFromRow(r) {
+  return { kind: r.kind, find: r.find_text || '', replace: r.replace_text || '', anchor: r.anchor_text || '', text: r.new_text || '', summary: r.new_summary || '' };
+}
+app.get('/admin/suggestions', requireAdmin, function(req, res) {
+  db.all("SELECT s.*, p.title AS page_title, p.content AS page_content, p.summary AS page_summary FROM page_suggestions s LEFT JOIN pages p ON p.id = s.page_id " +
+    "WHERE s.status = 'pending' ORDER BY s.id", [], function(err, rows) {
+    if (err) { console.error('suggestions list failed:', err.message); return res.status(500).send('Database error'); }
+    var items = (rows || []).map(function(r) {
+      var res2 = r.page_content === null || r.page_content === undefined ? { error: 'The page no longer exists.' }
+        : pageSuggestions.apply({ content: r.page_content, summary: r.page_summary }, suggestionFromRow(r));
+      return { id: r.id, slug: r.slug, title: r.page_title || r.slug, kind: r.kind, reason: r.reason, created_at: r.created_at,
+        before: res2.before || '', after: res2.after || '', problem: res2.error || '' };
+    });
+    db.all("SELECT s.id, s.slug, s.kind, s.status, s.note, s.decided_at FROM page_suggestions s WHERE s.status != 'pending' ORDER BY s.id DESC LIMIT 15", [], function(err2, done) {
+      res.render('admin-suggestions', { items: items, done: done || [], message: req.query.m ? String(req.query.m).slice(0, 200) : '' });
+    });
+  });
+});
+function decideSuggestion(req, res, approve) {
+  if (!pixinSameOrigin(req, res)) return;
+  var id = parseInt(req.params.id, 10);
+  var back = function(m) { res.redirect('/admin/suggestions?m=' + encodeURIComponent(m)); };
+  db.get("SELECT * FROM page_suggestions WHERE id = ? AND status = 'pending'", [id], function(err, row) {
+    if (err || !row) return back('That suggestion is not waiting any more.');
+    if (!approve) {
+      return db.run("UPDATE page_suggestions SET status = 'rejected', decided_at = CURRENT_TIMESTAMP WHERE id = ?", [id], function() { back('Rejected. The page was not changed.'); });
+    }
+    db.get('SELECT id, content, summary FROM pages WHERE id = ?', [row.page_id], function(err2, page) {
+      if (err2 || !page) return back('The page no longer exists, so nothing was changed.');
+      var r = pageSuggestions.apply(page, suggestionFromRow(row));
+      if (r.error) return back('Not applied: ' + r.error);
+      var sql = row.kind === 'summary' ? 'UPDATE pages SET summary = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?' : 'UPDATE pages SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?';
+      db.run(sql, [row.kind === 'summary' ? r.summary : r.html, page.id], function(err3) {
+        if (err3) { console.error('suggestion apply failed:', err3.message); return back('Database error: nothing was changed.'); }
+        db.run("UPDATE page_suggestions SET status = 'approved', decided_at = CURRENT_TIMESTAMP WHERE id = ?", [id], function() { back('Approved and applied.'); });
+      });
+    });
+  });
+}
+app.post('/admin/suggestions/:id/approve', requireAdmin, function(req, res) { decideSuggestion(req, res, true); });
+app.post('/admin/suggestions/:id/reject', requireAdmin, function(req, res) { decideSuggestion(req, res, false); });
 app.post('/admin/pixin/posted-all', requireAdmin, function(req, res) {
   if (!pixinSameOrigin(req, res)) return;
   pixinQueue(req, res, 'posted', 'all', 'mark all as posted', '', 'Mark all as posted sent', {});

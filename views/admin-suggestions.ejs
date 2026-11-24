@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/site-meta') %>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suggested edits — Pixels Dojo Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { background: #0a0e1a; color: #e4e4e4; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+    h1 { font-family: 'Press Start 2P', monospace; font-size: 0.9rem; color: var(--yellow); margin-bottom: 0.4rem; }
+    .sub { color: rgba(255,255,255,0.4); font-size: 0.85rem; margin-bottom: 2rem; }
+    .back-link { color: var(--cyan); text-decoration: none; font-size: 0.82rem; display: inline-block; margin-bottom: 2rem; opacity: 0.7; }
+    .panel { background: #111827; border: 1px solid rgba(0,255,255,0.2); border-radius: 14px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .ok { background: rgba(80,200,120,0.12); border: 1px solid rgba(80,200,120,0.4); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+    .err { color: #ff9a9a; font-size: 0.85rem; }
+    .lbl { font-size: 0.7rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.06em; margin: 0.9rem 0 0.3rem; }
+    .box { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 0.7rem 0.9rem; font-size: 0.88rem; line-height: 1.5; white-space: pre-wrap; }
+    .box.after { border-left: 3px solid #50c878; }
+    .box.before { border-left: 3px solid #ff7a7a; }
+    .btns { display: flex; gap: 0.75rem; margin-top: 1rem; }
+    .btn { border: none; border-radius: 10px; padding: 0.7rem 1.5rem; font-weight: 800; font-size: 0.88rem; cursor: pointer; }
+    .approve { background: #50c878; color: #000; }
+    .reject { background: rgba(255,255,255,0.1); color: #fff; }
+    .hint { color: rgba(255,255,255,0.5); font-size: 0.82rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+<%- include('partials/header') %>
+<div class="wrap">
+  <a href="/admin" class="back-link">← Back to Admin</a>
+  <h1>Suggested edits ✏️</h1>
+  <p class="sub">Pixin proposes small changes to existing pages. Nothing changes until you press Approve. Pages are never deleted.</p>
+  <% if (message) { %><div class="ok"><%= message %></div><% } %>
+  <% if (!items.length) { %><div class="panel"><p class="hint">Nothing is waiting. Pixin suggests up to 3 a night.</p></div><% } %>
+  <% items.forEach(function(it) { %>
+  <div class="panel">
+    <strong><a href="/pages/<%= it.slug %>" style="color:var(--cyan)"><%= it.title %></a></strong>
+    <span class="hint"> · <%= it.kind === 'summary' ? 'new summary' : (it.kind === 'insert' ? 'add a paragraph' : 'change a sentence') %></span>
+    <div class="lbl">Why</div><div class="box"><%= it.reason %></div>
+    <% if (it.problem) { %>
+      <p class="err"><%= it.problem %> You can only reject this one.</p>
+    <% } else { %>
+      <div class="lbl">Before</div><div class="box before"><%= it.before %></div>
+      <div class="lbl">After</div><div class="box after"><%= it.after %></div>
+    <% } %>
+    <div class="btns">
+      <% if (!it.problem) { %><form method="post" action="/admin/suggestions/<%= it.id %>/approve"><button class="btn approve" type="submit">Approve</button></form><% } %>
+      <form method="post" action="/admin/suggestions/<%= it.id %>/reject"><button class="btn reject" type="submit">Reject</button></form>
+    </div>
+  </div>
+  <% }) %>
+  <% if (done.length) { %>
+  <h2 class="sub" style="margin-top:2rem">Decided recently</h2>
+  <% done.forEach(function(d) { %><p class="hint"><%= d.slug %> · <%= d.kind %> · <%= d.status %></p><% }) %>
+  <% } %>
+</div>
+</body>
+</html>

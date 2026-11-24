@@ -123,6 +123,14 @@ db.serialize(() => {
   db.run('CREATE TABLE IF NOT EXISTS pixin_state (' +
     'key TEXT PRIMARY KEY, value TEXT, updated DATETIME DEFAULT CURRENT_TIMESTAMP)');
 
+  // Suggested edits to existing pages: Pixin proposes (door), the owner approves or rejects in /admin/suggestions. Additive only.
+  db.run('CREATE TABLE IF NOT EXISTS page_suggestions (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+    'page_id INTEGER, slug TEXT, kind TEXT, find_text TEXT, replace_text TEXT, anchor_text TEXT, new_text TEXT, new_summary TEXT, reason TEXT, ' +
+    "status TEXT DEFAULT 'pending', idem TEXT, note TEXT, " +
+    'created_at DATETIME DEFAULT CURRENT_TIMESTAMP, decided_at DATETIME)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_page_suggestions_status ON page_suggestions(status, created_at)');
+
   // Likes
   db.run(`CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
