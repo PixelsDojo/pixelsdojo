@@ -552,6 +552,25 @@ test('a 429 during the probe stops it, marks NO model failed, keeps earlier resu
   assert.ok(later.results.length >= 3, 'and tested more models');
 });
 
+test('repeated 429s back off instead of retrying every 10 minutes forever', async function() {
+  useProviders([{ name: 'backoff', kind: 'openai', baseUrl: base + '/fa/v1', keyEnv: 'FAKE_A_KEY' }]);
+  process.env.LLM_PROBE_RETRY_MS = '100';
+  fake.limitedPrefix['/fa'] = true;
+  probe._resetProbeForTests();
+  var delays = [];
+  for (var i = 0; i < 3; i++) {
+    await probe.runProbe();
+    var st = status('backoff');
+    assert.strictEqual(st.error, 'http-429');
+    delays.push(st.retryAt - Date.now());
+  }
+  assert.ok(delays[0] > 50 && delays[0] < 180, 'first 429 waits about the base delay, got ' + delays[0]);
+  assert.ok(delays[1] > 220 && delays[1] < 420, 'second 429 waits about 3x, got ' + delays[1]);
+  assert.ok(delays[2] > 480 && delays[2] < 780, 'third 429 waits about 6x, got ' + delays[2]);
+  fake.limitedPrefix['/fa'] = false;
+  process.env.LLM_PROBE_RETRY_MS = '600000';
+});
+
 test('discord bot uses the clientReady event', function() {
   var src = fs.readFileSync(path.join(ROOT, 'discord-bot.js'), 'utf8');
   assert.ok(src.indexOf("client.once('clientReady'") !== -1);

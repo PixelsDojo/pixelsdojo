@@ -133,6 +133,30 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ value?: T; ms: number; 
 }
 
 const retryMs = () => envInt("LLM_PROBE_RETRY_MS", 10 * 60_000, 50);
+const RETRY_CAP_MS = 6 * 60 * 60_000;
+// Consecutive 429s back off: 10m -> 30m -> 60m, then doubling, capped at 6h.
+const rateLimitStrikes = new Map<string, number>();
+
+function nextRetryDelayMs(provider: string): number {
+  const strikes = rateLimitStrikes.get(provider) || 0;
+  const base = retryMs();
+  let delay: number;
+  if (strikes <= 0) delay = base;
+  else if (strikes === 1) delay = base * 3;
+  else delay = base * 6 * Math.pow(2, strikes - 2);
+  rateLimitStrikes.set(provider, strikes + 1);
+  return Math.min(delay, RETRY_CAP_MS);
+}
+
+function clearRetryBackoff(provider: string): void {
+  rateLimitStrikes.delete(provider);
+}
+
+function markRateLimited(status: ProviderStatus, provider: string, err: unknown): void {
+  status.error = "http-429";
+  if (err instanceof CallError && err.detail) status.detail = err.detail;
+  status.retryAt = Date.now() + nextRetryDelayMs(provider);
+}
 
 function emptyResult(provider: string, model: string): ModelResult {
   return { provider, model, easyOk: false, easyMs: 0, hardTested: false, hardScore: 0, hardOk: false, hardFull: false, hardMs: 0, fast: false, strong: false };
@@ -151,7 +175,7 @@ async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undef
     status.error = "model list: " + errClass(err);
     if (err instanceof CallError && err.detail) status.detail = err.detail;
     status.results = previous ? previous.results.map((r) => ({ ...r, carried: true })) : [];
-    if (err instanceof CallError && err.cls === "http-429") status.retryAt = Date.now() + retryMs();
+    if (err instanceof CallError && err.cls === "http-429") status.retryAt = Date.now() + nextRetryDelayMs(p.name);
     console.warn("[llm] probe " + p.name + ": could not list models (" + errClass(err) + ")");
     return status;
   }
@@ -181,9 +205,7 @@ async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undef
     if (easy.err) {
       const cls = errClass(easy.err);
       if (cls === "http-429") {                         // rate limited: NOT the model's fault — stop, keep what we knew, retry later
-        status.error = cls;
-        if (easy.err instanceof CallError && easy.err.detail) status.detail = easy.err.detail;
-        status.retryAt = Date.now() + retryMs();
+        markRateLimited(status, p.name, easy.err);
         break;
       }
       r.error = cls;
@@ -201,9 +223,7 @@ async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undef
     if (hard.err) {
       const cls = errClass(hard.err);
       if (cls === "http-429") {
-        status.error = cls;
-        if (hard.err instanceof CallError && hard.err.detail) status.detail = hard.err.detail;
-        status.retryAt = Date.now() + retryMs();
+        markRateLimited(status, p.name, hard.err);
         status.results.push(r); status.tested++;       // keep the easy pass; the hard test is simply untested
         break;
       }
@@ -226,6 +246,7 @@ async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undef
     if (!done.has(id) && (candidateIds.has(id) || status.error === "http-429")) status.results.push({ ...old, carried: true });
   }
   if (stoppedEarly && !status.error) status.note = "call limit of " + budget + " reached; the rest is tested next time";
+  if (status.error !== "http-429") clearRetryBackoff(p.name);
   console.log("[llm] probe " + p.name + ": listed=" + status.listed + " tested=" + status.tested + " calls=" + status.calls +
     " passed=" + status.results.filter((x) => x.easyOk).length + (status.error ? " stopped=" + status.error : ""));
   return status;
@@ -327,4 +348,5 @@ export function _resetProbeForTests(): void {
   stopProbeSchedule();
   state.running = false; state.startedAt = 0; state.finishedAt = 0; state.providers = []; state.fast = []; state.strong = [];
   inFlight = null;
+  rateLimitStrikes.clear();
 }

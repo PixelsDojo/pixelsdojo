@@ -357,6 +357,14 @@ app.get('/images/default-avatar.png', function(req, res) {
   res.sendFile(path.join(__dirname, 'public', 'images', 'default_avatar.webp'));
 });
 
+// Browsers always request /favicon.ico. Serve the existing round logo so that
+// request is a 200 instead of a 404. Appearance of the site itself is unchanged.
+app.get('/favicon.ico', function(req, res) {
+  res.type('image/png');
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'public', 'images', 'pixeldojo_logo_round_.png'));
+});
+
 app.use(express.static(path.join(__dirname, 'public'), staticOpts));
 
 app.use('/images/npcs',     express.static('/app/data/images/npcs',     staticOpts));
@@ -2694,12 +2702,26 @@ app.use((err, req, res, next) => {
   if (isApiRequest) {
     res.status(status).json({ error: message });
   } else {
+    var sendFallback = function(code, text) {
+      if (res.headersSent) return;
+      res.status(code).type('html').send('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Pixels Dojo</title></head><body><p>' + String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p><p><a href="/">Back to Home</a></p></body></html>');
+    };
     if (status === 403 || message.toLowerCase().includes('denied') || message.toLowerCase().includes('forbidden')) {
-      return res.status(403).render('403', { message });
+      return res.status(403).render('error-403', { message: message }, function(renderErr) {
+        if (renderErr) {
+          console.error('403 view failed:', renderErr.message);
+          sendFallback(403, 'Access denied');
+        }
+      });
     }
     res.status(status).render('error', {
-      message,
+      message: message,
       error: process.env.NODE_ENV === 'development' ? err : {}
+    }, function(renderErr) {
+      if (renderErr) {
+        console.error('error view failed:', renderErr.message);
+        sendFallback(status, message || 'Internal Server Error');
+      }
     });
   }
 });
