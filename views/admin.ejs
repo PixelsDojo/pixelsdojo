@@ -302,11 +302,11 @@
       <% if (npcs && npcs.length > 0) { %>
         <% npcs.forEach(function(npc) { %>
           <div class="npc-card" data-name="<%= npc.name.toLowerCase() %>" data-location="<%= (npc.location || '').toLowerCase() %>">
-            <img src="<%= npc.image_path || '/images/npcs/default-npc.png' %>" alt="<%= npc.name %>" onerror="this.src='/images/npcs/default-npc.png'">
+            <img src="<%= npc.image_path || '/images/nps/default-npc.png' %>" alt="<%= npc.name %>" onerror="this.src='/images/nps/default-npc.png'">
             <h4><%= npc.name %></h4>
             <p>📍 <%= npc.location || '—' %></p>
             <div class="card-actions">
-              <button onclick="editNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>, <%= JSON.stringify(npc.location || '') %>, <%= JSON.stringify(npc.description || '') %>, <%= npc.display_order || 999 %>, <%- JSON.stringify(npc.image_path || '/images/npcs/default-npc.png') %>)" class="btn-action btn-edit">Edit</button>
+              <button onclick="editNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>, <%= JSON.stringify(npc.location || '') %>, <%= JSON.stringify(npc.description || '') %>, <%= npc.display_order || 999 %>, <%- JSON.stringify(npc.image_path || '/images/nps/default-npc.png') %>)" class="btn-action btn-edit">Edit</button>
               <button onclick="deleteNPC(<%= npc.id %>, <%= JSON.stringify(npc.name) %>)" class="btn-action btn-delete">Del</button>
             </div>
           </div>
@@ -1246,7 +1246,7 @@ function editNPC(id, name, location, description, display_order, currentImagePat
   document.getElementById('edit_location').value           = location || '';
   document.getElementById('edit_description').value        = description || '';
   document.getElementById('edit_display_order').value      = display_order;
-  document.getElementById('edit_current_image_path').value = currentImagePath || '/images/npcs/default-npc.png';
+  document.getElementById('edit_current_image_path').value = currentImagePath || '/images/nps/default-npc.png';
   document.getElementById('editNpcForm').action            = '/admin/npcs/' + id + '/update';
   showModal('editNpcModal');
 }

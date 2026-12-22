@@ -36,6 +36,19 @@ const MOONPAY_API_KEY   = process.env.MOONPAY_API_KEY;
 const SKYMAVIS_API_KEY  = process.env.SKYMAVIS_API_KEY;
 const MORALIS_API_KEY   = process.env.MORALIS_API_KEY;
 const PRINTFUL_STORE_ID = '17745584';
+// Tests point this at a local fake Printful. Production keeps the real API.
+const PRINTFUL_API_BASE = process.env.PRINTFUL_API_BASE || 'https://api.printful.com';
+
+function isAdminRequest(req) {
+  return !!(req.session && req.session.user && req.session.user.is_admin);
+}
+
+function safeJsonSlice(value, maxLen) {
+  var text;
+  try { text = JSON.stringify(value); } catch (e) { text = ''; }
+  if (typeof text !== 'string') text = '';
+  return text.slice(0, maxLen);
+}
 
 // ─── Printful category → your display category ────────────────
 // Keyed by the category title Printful returns in product.categories[].title
@@ -124,7 +137,7 @@ async function resolvePrintfulCategory(catalogProductId) {
   var key = String(catalogProductId);
   if (printfulCategoryCache[key]) return printfulCategoryCache[key];
   try {
-    var resp = await axios.get('https://api.printful.com/products/' + key, {
+    var resp = await axios.get(PRINTFUL_API_BASE + '/products/' + key, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
     var product = resp.data && resp.data.result && resp.data.result.product;
@@ -138,7 +151,6 @@ async function resolvePrintfulCategory(catalogProductId) {
       }
     }
     printfulCategoryCache[key] = resolved;
-    console.log('Auto-category for product', key, ':', resolved, '(Printful categories:', categories.map(function(c){ return c.title; }).join(', ') + ')');
     return resolved;
   } catch(e) {
     console.warn('resolvePrintfulCategory failed for', key, ':', e.message);
@@ -257,9 +269,13 @@ db.run(
 );
 
 // ─── Simple in-memory cache (10 minute TTL) ──────────────────
+// Fresh hits return immediately. After TTL, stale-while-revalidate
+// serves the last good list and refreshes in the background. A
+// single-flight lock stops concurrent visitors stampeding Printful.
 var productCache = null;
 var cacheTime    = 0;
-var CACHE_TTL    = 10 * 60 * 1000;
+var CACHE_TTL    = parseInt(process.env.MERCH_CACHE_TTL_MS, 10) || (10 * 60 * 1000);
+var productRefresh = null;
 
 // ─── NFT products cache (reuses CACHE_TTL above) ─────────────
 // Only the Printful-derived array is cached. The per-request
@@ -267,6 +283,7 @@ var CACHE_TTL    = 10 * 60 * 1000;
 // runs every call, so admin edits are always live.
 var nftProductCache = null;
 var nftCacheTime    = 0;
+var nftProductRefresh = null;
 
 // Serve temp canvas export files (used as design image URL for Printful)
 router.get('/api/temp-file/:filename', function(req, res) {
@@ -493,14 +510,9 @@ var templateTimes  = {};
 var TEMPLATE_TTL   = 60 * 60 * 1000;
 
 // ─── fetchPrintfulProducts ────────────────────────────────────
-async function fetchPrintfulProducts() {
-  var now = Date.now();
-  if (productCache && (now - cacheTime) < CACHE_TTL) {
-    return productCache;
-  }
-
+async function loadPrintfulProductsFromApi() {
   try {
-    var listResp = await axios.get('https://api.printful.com/store/products', {
+    var listResp = await axios.get(PRINTFUL_API_BASE + '/store/products', {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY },
       params: { limit: 100 }
     });
@@ -523,7 +535,7 @@ async function fetchPrintfulProducts() {
           var detail = null;
           for (var _attempt = 0; _attempt < 3; _attempt++) {
             try {
-              detail = await axios.get('https://api.printful.com/store/products/' + p.id, {
+              detail = await axios.get(PRINTFUL_API_BASE + '/store/products/' + p.id, {
                 headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
               });
               break; // success
@@ -609,7 +621,7 @@ async function fetchPrintfulProducts() {
     }
 
     productCache = detailed;
-    cacheTime    = now;
+    cacheTime    = Date.now();
     console.log('Printful products cached:', detailed.length, 'items');
     return detailed;
 
@@ -624,27 +636,43 @@ async function fetchPrintfulProducts() {
   }
 }
 
+function refreshPrintfulProducts() {
+  if (productRefresh) return productRefresh;
+  productRefresh = loadPrintfulProductsFromApi().then(function(result) {
+    productRefresh = null;
+    return result;
+  }, function(err) {
+    productRefresh = null;
+    throw err;
+  });
+  return productRefresh;
+}
+
+async function fetchPrintfulProducts() {
+  var now = Date.now();
+  if (productCache && (now - cacheTime) < CACHE_TTL) {
+    return productCache;
+  }
+  // Stale-while-revalidate: visitors keep the last good list while Printful refreshes.
+  if (productCache) {
+    refreshPrintfulProducts().catch(function(err) {
+      console.error('Printful product refresh failed:', err && err.message);
+    });
+    return productCache;
+  }
+  return refreshPrintfulProducts();
+}
+
 // ─── GET /merch/api/products ──────────────────────────────────
 router.get('/api/products', async function(req, res) {
   var products = await fetchPrintfulProducts();
   res.json({ success: true, products: products });
 });
 
-// ─── GET /merch/api/nft-products ─────────────────────────────
-// Returns NFT products with saved admin config merged in.
-router.get('/api/nft-products', async function(req, res) {
-  try {
-    // ── Cache check: if fresh, skip the Printful fetch entirely ──
-    // DB merge below still runs every request so admin config stays live.
-    var nftProducts;
-    var nftNow      = Date.now();
-    var nftCacheHit = !!(nftProductCache && (nftNow - nftCacheTime) < CACHE_TTL);
-
-    if (nftCacheHit) {
-      nftProducts = nftProductCache;
-      console.log('NFT products served from cache:', nftProducts.length, 'items');
-    } else {
-    var listResp = await axios.get('https://api.printful.com/store/products', {
+// Load NFT products from Printful. Throws on list-fetch failure so the
+// route can fall back to a stale cache.
+async function loadNftProductsFromApi() {
+    var listResp = await axios.get(PRINTFUL_API_BASE + '/store/products', {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY },
       params: { limit: 100 }
     });
@@ -655,17 +683,19 @@ router.get('/api/nft-products', async function(req, res) {
     });
 
     if (nftList.length === 0) {
-      return res.json({ success: true, products: [] });
+      nftProductCache = [];
+      nftCacheTime    = Date.now();
+      return [];
     }
 
     // Batch NFT product detail fetches to avoid Printful rate-limiting
     var NFT_BATCH_SIZE = 4;
-    nftProducts        = [];
+    var nftProducts    = [];
     for (var nbi = 0; nbi < nftList.length; nbi += NFT_BATCH_SIZE) {
       var nftBatch = nftList.slice(nbi, nbi + NFT_BATCH_SIZE);
       var nftBatchResults = await Promise.all(nftBatch.map(async function(p) {
       try {
-        var detail = await axios.get('https://api.printful.com/store/products/' + p.id, {
+        var detail = await axios.get(PRINTFUL_API_BASE + '/store/products/' + p.id, {
           headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
         });
         var result  = detail.data && detail.data.result;
@@ -689,7 +719,6 @@ router.get('/api/nft-products', async function(req, res) {
           var _sv0 = synced[0];
           if (_sv0.product && _sv0.product.id) {
             catalogProductIdForImages = _sv0.product.id;
-            console.log('Catalog ID from variant.product.id for', p.name, ':', catalogProductIdForImages);
           }
         }
 
@@ -769,11 +798,6 @@ router.get('/api/nft-products', async function(req, res) {
           }
         });
 
-        console.log('=== NFT product:', p.name,
-          '| catalogProdId:', catalogProductIdForImages,
-          '| sample variant_id:', synced.length > 0 ? synced[0].variant_id : 'none'
-        );
-
         var sizeOrder = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','OS','One Size'];
         sizes.sort(function(a, b) {
           var ai = sizeOrder.indexOf(a);
@@ -827,8 +851,47 @@ router.get('/api/nft-products', async function(req, res) {
 
       // ── Save fresh Printful fetch to cache for next 10 minutes ──
       nftProductCache = nftProducts;
-      nftCacheTime    = nftNow;
+      nftCacheTime    = Date.now();
       console.log('NFT products cached:', nftProducts.length, 'items');
+    return nftProducts;
+}
+
+function refreshNftProducts() {
+  if (nftProductRefresh) return nftProductRefresh;
+  nftProductRefresh = loadNftProductsFromApi().then(function(result) {
+    nftProductRefresh = null;
+    return result;
+  }, function(err) {
+    nftProductRefresh = null;
+    throw err;
+  });
+  return nftProductRefresh;
+}
+
+async function getNftProductsCached() {
+  var now = Date.now();
+  if (nftProductCache && (now - nftCacheTime) < CACHE_TTL) {
+    return nftProductCache;
+  }
+  if (nftProductCache) {
+    refreshNftProducts().catch(function(err) {
+      console.error('NFT products refresh failed:', err && err.message);
+    });
+    return nftProductCache;
+  }
+  return refreshNftProducts();
+}
+
+// ─── GET /merch/api/nft-products ─────────────────────────────
+// Returns NFT products with saved admin config merged in.
+router.get('/api/nft-products', async function(req, res) {
+  try {
+    // ── Cache check: if fresh, skip the Printful fetch entirely ──
+    // DB merge below still runs every request so admin config stays live.
+    var nftProducts = await getNftProductsCached();
+    if (!nftProducts) nftProducts = [];
+    if (nftProducts.length === 0) {
+      return res.json({ success: true, products: [] });
     }
 
     // Merge saved admin config for each product.
@@ -887,7 +950,6 @@ router.get('/api/nft-products', async function(req, res) {
         var visible = withConfig.filter(function(p) {
           return !p.db_config || p.db_config.visible !== false;
         });
-        console.log('NFT products returned:', visible.length, visible.map(function(p){ return p.name; }));
         return res.json({ success: true, products: visible });
       }
     );
@@ -916,7 +978,7 @@ router.get('/api/resolve-catalog-id/:syncProductId', async function(req, res) {
   if (!syncId) return res.status(400).json({ error: 'Missing sync product ID' });
 
   try {
-    var detail = await axios.get('https://api.printful.com/store/products/' + syncId, {
+    var detail = await axios.get(PRINTFUL_API_BASE + '/store/products/' + syncId, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
     var result  = detail.data && detail.data.result;
@@ -942,7 +1004,7 @@ router.get('/api/resolve-catalog-id/:syncProductId', async function(req, res) {
       if (firstVarId) {
         try {
           var cvResp = await axios.get(
-            'https://api.printful.com/products/variant/' + firstVarId,
+            PRINTFUL_API_BASE + '/products/variant/' + firstVarId,
             { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } }
           );
           var cv = cvResp.data && cvResp.data.result;
@@ -961,9 +1023,9 @@ router.get('/api/resolve-catalog-id/:syncProductId', async function(req, res) {
     // Catalog IDs verified directly from Printful catalog API (March 2026).
     if (!catId && sprod && sprod.name) {
       var nameLC = sprod.name.toLowerCase();
-      if      (nameLC.indexOf('suitcase')  !== -1) { catId = 891; console.log('Used hardcoded ID 891 for', sprod.name); }
-      else if (nameLC.indexOf('apron')     !== -1) { catId = 894; console.log('Used hardcoded ID 894 for', sprod.name); }
-      else if (nameLC.indexOf('weekender') !== -1) { catId = 890; console.log('Used hardcoded ID 890 for', sprod.name); }
+      if      (nameLC.indexOf('suitcase')  !== -1) { catId = 891; }
+      else if (nameLC.indexOf('apron')     !== -1) { catId = 894; }
+      else if (nameLC.indexOf('weekender') !== -1) { catId = 890; }
     }
 
     if (!catId) {
@@ -994,14 +1056,12 @@ router.get('/api/resolve-catalog-id/:syncProductId', async function(req, res) {
           var autoCategory = await resolvePrintfulCategory(catId);
           db.run('UPDATE nft_product_config SET category = ? WHERE catalog_product_id = ?',
             [autoCategory, String(catId)], function() {});
-          console.log('Auto-categorized', catId, '→', autoCategory);
         }
       } catch(e) {
         console.warn('Auto-categorize on resolve failed for', catId, ':', e.message);
       }
     })();
 
-    console.log('Resolved catalog ID for sync', syncId, '→', catId, '(', sprod && sprod.name, ')');
     res.json({
       success: true,
       sync_product_id:    syncId,
@@ -1027,7 +1087,6 @@ router.get('/api/product-template/:catalogProductId', async function(req, res) {
   var now = Date.now();
   // Skip cache if admin is overriding placement (allows live testing)
   if (!placementOverride && templateCache[catalogProductId] && (now - (templateTimes[catalogProductId] || 0)) < TEMPLATE_TTL) {
-    console.log('Template cache hit:', catalogProductId);
     return res.json(templateCache[catalogProductId]);
   }
 
@@ -1059,7 +1118,7 @@ router.get('/api/product-template/:catalogProductId', async function(req, res) {
   var technique = null;
   try {
     var catalogResp = await axios.get(
-      'https://api.printful.com/products/' + catalogProductId,
+      PRINTFUL_API_BASE + '/products/' + catalogProductId,
       { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } }
     );
     var catalogProduct = catalogResp.data && catalogResp.data.result && catalogResp.data.result.product;
@@ -1083,7 +1142,7 @@ router.get('/api/product-template/:catalogProductId', async function(req, res) {
     // ── Step 1: fetch printfiles (print area px dimensions) ──
     var pfParams = technique ? { technique: technique } : {};
     var printfilesResp = await axios.get(
-      'https://api.printful.com/mockup-generator/printfiles/' + catalogProductId,
+      PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + catalogProductId,
       { headers: authHeader, params: pfParams }
     );
     var pfData     = printfilesResp.data && printfilesResp.data.result;
@@ -1108,7 +1167,7 @@ router.get('/api/product-template/:catalogProductId', async function(req, res) {
     // This is the same catalog response we already fetched for technique above.
     if (!primaryPlacement) {
       try {
-        var _catResp = await axios.get('https://api.printful.com/products/' + catalogProductId,
+        var _catResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catalogProductId,
           { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
         var _catFiles = (_catResp.data && _catResp.data.result && _catResp.data.result.product && _catResp.data.result.product.files) || [];
         var _printableFiles = _catFiles.filter(function(f) { return f.type !== 'mockup'; });
@@ -1139,7 +1198,7 @@ router.get('/api/product-template/:catalogProductId', async function(req, res) {
     try {
       var tParams      = technique ? { technique: technique } : {};
       var templateResp = await axios.get(
-        'https://api.printful.com/mockup-generator/templates/' + catalogProductId,
+        PRINTFUL_API_BASE + '/mockup-generator/templates/' + catalogProductId,
         { headers: authHeader, params: tParams }
       );
       var tData     = templateResp.data && templateResp.data.result;
@@ -1274,7 +1333,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
   var areaHeight = 1800;
 
   try {
-    var cResp = await axios.get('https://api.printful.com/products/' + catalogProductId,
+    var cResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catalogProductId,
       { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
     var cProd = cResp.data && cResp.data.result && cResp.data.result.product;
 
@@ -1316,7 +1375,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
     try {
       var pfParams = (technique && technique !== 'DTG' && technique !== 'DIGITAL') ? { technique: technique } : {};
       var pfResp = await axios.get(
-        'https://api.printful.com/mockup-generator/printfiles/' + catalogProductId,
+        PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + catalogProductId,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }, params: pfParams }
       );
       var pfData     = pfResp.data && pfResp.data.result;
@@ -1367,7 +1426,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
   async function attemptTask(body) {
     try {
       return await axios.post(
-        'https://api.printful.com/mockup-generator/create-task/' + catalogProductId,
+        PRINTFUL_API_BASE + '/mockup-generator/create-task/' + catalogProductId,
         body,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN, 'Content-Type': 'application/json' } }
       );
@@ -1381,7 +1440,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
         console.log('mockup-previews: 429 — waiting', waitMs / 1000, 's before retry');
         await new Promise(function(r) { setTimeout(r, waitMs); });
         return await axios.post(
-          'https://api.printful.com/mockup-generator/create-task/' + catalogProductId,
+          PRINTFUL_API_BASE + '/mockup-generator/create-task/' + catalogProductId,
           body,
           { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN, 'Content-Type': 'application/json' } }
         );
@@ -1394,7 +1453,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
   // directly from the catalog product and use the first one instead.
   async function getValidVariantForProduct(catProdId, tryVariantId) {
     try {
-      var cvResp = await axios.get('https://api.printful.com/products/' + catProdId,
+      var cvResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catProdId,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
       var cvVariants = cvResp.data && cvResp.data.result && cvResp.data.result.variants;
       if (cvVariants && cvVariants.length > 0) {
@@ -1418,7 +1477,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
   // Without this, products like the gaiter only return 3 views instead of all available.
   var allVariantIds = [variantId];
   try {
-    var avResp = await axios.get('https://api.printful.com/products/' + catalogProductId,
+    var avResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catalogProductId,
       { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
     var avVariants = avResp.data && avResp.data.result && avResp.data.result.variants;
     if (avVariants && avVariants.length > 0) {
@@ -1438,7 +1497,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
   try {
     var ogTechParam = taskTechnique ? { technique: taskTechnique } : {};
     var ogResp = await axios.get(
-      'https://api.printful.com/mockup-generator/printfiles/' + catalogProductId,
+      PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + catalogProductId,
       { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }, params: ogTechParam }
     );
     var ogData = ogResp.data && ogResp.data.result;
@@ -1465,7 +1524,7 @@ router.get('/api/mockup-previews/:catalogProductId', async function(req, res) {
     var mockups = null;
     for (var i = 0; i < 30; i++) {
       await new Promise(function(r) { setTimeout(r, 1500); });
-      var pollResp = await axios.get('https://api.printful.com/mockup-generator/task',
+      var pollResp = await axios.get(PRINTFUL_API_BASE + '/mockup-generator/task',
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN },
           params: { task_key: taskKey } });
       var pollResult = pollResp.data && pollResp.data.result;
@@ -1915,7 +1974,7 @@ router.post('/api/create-order', async function(req, res) {
   }
 
   try {
-    var order = await axios.post('https://api.printful.com/orders', {
+    var order = await axios.post(PRINTFUL_API_BASE + '/orders', {
       recipient: {
         name:         shipping.name,
         address1:     shipping.address1,
@@ -2149,7 +2208,7 @@ router.post('/api/moonpay-webhook', async function(req, res) {
         return res.json({ received: true });
       }
 
-      var printfulOrder = await axios.post('https://api.printful.com/orders', {
+      var printfulOrder = await axios.post(PRINTFUL_API_BASE + '/orders', {
         external_id: externalTransactionId,
         recipient: {
           name:         shipping.name,
@@ -2310,7 +2369,7 @@ router.post('/api/generate-mockup', async function(req, res) {
       placement = _cached.placement;
     } else {
       try {
-        var _pResp = await axios.get('https://api.printful.com/products/' + pid,
+        var _pResp = await axios.get(PRINTFUL_API_BASE + '/products/' + pid,
           { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
         var _pFiles = (_pResp.data && _pResp.data.result && _pResp.data.result.product && _pResp.data.result.product.files) || [];
         var _pPrint = _pFiles.filter(function(f) { return f.type !== 'mockup'; });
@@ -2332,7 +2391,7 @@ router.post('/api/generate-mockup', async function(req, res) {
   // If not passed by client, fetch dynamically from Printful catalog
   if (!productTechnique) {
     try {
-      var _cResp = await axios.get('https://api.printful.com/products/' + pid,
+      var _cResp = await axios.get(PRINTFUL_API_BASE + '/products/' + pid,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } });
       var _cProd = _cResp.data && _cResp.data.result && _cResp.data.result.product;
       if (_cProd && _cProd.techniques && _cProd.techniques.length > 0) {
@@ -2420,7 +2479,7 @@ router.post('/api/generate-mockup', async function(req, res) {
     try {
       var _ogParams = normalisedTechnique ? { technique: normalisedTechnique } : {};
       var _ogResp = await axios.get(
-        'https://api.printful.com/mockup-generator/printfiles/' + taskProductId,
+        PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + taskProductId,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }, params: _ogParams }
       );
       var _ogData = _ogResp.data && _ogResp.data.result;
@@ -2436,7 +2495,7 @@ router.post('/api/generate-mockup', async function(req, res) {
     async function attemptCreateTask(body) {
       try {
         return await axios.post(
-          'https://api.printful.com/mockup-generator/create-task/' + taskProductId,
+          PRINTFUL_API_BASE + '/mockup-generator/create-task/' + taskProductId,
           body,
           { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN, 'Content-Type': 'application/json' } }
         );
@@ -2445,7 +2504,7 @@ router.post('/api/generate-mockup', async function(req, res) {
           console.log('=== 429 rate limit — waiting 20s and retrying');
           await new Promise(function(r){ setTimeout(r, 20000); });
           return await axios.post(
-            'https://api.printful.com/mockup-generator/create-task/' + taskProductId,
+            PRINTFUL_API_BASE + '/mockup-generator/create-task/' + taskProductId,
             body,
             { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN, 'Content-Type': 'application/json' } }
           );
@@ -2476,7 +2535,7 @@ router.post('/api/generate-mockup', async function(req, res) {
             : (productTechnique === 'SUBLIMATION' ? 'SUBLIMATION' : null);
           var pfFallbackParams = _normTech ? { technique: _normTech } : {};
           var pfResp = await axios.get(
-            'https://api.printful.com/mockup-generator/printfiles/' + pid,
+            PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + pid,
             { headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN },
               params: pfFallbackParams }
           );
@@ -2489,7 +2548,7 @@ router.post('/api/generate-mockup', async function(req, res) {
           if (selectedColour && sync_product_id && validVariantIds.length > 0) {
             try {
               var storeResp = await axios.get(
-                'https://api.printful.com/store/products/' + sync_product_id,
+                PRINTFUL_API_BASE + '/store/products/' + sync_product_id,
                 { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY } }
               );
               var storeSynced = (storeResp.data && storeResp.data.result && storeResp.data.result.sync_variants) || [];
@@ -2556,7 +2615,7 @@ router.post('/api/generate-mockup', async function(req, res) {
     var result = null; // declared outside loop so it's accessible after loop exits
     for (var i = 0; i < 20; i++) {
       await new Promise(function(r) { setTimeout(r, 1500); });
-      var pollResp = await axios.get('https://api.printful.com/mockup-generator/task', {
+      var pollResp = await axios.get(PRINTFUL_API_BASE + '/mockup-generator/task', {
         headers: { 'Authorization': 'Bearer ' + PRINTFUL_PRIVATE_TOKEN },
         params:  { task_key: taskKey }
       });
@@ -2715,18 +2774,11 @@ router.post('/api/generate-mockup', async function(req, res) {
 router.get('/api/product/:id', async function(req, res) {
   var productId = req.params.id;
   try {
-    var detail = await axios.get('https://api.printful.com/store/products/' + productId, {
+    var detail = await axios.get(PRINTFUL_API_BASE + '/store/products/' + productId, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
     var result      = detail.data && detail.data.result;
     var rawVariants = (result && result.sync_variants) ? result.sync_variants : [];
-
-    if (rawVariants.length > 0) {
-      var sample = rawVariants[0];
-      console.log('=== VARIANT SAMPLE keys:', Object.keys(sample));
-      console.log('=== VARIANT files:', JSON.stringify(sample.files || null));
-      console.log('=== VARIANT product:', JSON.stringify(sample.product || null));
-    }
 
     var variants = rawVariants.map(function(v) {
       var nameParts      = (v.name || '').split(' / ');
@@ -2782,33 +2834,35 @@ router.get('/api/product/:id', async function(req, res) {
 
 // ─── GET /merch/api/debug-product/:id ────────────────────────
 router.get('/api/debug-product/:id', async function(req, res) {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'Admin only' });
+  }
   var productId = req.params.id;
   try {
-    var productResp = await axios.get('https://api.printful.com/products/' + productId, {
+    var productResp = await axios.get(PRINTFUL_API_BASE + '/products/' + productId, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
-    var printfilesResp = await axios.get('https://api.printful.com/mockup-generator/printfiles/' + productId, {
+    var printfilesResp = await axios.get(PRINTFUL_API_BASE + '/mockup-generator/printfiles/' + productId, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
 
     var productData    = productResp.data    && productResp.data.result;
     var printfilesData = printfilesResp.data && printfilesResp.data.result;
-
-    console.log('=== Product image URL:', productData && productData.product && productData.product.image);
-    console.log('=== Printfiles:', JSON.stringify(printfilesData && printfilesData.printfiles).slice(0, 500));
-    console.log('=== Placements:', JSON.stringify(printfilesData && printfilesData.placements).slice(0, 500));
+    var variants       = (productData && productData.variants) ? productData.variants : [];
+    var variantPrintfiles = (printfilesData && printfilesData.variant_printfiles) ? printfilesData.variant_printfiles : [];
 
     return res.json({
       success:            true,
       product_image:      productData && productData.product && productData.product.image,
-      variants_sample:    productData && productData.variants && productData.variants.slice(0, 3),
+      variants_sample:    variants.slice(0, 3),
       printfiles:         printfilesData && printfilesData.printfiles,
       placements:         printfilesData && printfilesData.placements,
-      variant_printfiles: printfilesData && printfilesData.variant_printfiles && printfilesData.variant_printfiles.slice(0, 2)
+      variant_printfiles: variantPrintfiles.slice(0, 2)
     });
   } catch(err) {
-    var detail = err.response && err.response.data ? JSON.stringify(err.response.data).slice(0,300) : err.message;
-    return res.status(500).json({ error: detail });
+    var detail = err.response && err.response.data ? safeJsonSlice(err.response.data, 300) : err.message;
+    console.error('debug-product failed:', productId, detail);
+    return res.status(500).json({ error: detail || 'Printful debug lookup failed' });
   }
 });
 
@@ -2949,7 +3003,7 @@ router.post('/api/save-order-intent', async function(req, res) {
         var requiredOptions = [];
         if (catalogProductId) {
           try {
-            var optResp = await axios.get('https://api.printful.com/products/' + catalogProductId, {
+            var optResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catalogProductId, {
               headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
             });
             var optProd = optResp.data && optResp.data.result && optResp.data.result.product;
@@ -3003,7 +3057,7 @@ router.post('/api/save-order-intent', async function(req, res) {
         console.log('Free order: using shipping rate:', shippingRate);
       }
 
-      var printfulOrder = await axios.post('https://api.printful.com/orders',
+      var printfulOrder = await axios.post(PRINTFUL_API_BASE + '/orders',
         printfulOrderBody,
         { headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY, 'Content-Type': 'application/json' } }
       );
@@ -3092,7 +3146,7 @@ router.post('/payfast-notify', async function(req, res) {
           // Get the first sync variant's catalog variant_id for this product
           var catalogVariantId = null;
           try {
-            var svDetail = await axios.get('https://api.printful.com/store/products/' + order.catalog_product_id, {
+            var svDetail = await axios.get(PRINTFUL_API_BASE + '/store/products/' + order.catalog_product_id, {
               headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
             });
             var svr = svDetail.data && svDetail.data.result && svDetail.data.result.sync_variants;
@@ -3169,7 +3223,7 @@ router.post('/payfast-notify', async function(req, res) {
           return;
         }
 
-        var printfulOrder = await axios.post('https://api.printful.com/orders', {
+        var printfulOrder = await axios.post(PRINTFUL_API_BASE + '/orders', {
           external_id: orderRef,
           recipient: {
             name:         shipping.name,
@@ -3429,7 +3483,7 @@ router.post('/api/ronin-payment', async function(req, res) {
       var requiredOptions = [];
       if (catalogProductId) {
         try {
-          var optResp = await axios.get('https://api.printful.com/products/' + catalogProductId, {
+          var optResp = await axios.get(PRINTFUL_API_BASE + '/products/' + catalogProductId, {
             headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
           });
           var prodOpts = (optResp.data && optResp.data.result && optResp.data.result.product && optResp.data.result.product.options) || [];
@@ -3473,7 +3527,7 @@ router.post('/api/ronin-payment', async function(req, res) {
     };
     if (shippingRate) printfulBody.shipping = shippingRate;
 
-    var pfOrder = await axios.post('https://api.printful.com/orders', printfulBody, {
+    var pfOrder = await axios.post(PRINTFUL_API_BASE + '/orders', printfulBody, {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY, 'Content-Type': 'application/json' }
     });
 
@@ -3608,7 +3662,7 @@ router.get('/api/countries', async function(req, res) {
     return res.json(_countriesCache);
   }
   try {
-    var resp = await axios.get('https://api.printful.com/countries', {
+    var resp = await axios.get(PRINTFUL_API_BASE + '/countries', {
       headers: { 'Authorization': 'Bearer ' + PRINTFUL_API_KEY }
     });
     var countries = (resp.data && resp.data.result) ? resp.data.result : [];
@@ -3646,7 +3700,7 @@ router.post('/api/shipping-rates', async function(req, res) {
   if (!pfItems.length) return res.status(400).json({ error: 'No valid variant IDs in cart' });
 
   try {
-    var resp = await axios.post('https://api.printful.com/shipping/rates', {
+    var resp = await axios.post(PRINTFUL_API_BASE + '/shipping/rates', {
       recipient: { country_code: country_code },
       items:     pfItems,
       currency:  'USD'
