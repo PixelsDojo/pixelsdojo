@@ -101,15 +101,17 @@ app.post('/api/pixin/answer', express.json({ limit: '256kb' }), function(req, re
   var channel = (req.body && typeof req.body.channel === 'string') ? req.body.channel : 'web';
   var history = req.body ? req.body.history : [];
   var playerState = req.body ? req.body.playerState : null;
+  var verbosity = (req.body && typeof req.body.verbosity === 'string') ? req.body.verbosity : 'normal';
   liveWiki.getDocsAsync().then(function() {
     if (COMPANION_LOCAL && companionModule && typeof companionModule.handlePixinAnswer === 'function') {
       return companionModule.handlePixinAnswer({
         question: question,
         channel: channel,
         history: history,
-        playerState: playerState
+        playerState: playerState,
+        verbosity: verbosity
       }).then(function(r) {
-        var out = { answer: r.answer, channel: r.channel, mode: r.mode };
+        var out = { answer: r.answer, channel: r.channel, mode: r.mode, verbosity: r.verbosity || 'normal' };
         if (r.debug) out.debug = r.debug;
         res.json(out);
       });
@@ -1624,6 +1626,7 @@ app.post('/api/chat', function(req, res) {
   if (!question) return res.status(400).json({ error: 'question is required' });
   if (question.length > 500) question = question.slice(0, 500);
   var history = (req.body && req.body.history) ? req.body.history : [];
+  var verbosity = (req.body && typeof req.body.verbosity === 'string') ? req.body.verbosity : 'normal';
 
   var sid = (req.body && typeof req.body.sessionId === 'string') ? req.body.sessionId.slice(0, 64) : null;
   var sess = sid ? (_chatSessions.get(sid) || { lastTopic: null, lastLinks: [], ts: 0 }) : { lastTopic: null, lastLinks: [], ts: 0 };
@@ -1763,7 +1766,7 @@ app.post('/api/chat', function(req, res) {
     return fetch(COMPANION_LOCAL ? _CHAT_LOCAL_URL : _CHAT_HQ_URL, {
       method: 'POST',
       headers: chatHeaders,
-      body: JSON.stringify({ question: question, history: history, channel: 'web' }),
+      body: JSON.stringify({ question: question, history: history, channel: 'web', verbosity: verbosity }),
       signal: ac.signal,
     }).then(function(r) { return r.json(); }).then(function(hqData) { finishChat(hqData); });
   }).catch(function(err) {

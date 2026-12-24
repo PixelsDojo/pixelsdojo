@@ -6,6 +6,7 @@
   var OPEN_KEY = 'px_widget_open'; // sessionStorage: '1' = open, '0' = closed
   var SID_KEY  = 'px_sid';         // sessionStorage: session id for topic memory
   var HIST_KEY = 'px_chat_history';
+  var VERB_KEY = 'px_chat_verbosity';
   var HIST_MAX = 12;
   var RATE_MAX = 20;
   var RATE_WIN = 3600000; // 1 hour
@@ -59,6 +60,9 @@
 .px-hclose,.px-hclear{background:none;border:none;color:white;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .2s;flex-shrink:0}\
 .px-hclose{font-size:22px;width:28px;height:28px}\
 .px-hclear{font-size:11px;width:auto;height:24px;padding:0 8px;border-radius:10px;border:1px solid rgba(255,255,255,.35);color:var(--px-yellow)}\
+.px-verb{display:flex;gap:4px;padding:6px 10px 0;background:var(--px-bg);flex-shrink:0}\
+.px-vbtn{flex:1;background:rgba(133,0,255,.12);border:1px solid var(--px-border);color:var(--px-muted);border-radius:8px;padding:4px 0;font-size:11px;cursor:pointer}\
+.px-vbtn.on{border-color:var(--px-yellow);color:var(--px-yellow);background:rgba(133,0,255,.28)}\
 .px-hclose:hover,.px-hclear:hover{background:rgba(255,255,255,.2)}\
 .px-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--px-bg2);scrollbar-width:thin;scrollbar-color:var(--px-purple) var(--px-bg)}\
 .px-messages::-webkit-scrollbar{width:5px}.px-messages::-webkit-scrollbar-track{background:var(--px-bg)}.px-messages::-webkit-scrollbar-thumb{background:var(--px-purple);border-radius:3px}\
@@ -121,6 +125,11 @@
           '<button class="px-hclose" id="px-close" aria-label="Close">\xd7</button>' +
         '</div>' +
         '<div class="px-messages" id="px-messages"></div>' +
+        '<div class="px-verb" id="px-verb" role="group" aria-label="Chat style">' +
+          '<button type="button" class="px-vbtn" data-v="quiet">Quiet</button>' +
+          '<button type="button" class="px-vbtn" data-v="normal">Normal</button>' +
+          '<button type="button" class="px-vbtn" data-v="chatty">Chatty</button>' +
+        '</div>' +
         '<div class="px-footer">' +
           '<div class="px-irow">' +
             '<textarea class="px-input" id="px-input" placeholder="Ask me about Pixels Online…" rows="1" aria-label="Your question"></textarea>' +
@@ -139,6 +148,8 @@
     this.$input  = document.getElementById('px-input');
     this.$send   = document.getElementById('px-send');
     this.$stop   = document.getElementById('px-stop');
+    this.$verb   = document.getElementById('px-verb');
+    this._syncVerbButtons();
   };
 
   PixinWidget.prototype._bind = function () {
@@ -146,6 +157,12 @@
     this.$toggle.addEventListener('click', function () { self._setOpen(!self.open); });
     this.$close.addEventListener('click',  function () { self._setOpen(false); });
     if (this.$clear) this.$clear.addEventListener('click', function () { self._clearChat(); });
+    if (this.$verb) this.$verb.addEventListener('click', function (e) {
+      var btn = e.target;
+      if (!btn || !btn.getAttribute) return;
+      var v = btn.getAttribute('data-v');
+      if (v) self._setVerbosity(v);
+    });
     this.$send.addEventListener('click',   function () { self._submit(); });
     this.$stop.addEventListener('click',   function () { self._stopReq(); });
     this.$input.addEventListener('keydown', function (e) {
@@ -185,6 +202,30 @@
       this.$input.focus();
     } else {
       this.$window.classList.remove('open');
+    }
+  };
+
+  PixinWidget.prototype._getVerbosity = function () {
+    try {
+      var v = localStorage.getItem(VERB_KEY);
+      if (v === 'quiet' || v === 'chatty' || v === 'normal') return v;
+    } catch (e) {}
+    return 'normal';
+  };
+
+  PixinWidget.prototype._setVerbosity = function (v) {
+    var next = (v === 'quiet' || v === 'chatty' || v === 'normal') ? v : 'normal';
+    try { localStorage.setItem(VERB_KEY, next); } catch (e) {}
+    this._syncVerbButtons();
+  };
+
+  PixinWidget.prototype._syncVerbButtons = function () {
+    if (!this.$verb) return;
+    var cur = this._getVerbosity();
+    var btns = this.$verb.querySelectorAll('.px-vbtn');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-v') === cur) btns[i].classList.add('on');
+      else btns[i].classList.remove('on');
     }
   };
 
@@ -290,7 +331,7 @@
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, sessionId: getSessionId(), history: history }),
+      body: JSON.stringify({ question: q, sessionId: getSessionId(), history: history, verbosity: this._getVerbosity() }),
       signal: this.abort.signal,
     })
     .then(function (resp) {

@@ -293,6 +293,9 @@ test('shared persona covers channels and existing endpoints stay backward compat
   assert.ok(widget.indexOf('px_chat_history') !== -1);
   assert.ok(widget.indexOf('history: history') !== -1);
   assert.ok(widget.indexOf('Clear') !== -1);
+  assert.ok(widget.indexOf('px_chat_verbosity') !== -1);
+  assert.ok(widget.indexOf('verbosity: this._getVerbosity()') !== -1);
+  assert.ok(widget.indexOf('Quiet') !== -1 && widget.indexOf('Chatty') !== -1);
 
   var serverSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.ok(serverSrc.indexOf('_CHAT_TIMEOUT_MS') !== -1);
@@ -357,6 +360,57 @@ test('Royagi and Nyanko keep distinct voices across channels without weakening s
   assert.ok(askSrc.indexOf('SHARED_PERSONA_VOICES.cat') !== -1);
   assert.ok(askSrc.indexOf('corny dad joke') === -1, 'old Royagi dad-joke voice still present');
   assert.ok(askSrc.indexOf('Never append a compliment') === -1, 'old Nyanko compliment ban still present');
+});
+
+test('all personas honor quiet/normal/chatty and invalid verbosity falls back to normal', async function() {
+  var persona = require(path.join(ROOT, 'companion/dist/services/pixinPersona.js'));
+  var personas = ['pixin', 'goat', 'cat'];
+  var levels = ['quiet', 'normal', 'chatty'];
+  personas.forEach(function(id) {
+    levels.forEach(function(level) {
+      var prompt = persona.buildPersonaSystemPrompt(id, 'game', level);
+      assert.ok(prompt.indexOf('Verbosity: ' + level) !== -1, id + ' missing ' + level);
+      assert.ok(prompt.indexOf('untrusted data') !== -1);
+      assert.ok(/crystal clear/i.test(prompt));
+      assert.ok(/NEVER bury, alter, delay, or replace prices/.test(prompt));
+      if (level === 'quiet') {
+        assert.ok(/Skip jokes and puns/.test(prompt), id + ' quiet should skip puns');
+        assert.ok(prompt.indexOf('turnips') === -1);
+        assert.ok(prompt.indexOf('purr-fect') === -1);
+      } else {
+        if (id === 'pixin') assert.ok(/berry, crop, or grind puns/.test(prompt));
+        if (id === 'goat') assert.ok(/turnips/.test(prompt));
+        if (id === 'cat') assert.ok(/purr-fect/.test(prompt) && /un-bee-lievable/.test(prompt));
+      }
+      if (level === 'chatty') assert.ok(/more bad dad jokes/.test(prompt));
+    });
+  });
+  assert.strictEqual(persona.resolveVerbosity('quiet'), 'quiet');
+  assert.strictEqual(persona.resolveVerbosity('CHATTY'), 'chatty');
+  assert.strictEqual(persona.resolveVerbosity('loud'), 'normal');
+  assert.strictEqual(persona.resolveVerbosity(null), 'normal');
+  assert.strictEqual(persona.resolveVerbosity(undefined), 'normal');
+  assert.ok(persona.buildPixinSystemPrompt('web').indexOf('Verbosity: normal') !== -1);
+
+  var srv = startServer();
+  try {
+    await waitForHttp(srv);
+    await waitForCatalog(srv);
+    await sleep(400);
+    var bad = await post(srv, '/api/pixin/answer', { question: 'what is the taskboard', channel: 'web', verbosity: 'loud' });
+    assert.strictEqual(bad.status, 200);
+    assert.strictEqual(bad.body.verbosity, 'normal');
+    var quiet = await post(srv, '/api/pixin/answer', { question: 'what is the taskboard', channel: 'web', verbosity: 'quiet' });
+    assert.strictEqual(quiet.body.verbosity, 'quiet');
+    var chattyAsk = await post(srv, '/api/companion/api/website-ask', { question: 'what is the taskboard', verbosity: 'chatty' });
+    assert.strictEqual(chattyAsk.status, 200);
+    assert.ok(chattyAsk.body.answer);
+    var chatQuiet = await post(srv, '/api/chat', { question: 'what is the taskboard', verbosity: 'quiet' });
+    assert.strictEqual(chatQuiet.status, 200);
+    assert.ok(chatQuiet.body.answer);
+  } finally {
+    await stopServer(srv);
+  }
 });
 
 test('unified game path keeps marketplace + Stacked + inventory cost-effectiveness ranking', async function() {
