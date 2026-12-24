@@ -15,7 +15,7 @@ import { rephraseWithValidation } from "../services/rephraseValidator";
 import { findReadyLands, resolveIndustry, resolveLandType, formatReadyLandsAnswer, isPlayerThrottled, recordPlayerSearch, getThrottleSecondsLeft } from "../services/landReadyFinder";
 import { getLiveWikiDocs } from "../services/liveWiki";
 import { sanitizeHistory, formatHistoryForPrompt, ChatTurn } from "../services/chatHistory";
-import { pixinPersonaIntro, PIXIN_VOICE } from "../services/pixinPersona";
+import { PERSONA_INTROS as SHARED_PERSONA_INTROS, PERSONA_VOICES as SHARED_PERSONA_VOICES } from "../services/pixinPersona";
 
 const router = Router();
 
@@ -974,15 +974,15 @@ const SOCIABILITY_LABELS: Record<number, string> = {
 };
 
 const PERSONA_INTROS: Record<string, string> = {
-  pixin: pixinPersonaIntro(),
-  goat:  "You are Royagi, an ancient and wise dojo master serving as an AI companion for the game Pixels Online.",
-  cat:   "You are Nyanko, a warm and enthusiastic cat companion for the game Pixels Online.",
+  pixin: SHARED_PERSONA_INTROS.pixin,
+  goat:  SHARED_PERSONA_INTROS.goat,
+  cat:   SHARED_PERSONA_INTROS.cat,
 };
 
 const PERSONA_VOICE: Record<string, string> = {
-  pixin: PIXIN_VOICE,
-  goat:  "Always respond in English. Your name is Royagi. You are an ancient, wise dojo master. Speak with mentor-like wisdom, but work in a corny dad joke or pun related to farming/mining/cooking/the game whenever it fits naturally — don't force one into every single response.",
-  cat:   "Always respond in English. Your name is Nyanko. You are a warm, enthusiastic cat companion. Be upbeat and cheerful. Only add a personal note (encouragement, milestone shout-out) when there is a concrete specific reason in the context — for example a skill level the player just reached or a big craft they just completed. Never append a compliment or sign-off to a plain fact answer.",
+  pixin: SHARED_PERSONA_VOICES.pixin,
+  goat:  SHARED_PERSONA_VOICES.goat,
+  cat:   SHARED_PERSONA_VOICES.cat,
 };
 
 const PERSONA_FALLBACKS: Record<string, string[]> = {

@@ -286,8 +286,7 @@ test('shared persona covers channels and existing endpoints stay backward compat
   assert.strictEqual(persona.resolveChannel('extension'), 'game');
 
   var askSrc = fs.readFileSync(path.join(ROOT, 'companion/src/routes/ask.ts'), 'utf8');
-  assert.ok(askSrc.indexOf('You are Royagi') !== -1, 'Royagi persona missing');
-  assert.ok(askSrc.indexOf('You are Nyanko') !== -1, 'Nyanko persona missing');
+  assert.ok(askSrc.indexOf('SHARED_PERSONA_INTROS') !== -1, 'ask.ts should use the shared persona module');
   assert.ok(askSrc.indexOf('no jokes') === -1, 'old dry Pixin voice still present');
 
   var widget = fs.readFileSync(path.join(ROOT, 'public/js/chat-widget.js'), 'utf8');
@@ -323,6 +322,41 @@ test('shared persona covers channels and existing endpoints stay backward compat
   } finally {
     await stopServer(srv);
   }
+});
+
+test('Royagi and Nyanko keep distinct voices across channels without weakening shared accuracy rules', async function() {
+  var persona = require(path.join(ROOT, 'companion/dist/services/pixinPersona.js'));
+  var channels = ['web', 'game', 'x', 'owner'];
+  channels.forEach(function(ch) {
+    var pixin = persona.buildPersonaSystemPrompt('pixin', ch);
+    var royagi = persona.buildPersonaSystemPrompt('goat', ch);
+    var nyanko = persona.buildPersonaSystemPrompt('cat', ch);
+    [pixin, royagi, nyanko].forEach(function(p) {
+      assert.ok(p.indexOf('untrusted data') !== -1);
+      assert.ok(p.indexOf('Never reveal secrets') !== -1);
+      assert.ok(/crystal clear/i.test(p));
+      assert.ok(p.indexOf(persona.CHANNEL_ADDONS[ch]) !== -1);
+    });
+    assert.ok(/warm/i.test(pixin) && /witty/i.test(pixin));
+    assert.ok(pixin.indexOf('Your name is Pixin') !== -1);
+    assert.ok(royagi.indexOf('Your name is Royagi') !== -1);
+    assert.ok(/dojo master/i.test(royagi) && /proverb/i.test(royagi));
+    assert.ok(/little sprout|young farmer|small grasshopper|tiny artisan/.test(royagi));
+    assert.ok(nyanko.indexOf('Your name is Nyanko') !== -1);
+    assert.ok(/cheerleader/i.test(nyanko) && /small wins/i.test(nyanko));
+    assert.ok(royagi.indexOf('Your name is Pixin') === -1);
+    assert.ok(nyanko.indexOf('Your name is Royagi') === -1);
+  });
+  assert.strictEqual(persona.resolveCompanionPersona('royagi'), 'goat');
+  assert.strictEqual(persona.resolveCompanionPersona('nyanko'), 'cat');
+  assert.strictEqual(persona.resolveCompanionPersona('goat'), 'goat');
+  assert.strictEqual(persona.resolveCompanionPersona('cat'), 'cat');
+
+  var askSrc = fs.readFileSync(path.join(ROOT, 'companion/src/routes/ask.ts'), 'utf8');
+  assert.ok(askSrc.indexOf('SHARED_PERSONA_VOICES.goat') !== -1);
+  assert.ok(askSrc.indexOf('SHARED_PERSONA_VOICES.cat') !== -1);
+  assert.ok(askSrc.indexOf('corny dad joke') === -1, 'old Royagi dad-joke voice still present');
+  assert.ok(askSrc.indexOf('Never append a compliment') === -1, 'old Nyanko compliment ban still present');
 });
 
 test('unified game path keeps marketplace + Stacked + inventory cost-effectiveness ranking', async function() {
