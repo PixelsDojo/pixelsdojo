@@ -78,6 +78,48 @@ if (COMPANION_ENABLED) {
 }
 // true only when the local companion is actually mounted and working
 var COMPANION_LOCAL = !!companionModule;
+var liveWiki = require('./lib/pixin-live-wiki');
+liveWiki.start(db);
+function pixinWikiChanged() {
+  try { liveWiki.invalidate(); } catch (e) { /* index refresh must never break a save */ }
+}
+if (COMPANION_LOCAL) {
+  try {
+    companionModule.setLiveWikiProvider(function() { return liveWiki.getDocs(); });
+    console.log('[pixin] live wiki index wired into the companion brain');
+  } catch (e) {
+    console.error('[pixin] failed to wire live wiki index:', (e && e.message) ? e.message : e);
+  }
+}
+
+// Unified Pixin answer path. Mounted before the wiki door so /api/pixin/answer stays public
+// even when the token-gated door is on (the door 404s unknown paths).
+app.post('/api/pixin/answer', express.json({ limit: '256kb' }), function(req, res) {
+  var question = (req.body && typeof req.body.question === 'string') ? req.body.question.trim() : '';
+  if (!question) return res.status(400).json({ error: 'question is required' });
+  if (question.length > 500) question = question.slice(0, 500);
+  var channel = (req.body && typeof req.body.channel === 'string') ? req.body.channel : 'web';
+  var history = req.body ? req.body.history : [];
+  var playerState = req.body ? req.body.playerState : null;
+  liveWiki.getDocsAsync().then(function() {
+    if (COMPANION_LOCAL && companionModule && typeof companionModule.handlePixinAnswer === 'function') {
+      return companionModule.handlePixinAnswer({
+        question: question,
+        channel: channel,
+        history: history,
+        playerState: playerState
+      }).then(function(r) {
+        var out = { answer: r.answer, channel: r.channel, mode: r.mode };
+        if (r.debug) out.debug = r.debug;
+        res.json(out);
+      });
+    }
+    res.json({ answer: "Pixin is warming up — please ask again in a few seconds.", channel: channel, mode: 'warming' });
+  }).catch(function(err) {
+    console.error('[api/pixin/answer]', err && err.message ? err.message : err);
+    res.json({ answer: "Pixin took too long to think that one through. Please try again in a moment, or check the wiki: https://www.pixelsdojo.xyz", channel: channel, mode: 'fallback' });
+  });
+});
 // Used by the wiki pages + companion page (views read locals.companionApiBase)
 app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ_PUBLIC_URL;
 
@@ -997,6 +1039,7 @@ app.post('/dashboard/pages', (req, res, next) => {
         }
       }
       
+      pixinWikiChanged();
       const msg = (status || 'published') === 'draft' ? 'Draft saved!' : 'Page created successfully!';
       res.json({ success: true, message: msg, pageId: this.lastID });
     }
@@ -1083,6 +1126,7 @@ app.delete('/dashboard/pages/:id', requireAdminOrOwner, (req, res) => {
     if (this.changes === 0) {
       return res.status(404).json({ error: 'Page not found' });
     }
+    pixinWikiChanged();
     res.json({ success: true, message: 'Page deleted' });
   });
 });
@@ -1505,7 +1549,7 @@ app.get('/api/wiki-index', function(req, res) {
 });
 
 // ─── Pixin Website Chat ───────────────────────────────────────────────────────
-// Forwards questions to content-hq /api/website-ask (6 s timeout) and appends
+// Forwards questions to the local Pixin brain (or content-hq) and appends
 // up to 3 article links.  Link priority: category match (start-quests for
 // beginners, skill slug for skill questions) → keyword title/summary match →
 // static wiki pages.  Per-session topic memory via sessionId from client.
@@ -1569,10 +1613,17 @@ function _detectChatTopic(lq) {
   return null;
 }
 
+var _CHAT_TIMEOUT_MS = (function() {
+  var n = parseInt(process.env.CHAT_TIMEOUT_MS || '', 10);
+  return (n >= 1000) ? n : 22000;
+})();
+var _CHAT_FALLBACK = "Pixin took too long to think that one through. Please try again in a moment, or check the wiki: https://www.pixelsdojo.xyz";
+
 app.post('/api/chat', function(req, res) {
   var question = (req.body && typeof req.body.question === 'string') ? req.body.question.trim() : '';
   if (!question) return res.status(400).json({ error: 'question is required' });
   if (question.length > 500) question = question.slice(0, 500);
+  var history = (req.body && req.body.history) ? req.body.history : [];
 
   var sid = (req.body && typeof req.body.sessionId === 'string') ? req.body.sessionId.slice(0, 64) : null;
   var sess = sid ? (_chatSessions.get(sid) || { lastTopic: null, lastLinks: [], ts: 0 }) : { lastTopic: null, lastLinks: [], ts: 0 };
@@ -1588,23 +1639,12 @@ app.post('/api/chat', function(req, res) {
   var topic = isMeta ? sess.lastTopic : _detectChatTopic(lq);
 
   var ac = new AbortController();
-  var timer = setTimeout(function() { ac.abort(); }, 6000);
-
-  var chatHeaders = { 'Content-Type': 'application/json' };
-  if (COMPANION_LOCAL) {
-    // Pass the real visitor IP so the companion's 20-per-hour limit stays per visitor
-    chatHeaders['X-Forwarded-For'] = req.ip || 'unknown';
-  }
-
-  fetch(COMPANION_LOCAL ? _CHAT_LOCAL_URL : _CHAT_HQ_URL, {
-    method: 'POST',
-    headers: chatHeaders,
-    body: JSON.stringify({ question }),
-    signal: ac.signal,
-  }).then(function(r) {
+  var timer = setTimeout(function() { ac.abort(); }, _CHAT_TIMEOUT_MS);
+  var finished = false;
+  function finishChat(hqData) {
+    if (finished) return;
+    finished = true;
     clearTimeout(timer);
-    return r.json();
-  }).then(function(hqData) {
     var answer = (hqData && typeof hqData.answer === 'string') ? hqData.answer
       : "I'm not sure about that one — try asking in-game or check the wiki!";
     var questionWords = lq.split(/\s+/)
@@ -1712,10 +1752,26 @@ app.post('/api/chat', function(req, res) {
         res.json({ answer: answer, links: links });
       }
     );
+  }
+
+  liveWiki.getDocsAsync().then(function() {
+    var chatHeaders = { 'Content-Type': 'application/json' };
+    if (COMPANION_LOCAL) {
+      // Pass the real visitor IP so the companion's 20-per-hour limit stays per visitor
+      chatHeaders['X-Forwarded-For'] = req.ip || 'unknown';
+    }
+    return fetch(COMPANION_LOCAL ? _CHAT_LOCAL_URL : _CHAT_HQ_URL, {
+      method: 'POST',
+      headers: chatHeaders,
+      body: JSON.stringify({ question: question, history: history, channel: 'web' }),
+      signal: ac.signal,
+    }).then(function(r) { return r.json(); }).then(function(hqData) { finishChat(hqData); });
   }).catch(function(err) {
+    if (finished) return;
+    finished = true;
     clearTimeout(timer);
-    console.error('[api/chat]', err.message || err);
-    res.json({ answer: "I'm having a bit of trouble right now — try asking in-game or check the wiki!", links: [] });
+    console.error('[api/chat]', err && err.message ? err.message : err);
+    res.json({ answer: _CHAT_FALLBACK, links: [] });
   });
 });
 
@@ -2061,6 +2117,7 @@ function decideSuggestion(req, res, approve) {
       var sql = row.kind === 'summary' ? 'UPDATE pages SET summary = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?' : 'UPDATE pages SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?';
       db.run(sql, [row.kind === 'summary' ? r.summary : r.html, page.id], function(err3) {
         if (err3) { console.error('suggestion apply failed:', err3.message); return back('Database error: nothing was changed.'); }
+        pixinWikiChanged();
         db.run("UPDATE page_suggestions SET status = 'approved', decided_at = CURRENT_TIMESTAMP WHERE id = ?", [id], function() { back('Approved and applied.'); });
       });
     });
@@ -2261,6 +2318,7 @@ app.post('/admin/pages', requireAdmin, upload.array('screenshots', 15), (req, re
     [cleanSlug, title, content, category || null, difficulty || 'Beginner', screenshotsJson, summary || null, pro_tips || null, expiryToSave, event_location || null, req.session.user.id, newStatus],
     (err) => {
       if (err) return res.status(500).send('Error saving page: ' + err.message);
+      pixinWikiChanged();
       res.redirect('/admin');
     }
   );
@@ -2286,6 +2344,7 @@ function adminSetPageStatus(req, res, status) {
       return res.status(500).json({ error: 'Database error' });
     }
     if (this.changes === 0) return res.status(404).json({ error: 'Page not found' });
+    pixinWikiChanged();
     res.json({ success: true, status: status });
   });
 }
@@ -2344,6 +2403,7 @@ app.post('/admin/pages/:id/update', requireAdmin, upload.array('screenshots', 15
           if (this.changes === 0) {
             return res.status(404).json({ error: 'Page not found' });
           }
+          pixinWikiChanged();
           res.json({ success: true });
         }
       );
@@ -2505,6 +2565,7 @@ app.delete('/admin/pages/:id', requireAdmin, (req, res) => {
   db.run('DELETE FROM pages WHERE id = ?', [req.params.id], function(err) {
     if (err) return res.status(500).json({ error: 'Database error' });
     if (this.changes === 0) return res.status(404).json({ error: 'Not found' });
+    pixinWikiChanged();
     res.json({ success: true });
   });
 });

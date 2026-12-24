@@ -117,7 +117,9 @@ export async function askLLM(prompt: string, options?: AskOptions): Promise<LLMR
   const tier = options?.tier ?? "strong";
   const deadline = options?.deadlineAt ?? (t0 + (options?.budgetMs ?? LEGACY_BUDGET_MS));
   const tight = options?.deadlineAt !== undefined || options?.budgetMs !== undefined;
-  const attemptCap = tight ? (tier === "fast" ? ATTEMPT_CAP_FAST_MS : ATTEMPT_CAP_STRONG_MS) : LEGACY_BUDGET_MS;
+  const remainingBudget = Math.max(0, deadline - t0);
+  const scaledCap = Math.min(10000, Math.max(tier === "fast" ? ATTEMPT_CAP_FAST_MS : ATTEMPT_CAP_STRONG_MS, Math.floor(remainingBudget * 0.55)));
+  const attemptCap = tight ? scaledCap : LEGACY_BUDGET_MS;
   const numPredict = options?.numPredict ?? 300;
 
   // Before the first probe has finished there is nothing verified to use: wait a little for it

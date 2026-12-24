@@ -3,6 +3,7 @@ import {
 } from "../db/database";
 import { findRecipesUsingItem } from "./gameCatalog";
 import { STOPWORDS, normalizeText, tokens, singular, singularAll, stem, containsPhrase } from "./text";
+import { getLiveWikiDocs, liveWikiFingerprint } from "./liveWiki";
 
 // ---------------------------------------------------------------------------
 // What is the player asking? (code decides — never the model)
@@ -184,6 +185,7 @@ interface Doc {
   phrases: string[];       // normalized, singularised phrases that mean "this entry"
   titleToks: string[];     // content words of the title: all present in the question = a match
   toks: Set<string>;       // content tokens of title + text
+  live?: boolean;          // published site wiki page, preferred over seeded wiki_entries
 }
 
 let docCache: { key: string; docs: Doc[]; df: Map<string, number> } | null = null;
@@ -192,16 +194,38 @@ function contentTokens(s: string): string[] {
   return tokens(s).filter((t) => !STOPWORDS.has(t) && !STOPWORDS.has(singular(t))).map(stem).filter((t) => t.length >= 3 && !/^\d+$/.test(t));
 }
 
+function topicKey(s: string): string {
+  return singularAll(normalizeText(s.replace(/_/g, " ")));
+}
+
 function loadDocs(): { docs: Doc[]; df: Map<string, number> } {
   const wiki = db.prepare<[], WikiEntry>("SELECT * FROM wiki_entries").all();
   const guides = listGuides();
   const tips = ["boosts", "daily-routine", "gameplay"].flatMap((t) => listTipsByTopic(t));
-  const key = wiki.length + ":" + guides.length + ":" + tips.length + ":" + wiki.map((w) => w.topic + w.content.length).join(",").length;
+  const live = getLiveWikiDocs();
+  const key = wiki.length + ":" + guides.length + ":" + tips.length + ":" + wiki.map((w) => w.topic + w.content.length).join(",").length + ":live:" + liveWikiFingerprint();
   if (docCache && docCache.key === key) return docCache;
 
   const docs: Doc[] = [];
+  const liveKeys = new Set<string>();
+  for (const page of live) {
+    const title = page.title || page.slug;
+    const text = page.text || page.summary || "";
+    if (!title || !text) continue;
+    liveKeys.add(topicKey(title));
+    liveKeys.add(topicKey(page.slug.replace(/-/g, " ")));
+    docs.push({
+      source: "wiki", id: "live:" + page.slug, title, text,
+      phrases: [normalizeText(title), normalizeText(page.slug.replace(/-/g, " "))].filter(Boolean),
+      titleToks: [...new Set(contentTokens(title))],
+      toks: new Set(contentTokens(title + " " + text)),
+      live: true,
+    });
+  }
   for (const w of wiki) {
     const title = w.topic.replace(/_/g, " ");
+    // Live published wiki wins when it covers the same topic as a seeded entry.
+    if (liveKeys.has(topicKey(title)) || liveKeys.has(topicKey(w.topic))) continue;
     docs.push({
       source: "wiki", id: w.topic, title, text: w.content,
       phrases: [normalizeText(title)],
@@ -259,7 +283,7 @@ export function searchKnowledge(question: string, limit = 2): KnowledgeHit[] {
     }
     const strong = phraseScore > 0;
     if (!strong && shared < 2) continue;
-    const score = phraseScore * 3 + overlap + (d.source === "tip" ? -1 : 0);
+    const score = phraseScore * 3 + overlap + (d.source === "tip" ? -1 : 0) + (d.live ? 1.5 : 0);
     hits.push({ source: d.source, id: d.id, title: d.title, text: d.text, score, strong });
   }
   hits.sort((a, b) => b.score - a.score);
@@ -285,7 +309,7 @@ export function searchKnowledgeLoose(question: string, limit = 3): KnowledgeHit[
       overlap += Math.log(1 + docs.length / freq) + (d.titleToks.indexOf(t) !== -1 ? 2 : 0);
     }
     if (shared < 1) continue;
-    hits.push({ source: d.source, id: d.id, title: d.title, text: d.text, score: overlap + (d.source === "tip" ? -0.5 : 0), strong: false });
+    hits.push({ source: d.source, id: d.id, title: d.title, text: d.text, score: overlap + (d.source === "tip" ? -0.5 : 0) + (d.live ? 1 : 0), strong: false });
   }
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, limit);

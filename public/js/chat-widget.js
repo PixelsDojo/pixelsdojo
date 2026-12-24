@@ -5,8 +5,11 @@
   var RATE_KEY = 'px_widget_reqs';
   var OPEN_KEY = 'px_widget_open'; // sessionStorage: '1' = open, '0' = closed
   var SID_KEY  = 'px_sid';         // sessionStorage: session id for topic memory
+  var HIST_KEY = 'px_chat_history';
+  var HIST_MAX = 12;
   var RATE_MAX = 20;
   var RATE_WIN = 3600000; // 1 hour
+  var ASK_TIMEOUT_MS = 25000;
 
   // Personal question detection → redirect to play.pixels.xyz companion
   var PERSONAL_RE = /\b(?:my\s+(?:energy|level|skill|inventory|coins?|pixels?|items?|land|farm|plot|timer|quest|faction|guild|wallet|task|goal|house|chest|storage)|what\s+(?:do|can|should|am)\s+i|i\s+(?:have|am|'m)\b|show\s+my|check\s+my|how\s+(?:many|much)\s+(?:do|have|am)\s+i|when\s+(?:will|can)\s+i)\b/i;
@@ -53,8 +56,10 @@
 .px-header{background:linear-gradient(90deg,var(--px-purple) 0%,var(--px-purple2) 100%);padding:11px 14px;display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--px-yellow);flex-shrink:0}\
 .px-hsprite{width:30px;height:40px;image-rendering:pixelated;background-image:url(/images/pixin-idle.png);background-size:60px 40px;background-repeat:no-repeat;background-position:0 0;flex-shrink:0}\
 .px-htitle{flex:1;color:var(--px-yellow);font-weight:700;font-size:14px}\
-.px-hclose{background:none;border:none;color:white;font-size:22px;cursor:pointer;padding:0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .2s;flex-shrink:0}\
-.px-hclose:hover{background:rgba(255,255,255,.2)}\
+.px-hclose,.px-hclear{background:none;border:none;color:white;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .2s;flex-shrink:0}\
+.px-hclose{font-size:22px;width:28px;height:28px}\
+.px-hclear{font-size:11px;width:auto;height:24px;padding:0 8px;border-radius:10px;border:1px solid rgba(255,255,255,.35);color:var(--px-yellow)}\
+.px-hclose:hover,.px-hclear:hover{background:rgba(255,255,255,.2)}\
 .px-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--px-bg2);scrollbar-width:thin;scrollbar-color:var(--px-purple) var(--px-bg)}\
 .px-messages::-webkit-scrollbar{width:5px}.px-messages::-webkit-scrollbar-track{background:var(--px-bg)}.px-messages::-webkit-scrollbar-thumb{background:var(--px-purple);border-radius:3px}\
 .px-row{display:flex;gap:7px;animation:px-fadein .22s ease-out}\
@@ -112,6 +117,7 @@
         '<div class="px-header">' +
           '<div class="px-hsprite" aria-hidden="true"></div>' +
           '<div class="px-htitle">Pixin</div>' +
+          '<button class="px-hclear" id="px-clear" aria-label="Clear chat">Clear</button>' +
           '<button class="px-hclose" id="px-close" aria-label="Close">\xd7</button>' +
         '</div>' +
         '<div class="px-messages" id="px-messages"></div>' +
@@ -128,6 +134,7 @@
     this.$toggle = document.getElementById('px-toggle');
     this.$window = document.getElementById('px-window');
     this.$close  = document.getElementById('px-close');
+    this.$clear  = document.getElementById('px-clear');
     this.$msgs   = document.getElementById('px-messages');
     this.$input  = document.getElementById('px-input');
     this.$send   = document.getElementById('px-send');
@@ -138,6 +145,7 @@
     var self = this;
     this.$toggle.addEventListener('click', function () { self._setOpen(!self.open); });
     this.$close.addEventListener('click',  function () { self._setOpen(false); });
+    if (this.$clear) this.$clear.addEventListener('click', function () { self._clearChat(); });
     this.$send.addEventListener('click',   function () { self._submit(); });
     this.$stop.addEventListener('click',   function () { self._stopReq(); });
     this.$input.addEventListener('keydown', function (e) {
@@ -180,7 +188,46 @@
     }
   };
 
+  PixinWidget.prototype._loadHistory = function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      return [];
+    }
+  };
+
+  PixinWidget.prototype._saveHistory = function (turns) {
+    try {
+      localStorage.setItem(HIST_KEY, JSON.stringify((turns || []).slice(-HIST_MAX)));
+    } catch (e) {}
+  };
+
+  PixinWidget.prototype._pushHistory = function (role, content) {
+    var turns = this._loadHistory();
+    turns.push({ role: role, content: String(content || '').slice(0, 400) });
+    this._saveHistory(turns);
+  };
+
+  PixinWidget.prototype._clearChat = function () {
+    this._saveHistory([]);
+    this._welcome();
+  };
+
+  PixinWidget.prototype._restoreHistory = function () {
+    var turns = this._loadHistory();
+    if (!turns.length) return;
+    var welcome = this.$msgs.querySelector('.px-welcome');
+    if (welcome) welcome.remove();
+    for (var i = 0; i < turns.length; i++) {
+      var t = turns[i];
+      if (!t || typeof t.content !== 'string') continue;
+      this._addMsg(t.role === 'user' ? 'user' : 'bot', t.content);
+    }
+  };
+
   PixinWidget.prototype._restoreState = function () {
+    this._restoreHistory();
     try {
       if (sessionStorage.getItem(OPEN_KEY) === '1') { this._setOpen(true); }
     } catch(e) {}
@@ -212,6 +259,7 @@
     if (welcome) welcome.remove();
 
     this._addMsg('user', q);
+    this._pushHistory('user', q);
     this.$input.value = '';
     this.$input.style.height = 'auto';
 
@@ -231,30 +279,46 @@
     this._showTyping();
 
     this.abort = new AbortController();
+    var timedOut = false;
+    var timeoutId = setTimeout(function () {
+      timedOut = true;
+      if (self.abort) self.abort.abort();
+    }, ASK_TIMEOUT_MS);
+
+    var history = this._loadHistory().slice(0, -1);
 
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, sessionId: getSessionId() }),
+      body: JSON.stringify({ question: q, sessionId: getSessionId(), history: history }),
       signal: this.abort.signal,
     })
     .then(function (resp) {
       self._hideTyping();
       if (resp.status === 429) {
-        self._addMsg('bot', 'Pixin needs a rest — come back later!');
+        var limited = 'Pixin needs a rest — come back later!';
+        self._addMsg('bot', limited);
+        self._pushHistory('assistant', limited);
         return;
       }
       return resp.json().then(function (data) {
-        self._addMsg('bot', data.answer || 'Hmm, no answer came through — please try again.', data.links);
+        var ans = data.answer || 'Hmm, no answer came through — please try again.';
+        self._addMsg('bot', ans, data.links);
+        self._pushHistory('assistant', ans);
       });
     })
     .catch(function (err) {
       self._hideTyping();
       if (err.name === 'AbortError') {
-        self._addMsg('bot', 'Stopped.');
+        self._addMsg('bot', timedOut
+          ? 'Pixin took too long to think that one through. Please try again in a moment!'
+          : 'Stopped.');
       } else {
         self._addMsg('bot', 'Hmm, I could not reach my knowledge base right now. Please try again in a moment!');
       }
+    })
+    .finally(function () {
+      clearTimeout(timeoutId);
     })
     .finally(function () {
       self.abort = null;
