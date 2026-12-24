@@ -19,6 +19,11 @@ import { runSeed } from "./db/seed";
 import { guardJob, runGuarded } from "./services/guard";
 
 export { createCompanionRouter, createApp };
+export { setLiveWikiProvider, getLiveWikiDocs } from "./services/liveWiki";
+export { handlePixinAnswer } from "./routes/pixinAnswer";
+export { sanitizeHistory, sanitizePlayerState, preserveCompanionContext, hasCompanionEconomyState } from "./services/chatHistory";
+export { dispatchAskInProcessDetailed } from "./routes/ask";
+export { buildPixinSystemPrompt, buildPersonaSystemPrompt, resolveChannel, resolveCompanionPersona, resolveVerbosity } from "./services/pixinPersona";
 export { guardJob, runGuarded } from "./services/guard";
 
 const CATALOG_REFRESH_MS = 24 * 60 * 60_000;

@@ -309,11 +309,11 @@ test('when every provider hangs, the call ends inside its time budget (no waitin
   assert.ok(took < 2200, 'took ' + took + 'ms');
 });
 
-test('website chat: with every provider hanging, the visitor still gets a code-written answer in under 5 seconds', async function() {
+test('website chat: with every provider hanging, the visitor still gets a code-written answer inside the website budget', async function() {
   reset(); websiteAsk._resetWebsiteAskForTests();
   fake.hangAll = true;
   var r = await websiteAsk.handleWebsiteQuestionDetailed('what is VIP and is it worth it');
-  assert.ok(r.ms < 5000, 'took ' + r.ms + 'ms');
+  assert.ok(r.ms < 22000, 'took ' + r.ms + 'ms');
   assert.strictEqual(r.mode, 'code');
   assert.ok(/VIP/.test(r.answer) && !/cannot think/i.test(r.answer), r.answer.slice(0, 120));
   fake.hangAll = false;
