@@ -10,6 +10,8 @@ export interface LiveWikiDoc {
   category: string;
   summary: string;
   updatedAt: string;
+  expiresOn?: string;
+  eventLocation?: string;
 }
 
 type LiveWikiProvider = () => LiveWikiDoc[];
@@ -33,6 +35,6 @@ export function getLiveWikiDocs(): LiveWikiDoc[] {
 export function liveWikiFingerprint(): string {
   const docs = getLiveWikiDocs();
   return docs.map(function (d) {
-    return d.slug + ":" + (d.updatedAt || "") + ":" + String((d.text || "").length) + ":" + String((d.summary || "").length);
+    return d.slug + ":" + (d.updatedAt || "") + ":" + String((d.text || "").length) + ":" + String((d.summary || "").length) + ":" + String(d.expiresOn || "");
   }).join("|");
 }

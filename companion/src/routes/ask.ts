@@ -14,6 +14,9 @@ import { computeCoinStrategy } from "../services/coinStrategy";
 import { rephraseWithValidation } from "../services/rephraseValidator";
 import { findReadyLands, resolveIndustry, resolveLandType, formatReadyLandsAnswer, isPlayerThrottled, recordPlayerSearch, getThrottleSecondsLeft } from "../services/landReadyFinder";
 import { getLiveWikiDocs } from "../services/liveWiki";
+import {
+  assembleStrategyEventContext, isStrategyOrEventQuestion, overlappingItemNames, orderMatchesOverlap,
+} from "../services/liveEvents";
 import { sanitizeHistory, formatHistoryForPrompt, ChatTurn } from "../services/chatHistory";
 import { PERSONA_INTROS as SHARED_PERSONA_INTROS, PERSONA_VOICES as SHARED_PERSONA_VOICES, resolveVerbosity, verbosityInstruction, PERSONA_PUNS } from "../services/pixinPersona";
 
@@ -2039,7 +2042,12 @@ async function buildPrompt(
 
   const cacheMetaSection = formatCacheMetadata(p);
 
-  const hasContext = contextSection || goalsSection || upcomingSection || readySection || opportunitiesSection || cacheMetaSection || noLiveDataNote || coinEarningNote || currencyFlowsSection;
+  const wantsLiveEvents = isStrategyOrEventQuestion(question) || OPPORTUNITIES_RELEVANT_RE.test(question) || SKILL_BALANCE_RE.test(question);
+  const liveEventCtx = wantsLiveEvents
+    ? assembleStrategyEventContext(question, getLiveWikiDocs(), ctx, new Date(), true)
+    : null;
+
+  const hasContext = contextSection || goalsSection || upcomingSection || readySection || opportunitiesSection || cacheMetaSection || noLiveDataNote || coinEarningNote || currencyFlowsSection || (liveEventCtx && liveEventCtx.promptBlock);
 
   const persona = resolvePersona(ctx?.persona);
   const personaIntro = PERSONA_INTROS[persona];
@@ -2122,12 +2130,16 @@ async function buildPrompt(
     parts.push("", "Player strategy facts:", "---", strategyFactsBlock, "---");
   }
 
+  if (liveEventCtx && liveEventCtx.promptBlock) {
+    parts.push("", liveEventCtx.promptBlock);
+  }
+
   if (craftingMathSection) {
     parts.push("", craftingMathSection);
   }
 
   const strategyInstructions = strategyFactsBlock
-    ? "Answer in up to 5 short numbered points. Plain text only — no ** or # markdown. Each point must name a real item, offer, skill, or order from the Player strategy facts above. Lead with the single best action for today. End within 5 points — never cut off mid-sentence. Never call a skill high or low unless the sorted list above confirms it."
+    ? "Answer in up to 5 short numbered points. Plain text only — no ** or # markdown. Each point must name a real item, offer, skill, or order from the Player strategy facts above. Lead with the single best action for today. If overlapping / double-dip tasks are listed, call those out first and say they count for both goals. Factor any Active Live Events into the ranking. Never invent event names or rewards. End within 5 points — never cut off mid-sentence. Never call a skill high or low unless the sorted list above confirms it."
     : null;
 
   parts.push(
@@ -2156,6 +2168,7 @@ async function buildPrompt(
   if (coinEarningNote)      debug.coinEarningNote = coinEarningNote;
   if (currencyFlowsSection) debug.currencyFlows   = truncate(currencyFlowsSection);
   if (strategyFactsBlock)   debug.strategyFacts   = truncate(strategyFactsBlock);
+  if (liveEventCtx && liveEventCtx.promptBlock) debug.liveEvents = truncate(liveEventCtx.promptBlock);
 
   return { prompt: parts.join("\n"), debug };
 }
@@ -4204,6 +4217,8 @@ router.post("/ask", async (req: Request, res: Response) => {
 
       type RankedSt = { line: string; sortVal: number };
       const rankedSt: RankedSt[] = [];
+      const liveSt = assembleStrategyEventContext(cleanQuestion, getLiveWikiDocs(), ctx, new Date(), true);
+      const overlapKeysSt = overlappingItemNames(liveSt.overlaps);
 
       for (const order of ordersSt) {
         const itemNameSt = typeof order.itemName === "string" ? order.itemName : "Unknown item";
@@ -4270,10 +4285,12 @@ router.post("/ask", async (req: Request, res: Response) => {
           ? (fillCostSt <= maxPSt ? " ✓ under your limit" : ` ✗ over your limit (max: ${maxPSt.toLocaleString()})`)
           : "";
         const worthNoteSt = netValSt !== null && netValSt > 0 && coinRewardSt !== null && fillCostSt !== null ? " 💰" : "";
-        const lineSt = `${itemNameSt} ×${qtySt} — ${haveStrSt} · ${costStrSt} · ${payStrSt}${netStrSt}${limitStrSt}${worthNoteSt}`;
-        // Ready-to-deliver orders rank first (huge bonus); then by net value descending
+        const overlapSt = orderMatchesOverlap(itemNameSt, overlapKeysSt);
+        const overlapNoteSt = overlapSt ? " · double-dip" : "";
+        const lineSt = `${itemNameSt} ×${qtySt} — ${haveStrSt} · ${costStrSt} · ${payStrSt}${netStrSt}${limitStrSt}${worthNoteSt}${overlapNoteSt}`;
+        // Ready-to-deliver orders rank first (huge bonus); overlapping / double-dip next; then by net value descending
         const isReadySt = haveStTotal >= qtySt;
-        const sortValSt = (isReadySt ? 10_000_000 : 0) + (fillCostSt !== null ? (netValSt ?? -999_999_998) : -999_999_999);
+        const sortValSt = (isReadySt ? 10_000_000 : 0) + (overlapSt ? 5_000_000 : 0) + (fillCostSt !== null ? (netValSt ?? -999_999_998) : -999_999_999);
         rankedSt.push({ line: lineSt, sortVal: sortValSt });
       }
       rankedSt.sort((a, b) => b.sortVal - a.sortVal);
@@ -4293,10 +4310,11 @@ router.post("/ask", async (req: Request, res: Response) => {
         bestOfferSt = offer; break;
       }
 
-      if (rankedSt.length > 0 || bestOfferSt) {
+      if (rankedSt.length > 0 || bestOfferSt || liveSt.fastPathLines.length > 0) {
         const stLines: string[] = ["Today's strategy:"];
+        for (const extra of liveSt.fastPathLines) stLines.push(extra);
         rankedSt.slice(0, 4).forEach((r, i) => stLines.push(`${i + 1}. ${r.line}`));
-        if (bestOfferSt && stLines.length <= 5) {
+        if (bestOfferSt && rankedSt.length < 5) {
           const reqTxtO = (typeof bestOfferSt.requirementText === "string" ? bestOfferSt.requirementText : "")
             || (typeof bestOfferSt.description === "string" ? bestOfferSt.description : "Stacked offer");
           const leftMsO = typeof bestOfferSt.expiresAt === "number" ? bestOfferSt.expiresAt - nowSt : null;
@@ -4305,11 +4323,11 @@ router.post("/ask", async (req: Request, res: Response) => {
               ? `${Math.round(leftMsO / 60_000)}m`
               : (() => { const h = Math.floor(leftMsO / 3_600_000); const m2 = Math.floor((leftMsO % 3_600_000) / 60_000); return m2 > 0 ? `${h}h ${m2}m` : `${h}h`; })())
             : null;
-          stLines.push(`${stLines.length}. Stacked: ${reqTxtO}${tStrO ? ` (${tStrO} left)` : ""}`);
+          stLines.push(`${rankedSt.slice(0, 4).length + 1}. Stacked: ${reqTxtO}${tStrO ? ` (${tStrO} left)` : ""}`);
         }
         const srcSt = (p2st as any)?._tbSource ?? "live";
-        console.log(`[route] fast:strategy orders=${rankedSt.length} source=${srcSt}`);
-        res.json({ answer: stLines.join("\n"), debug: { strategyFastPath: true, orderCount: ordersSt.length, shownCount: rankedSt.length } });
+        console.log(`[route] fast:strategy orders=${rankedSt.length} source=${srcSt} overlaps=${liveSt.overlaps.length} events=${liveSt.events.length}`);
+        res.json({ answer: stLines.join("\n"), debug: { strategyFastPath: true, orderCount: ordersSt.length, shownCount: rankedSt.length, overlapCount: liveSt.overlaps.length, liveEventCount: liveSt.events.length } });
         return;
       }
     }
