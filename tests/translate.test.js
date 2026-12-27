@@ -50,6 +50,14 @@ test('header and CSS: in-page dropdown is present, Google outbound link and left
   assert.ok(js.indexOf('/api/translate') !== -1);
   assert.ok(js.indexOf('localStorage') !== -1);
   assert.ok(js.indexOf('data-no-translate') !== -1);
+  assert.ok(js.indexOf('AbortController') !== -1);
+  assert.ok(js.indexOf('BATCH_SIZE = 25') !== -1);
+  assert.ok(js.indexOf('sel.disabled = !!on') === -1);
+  var route = fs.readFileSync(path.join(ROOT, 'routes', 'translate.js'), 'utf8');
+  assert.ok(route.indexOf("tier: 'fast'") === -1);
+  assert.ok(route.indexOf('TRANSLATE_TIER') !== -1);
+  assert.ok(route.indexOf('`') === -1, 'route file must not use template literals');
+  assert.ok(route.indexOf('?.') === -1, 'route file must not use optional chaining');
 });
 
 function startFakeTranslator() {
@@ -217,5 +225,168 @@ test('cache miss calls the provider once; the next identical request is a cache 
   } finally {
     await stop(site);
     fake.server.close();
+  }
+});
+
+test('model selection skips allam-2-7b and other narrow tiny models; strong multilingual defaults are used', function() {
+  assert.strictEqual(T.TRANSLATE_TIER, 'strong');
+  assert.ok(T.isNarrowTranslateModel('groq/allam-2-7b'));
+  assert.ok(T.isNarrowTranslateModel('allam-2-7b'));
+  assert.ok(T.isNarrowTranslateModel('core42/jais-30b'));
+  assert.ok(!T.isNarrowTranslateModel('llama-3.3-70b-versatile'));
+  assert.ok(!T.isNarrowTranslateModel('qwen/qwen-2.5-72b-instruct:free'));
+  assert.ok(!T.isNarrowTranslateModel('meta/llama-3.3-70b-instruct'));
+  var providers = T.configuredProviders({
+    GROQ_API_KEY: 'g', NVIDIA_API_KEY: 'n', OPENROUTER_API_KEY: 'o', GEMINI_API_KEY: 'gem'
+  });
+  var models = providers.map(function(p) { return p.model; });
+  assert.ok(models.indexOf('llama-3.3-70b-versatile') !== -1);
+  assert.ok(models.indexOf('meta/llama-3.3-70b-instruct') !== -1);
+  assert.ok(models.indexOf('qwen/qwen-2.5-72b-instruct:free') !== -1);
+  models.forEach(function(m) { assert.ok(!T.isNarrowTranslateModel(m), m + ' must be allowed'); });
+  var banned = T.configuredProviders({ GROQ_API_KEY: 'g', TRANSLATE_GROQ_MODEL: 'allam-2-7b' });
+  assert.strictEqual(banned.length, 0, 'an explicit allam override is still refused');
+});
+
+function openTranslateDb() {
+  return new Promise(function(resolve, reject) {
+    var db = new sqlite3.Database(':memory:');
+    db.run(
+      'CREATE TABLE page_translations (hash TEXT NOT NULL, lang TEXT NOT NULL, translated_text TEXT NOT NULL, ' +
+      'updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (hash, lang))',
+      function(err) { if (err) reject(err); else resolve(db); }
+    );
+  });
+}
+
+function startTranslateApp(db, extra) {
+  extra = extra || {};
+  var express = require('express');
+  var app = express();
+  var env = {
+    TRANSLATE_RATE_PER_MIN: '1000',
+    GROQ_API_KEY: '', NVIDIA_API_KEY: '', OPENROUTER_API_KEY: '', GEMINI_API_KEY: '',
+    TRANSLATE_OPENAI_BASE: extra.TRANSLATE_OPENAI_BASE || '',
+    TRANSLATE_OPENAI_KEY: extra.TRANSLATE_OPENAI_KEY || '',
+    TRANSLATE_OPENAI_MODEL: extra.TRANSLATE_OPENAI_MODEL || 'translate-test'
+  };
+  app.use('/api/translate', translate.createTranslateRouter({ db: db, env: env, llm: extra.llm || null }));
+  return new Promise(function(resolve) {
+    var server = app.listen(0, '127.0.0.1', function() {
+      resolve({ server: server, base: 'http://127.0.0.1:' + server.address().port });
+    });
+  });
+}
+
+function dbGet(db, sql, params) {
+  return new Promise(function(resolve, reject) {
+    db.get(sql, params || [], function(err, row) { if (err) reject(err); else resolve(row); });
+  });
+}
+
+function dbRun(db, sql, params) {
+  return new Promise(function(resolve, reject) {
+    db.run(sql, params || [], function(err) { if (err) reject(err); else resolve(); });
+  });
+}
+
+test('companion translation asks the strong tier and ignores a narrow allam-2-7b answer', async function() {
+  var db = await openTranslateDb();
+  var calls = [];
+  var llm = {
+    askLLM: function(prompt, opts) {
+      calls.push({ prompt: prompt, opts: opts || {} });
+      if (opts && opts.tier === 'fast') {
+        return Promise.resolve({ text: '["Mga Tungkulin","Mga Tahanan","Bahay"]', model: 'groq/allam-2-7b', durationMs: 10 });
+      }
+      return Promise.resolve({ text: '["Mga Gabay","Mga Kaganapan","Tahanan"]', model: 'groq/allam-2-7b', durationMs: 10 });
+    }
+  };
+  var app = await startTranslateApp(db, { llm: llm });
+  try {
+    var r = await fetch(app.base + '/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: 'tl', texts: ['Guides', 'Events', 'Home'] })
+    });
+    var j = await r.json();
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].opts.tier, 'strong', 'site translation must not use the fast tier');
+    assert.strictEqual(j.fallback, true, 'narrow allam output is discarded');
+    assert.deepStrictEqual(j.translations, ['Guides', 'Events', 'Home']);
+  } finally {
+    app.server.close();
+    db.close();
+  }
+});
+
+test('strong multilingual companion model is accepted for Tagalog', async function() {
+  var db = await openTranslateDb();
+  var calls = [];
+  var llm = {
+    askLLM: function(prompt, opts) {
+      calls.push(opts || {});
+      return Promise.resolve({
+        text: '["Mga Gabay","Mga Kaganapan","Tahanan"]',
+        model: 'groq/llama-3.3-70b-versatile',
+        durationMs: 12
+      });
+    }
+  };
+  var app = await startTranslateApp(db, { llm: llm });
+  try {
+    var r = await fetch(app.base + '/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: 'tl', texts: ['Guides', 'Events', 'Home'] })
+    });
+    var j = await r.json();
+    assert.strictEqual(calls[0].tier, 'strong');
+    assert.strictEqual(j.ok, true);
+    assert.deepStrictEqual(j.translations, ['Mga Gabay', 'Mga Kaganapan', 'Tahanan']);
+  } finally {
+    app.server.close();
+    db.close();
+  }
+});
+
+test('cache version v2 ignores old v1 gibberish rows and retranslates', async function() {
+  var db = await openTranslateDb();
+  var fake = await startFakeTranslator();
+  await dbRun(db,
+    'INSERT INTO page_translations (hash, lang, translated_text) VALUES (?, ?, ?)',
+    [T.hashTextV1('Guides'), 'tl', 'Mga Tungkulin']
+  );
+  var old = await dbGet(db, 'SELECT translated_text FROM page_translations WHERE hash = ? AND lang = ?', [T.hashTextV1('Guides'), 'tl']);
+  assert.strictEqual(old.translated_text, 'Mga Tungkulin');
+  assert.notStrictEqual(T.hashText('Guides'), T.hashTextV1('Guides'));
+  assert.ok(T.CACHE_PREFIX === 'v2:');
+
+  var llm = {
+    askLLM: function() {
+      return Promise.resolve({ text: '["Mga Gabay"]', model: 'groq/llama-3.3-70b-versatile', durationMs: 8 });
+    }
+  };
+  var app = await startTranslateApp(db, {
+    llm: llm,
+    TRANSLATE_OPENAI_BASE: 'http://127.0.0.1:' + fake.port + '/v1',
+    TRANSLATE_OPENAI_KEY: 'test-translate-key'
+  });
+  try {
+    var r = await fetch(app.base + '/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: 'tl', texts: ['Guides'] })
+    });
+    var j = await r.json();
+    assert.strictEqual(j.ok, true);
+    assert.deepStrictEqual(j.translations, ['Mga Gabay']);
+    assert.notDeepStrictEqual(j.translations, ['Mga Tungkulin']);
+    var fresh = await dbGet(db, 'SELECT translated_text FROM page_translations WHERE hash = ? AND lang = ?', [T.hashText('Guides'), 'tl']);
+    assert.ok(fresh && fresh.translated_text === 'Mga Gabay');
+  } finally {
+    app.server.close();
+    fake.server.close();
+    db.close();
   }
 });
