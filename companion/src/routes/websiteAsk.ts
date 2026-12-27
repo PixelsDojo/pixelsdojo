@@ -10,7 +10,8 @@ import {
 } from "../services/knowledge";
 import { validateRephrase } from "../services/rephraseValidator";
 import { buildPixinSystemPrompt, resolveChannel, resolveVerbosity, PixinChannel, ChatVerbosity } from "../services/pixinPersona";
-import { liveWikiFingerprint } from "../services/liveWiki";
+import { getLiveWikiDocs, liveWikiFingerprint } from "../services/liveWiki";
+import { assembleStrategyEventContext, isStrategyOrEventQuestion } from "../services/liveEvents";
 import {
   ChatTurn, sanitizeHistory, formatHistoryForPrompt, sanitizePlayerState, formatPlayerStateForPrompt,
 } from "../services/chatHistory";
@@ -71,6 +72,34 @@ const COMPANION_REDIRECT =
 
 const WIKI_FALLBACK =
   "I'm not sure about that one — try asking in-game or check the wiki: https://www.pixelsdojo.xyz";
+
+const EVENT_LIST_RE =
+  /\b(?:(?:live|current|active)\s+events?|what\s+events?|which\s+events?|any\s+events?\s+(?:on|live|running|active))\b/i;
+
+function liveEventExtra(question: string, playerState: unknown): string {
+  if (!isStrategyOrEventQuestion(question) && !EVENT_LIST_RE.test(question) && !HARD_RE.test(question)) return "";
+  return assembleStrategyEventContext(question, getLiveWikiDocs(), playerState, new Date(), true).promptBlock;
+}
+
+function withLiveEventExtra(question: string, extra: string, playerState: unknown): string {
+  const block = liveEventExtra(question, playerState);
+  if (!block) return extra;
+  return extra ? extra + "\n\n" + block : block;
+}
+
+function formatActiveEventsAnswer(question: string, playerState: unknown): string | null {
+  if (!EVENT_LIST_RE.test(question)) return null;
+  const ctx = assembleStrategyEventContext(question, getLiveWikiDocs(), playerState, new Date(), true);
+  if (!ctx.events.length) {
+    return "I don't have any currently active live events on the wiki. Check https://www.pixelsdojo.xyz/events for the latest list.";
+  }
+  const lines = ["Active live events:"];
+  for (const ev of ctx.events.slice(0, 6)) {
+    const exp = ev.expiresOn ? " (expires " + ev.expiresOn + ")" : "";
+    lines.push(ev.title + exp + (ev.summary ? " — " + ev.summary : ""));
+  }
+  return lines.join("\n");
+}
 
 // Mining-starter questions (topic=mining + beginner phrasing)
 const MINING_STARTER_RE =
@@ -461,6 +490,12 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   // Personal / in-game-only queries → companion redirect (website only)
   if (channel !== "game" && PERSONAL_RE.test(q)) return done(COMPANION_REDIRECT, "redirect");
 
+  const eventListAnswer = formatActiveEventsAnswer(q, opts?.playerState ?? playerState);
+  if (eventListAnswer) {
+    sources = [{ type: "wiki", id: "live-events", title: "Active live events" }];
+    return done(eventListAnswer, "code");
+  }
+
   // Skill/topic category first — skill-specific queries (e.g. "how do I start mining")
   // must not be swallowed by the beginner check below.
   const topicCategory = detectTopicCategory(q);
@@ -524,7 +559,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   // 3) Plain "what is / how does" questions about a guide topic ("VIP", "energy", "taskboard")
   if (kbStrong && (intent === "other" || intent === "about")) {
     sources = kbSources(kb);
-    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly, history, channel, playerStateText, verbosity);
+    const r = await phraseKnowledge(q, kb, withLiveEventExtra(q, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", opts?.playerState ?? playerState), deadline, codeOnly, history, channel, playerStateText, verbosity);
     if (r.mode === "llm" && !history.length) cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model, r.why);
   }
@@ -532,7 +567,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   // Live published wiki that strongly matches beats alias/fuzzy item guesses.
   if (liveStrong) {
     sources = kbSources(kb);
-    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly, history, channel, playerStateText, verbosity);
+    const r = await phraseKnowledge(q, kb, withLiveEventExtra(q, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", opts?.playerState ?? playerState), deadline, codeOnly, history, channel, playerStateText, verbosity);
     if (r.mode === "llm" && !history.length) cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model, r.why);
   }
@@ -567,7 +602,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   // 6) A guide/wiki entry matches strongly even though the wording was "how do I get …"
   if (kbStrong) {
     sources = kbSources(kb);
-    const r = await phraseKnowledge(q, kb, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly, history, channel, playerStateText, verbosity);
+    const r = await phraseKnowledge(q, kb, withLiveEventExtra(q, CURRENCY_RE.test(q) ? "Currency flows:\n" + CURRENCY_FLOWS : "", opts?.playerState ?? playerState), deadline, codeOnly, history, channel, playerStateText, verbosity);
     if (r.mode === "llm" && !history.length) cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model, r.why);
   }
@@ -583,7 +618,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   const isCurrencyQ = CURRENCY_RE.test(q);
   if (kb.length || isCurrencyQ) {
     sources = kbSources(kb);
-    const r = await phraseKnowledge(q, kb, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", deadline, codeOnly, history, channel, playerStateText, verbosity);
+    const r = await phraseKnowledge(q, kb, withLiveEventExtra(q, isCurrencyQ ? "Currency flows:\n" + CURRENCY_FLOWS : "", opts?.playerState ?? playerState), deadline, codeOnly, history, channel, playerStateText, verbosity);
     if (r.mode === "llm" && !history.length) cacheSet(q, r.answer, r.model ?? "");
     return done(r.answer, r.mode, r.model, r.why);
   }
@@ -592,7 +627,7 @@ export async function handleWebsiteQuestionDetailed(question: string, opts?: Web
   //    closest wiki/guide/tip entries plus Lizzy's beginner ladder as background, and its reply goes through the same fact check.
   if (!codeOnly && GENERAL_Q_RE.test(q) && GAME_WORD_RE.test(q)) {
     const loose = searchKnowledgeLoose(retrievalQ, 3);
-    const extra = "[guide: Beginner ladder]\n" + BEGINNER_GUIDE;
+    const extra = withLiveEventExtra(q, "[guide: Beginner ladder]\n" + BEGINNER_GUIDE, opts?.playerState ?? playerState);
     sources = loose.length ? kbSources(loose) : [{ type: "guide", id: "beginner", title: "Beginner ladder" }];
     const r = await phraseKnowledge(q, loose, extra, deadline, false, history, channel, playerStateText, verbosity);
     if (r.mode === "llm" && !history.length) cacheSet(q, r.answer, r.model ?? "");
