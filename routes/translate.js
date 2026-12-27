@@ -31,10 +31,16 @@ var MAX_TEXTS = 80;
 var MAX_TEXT_LEN = 500;
 var MAX_TOTAL_CHARS = 12000;
 var PROPER_NOUNS = 'Pixels, Pixels Dojo, Pixin, $PIXEL, TerraVilla, PIXEL, Ronin';
+var CACHE_PREFIX = 'v2:';
+var TRANSLATE_TIER = 'strong';
 
 function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
 
 function hashText(text) {
+  return crypto.createHash('sha256').update(CACHE_PREFIX + String(text), 'utf8').digest('hex');
+}
+
+function hashTextV1(text) {
   return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
 }
 
@@ -44,6 +50,21 @@ function stripControl(s) {
 
 function allowedLang(lang) {
   return typeof lang === 'string' && has(LANGS, lang);
+}
+
+function isNarrowTranslateModel(model) {
+  var id = String(model || '').toLowerCase();
+  if (!id || id === 'none') return false;
+  if (id.indexOf('allam') !== -1) return true;
+  if (id.indexOf('jais') !== -1) return true;
+  var m = id.match(/(\d+(?:\.\d+)?)b/);
+  var size = m ? parseFloat(m[1]) : 0;
+  if (size > 0 && size < 8) {
+    var multilingual = id.indexOf('llama') !== -1 || id.indexOf('qwen') !== -1 ||
+      id.indexOf('gemma') !== -1 || id.indexOf('mistral') !== -1 || id.indexOf('phi') !== -1;
+    if (!multilingual) return true;
+  }
+  return false;
 }
 
 function validateBody(body) {
@@ -197,33 +218,44 @@ function configuredProviders(env) {
     list.push({ name: 'test', kind: 'openai', baseUrl: testBase, key: testKey, model: envKey(env, 'TRANSLATE_OPENAI_MODEL') || 'translate-test' });
   }
   if (envKey(env, 'GROQ_API_KEY')) {
-    list.push({ name: 'groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', key: envKey(env, 'GROQ_API_KEY'), model: envKey(env, 'TRANSLATE_GROQ_MODEL') || 'llama-3.1-8b-instant' });
+    list.push({ name: 'groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', key: envKey(env, 'GROQ_API_KEY'), model: envKey(env, 'TRANSLATE_GROQ_MODEL') || 'llama-3.3-70b-versatile' });
   }
   if (envKey(env, 'NVIDIA_API_KEY')) {
-    list.push({ name: 'nvidia', kind: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', key: envKey(env, 'NVIDIA_API_KEY'), model: envKey(env, 'TRANSLATE_NVIDIA_MODEL') || 'meta/llama-3.1-8b-instruct' });
+    list.push({ name: 'nvidia', kind: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', key: envKey(env, 'NVIDIA_API_KEY'), model: envKey(env, 'TRANSLATE_NVIDIA_MODEL') || 'meta/llama-3.3-70b-instruct' });
   }
   if (envKey(env, 'OPENROUTER_API_KEY')) {
-    list.push({ name: 'openrouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', key: envKey(env, 'OPENROUTER_API_KEY'), model: envKey(env, 'TRANSLATE_OPENROUTER_MODEL') || 'openrouter/free' });
+    list.push({ name: 'openrouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', key: envKey(env, 'OPENROUTER_API_KEY'), model: envKey(env, 'TRANSLATE_OPENROUTER_MODEL') || 'qwen/qwen-2.5-72b-instruct:free' });
   }
   if (envKey(env, 'GEMINI_API_KEY')) {
     list.push({ name: 'gemini', kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', key: envKey(env, 'GEMINI_API_KEY'), model: envKey(env, 'TRANSLATE_GEMINI_MODEL') || 'gemini-2.0-flash' });
   }
-  return list;
+  return list.filter(function(p) { return !isNarrowTranslateModel(p.model); });
 }
 
-function tryCompanion(prompt) {
+function loadCompanionLlm(override) {
+  if (override) return override;
   try {
-    var llm = require('../companion/dist/services/llm');
+    return require('../companion/dist/services/llm');
+  } catch (e) {
+    return null;
+  }
+}
+
+function tryCompanion(prompt, llmOverride) {
+  try {
+    var llm = loadCompanionLlm(llmOverride);
     if (!llm || typeof llm.askLLM !== 'function') return Promise.resolve(null);
-    return llm.askLLM(prompt, { tier: 'fast', budgetMs: 10000, numPredict: 2500 }).then(function(r) {
-      return r && r.text ? r.text : null;
+    return llm.askLLM(prompt, { tier: TRANSLATE_TIER, budgetMs: 14000, numPredict: 2500 }).then(function(r) {
+      if (!r || !r.text) return null;
+      if (isNarrowTranslateModel(r.model)) return null;
+      return r.text;
     }).catch(function() { return null; });
   } catch (e) {
     return Promise.resolve(null);
   }
 }
 
-function translateMisses(env, lang, texts) {
+function translateMisses(env, lang, texts, llmOverride) {
   if (!texts.length) return Promise.resolve([]);
   var prompt = buildPrompt(lang, texts);
   var timeoutMs = parseInt(env.TRANSLATE_TIMEOUT_MS, 10) > 0 ? parseInt(env.TRANSLATE_TIMEOUT_MS, 10) : 12000;
@@ -231,6 +263,7 @@ function translateMisses(env, lang, texts) {
   function tryProviders(i, providers) {
     if (i >= providers.length) return Promise.resolve(null);
     var p = providers[i];
+    if (isNarrowTranslateModel(p.model)) return tryProviders(i + 1, providers);
     var call = p.kind === 'gemini'
       ? geminiChat(p.baseUrl, p.key, p.model, prompt, timeoutMs)
       : openaiChat(p.baseUrl, p.key, p.model, prompt, timeoutMs);
@@ -241,7 +274,7 @@ function translateMisses(env, lang, texts) {
     }).catch(function() { return tryProviders(i + 1, providers); });
   }
 
-  return tryCompanion(prompt).then(function(raw) {
+  return tryCompanion(prompt, llmOverride).then(function(raw) {
     var parsed = raw ? parseJsonArray(raw, texts.length) : null;
     if (parsed) return parsed;
     return tryProviders(0, configuredProviders(env));
@@ -252,6 +285,7 @@ function createTranslateRouter(opts) {
   opts = opts || {};
   var db = opts.db;
   var env = opts.env || process.env;
+  var llmOverride = opts.llm || null;
   var router = express.Router();
   var limiter = rateLimit({
     windowMs: 60 * 1000,
@@ -296,7 +330,7 @@ function createTranslateRouter(opts) {
 
       if (!missTexts.length) return reply(cached, false);
 
-      return translateMisses(env, lang, missTexts).then(function(translated) {
+      return translateMisses(env, lang, missTexts, llmOverride).then(function(translated) {
         if (!translated) return reply(cached, true);
         var pairs = [];
         missTexts.forEach(function(t, i) {
@@ -324,5 +358,15 @@ function createTranslateRouter(opts) {
 module.exports = {
   createTranslateRouter: createTranslateRouter,
   LANGS: LANGS,
-  _test: { validateBody: validateBody, hashText: hashText, parseJsonArray: parseJsonArray, allowedLang: allowedLang, configuredProviders: configuredProviders }
+  _test: {
+    validateBody: validateBody,
+    hashText: hashText,
+    hashTextV1: hashTextV1,
+    parseJsonArray: parseJsonArray,
+    allowedLang: allowedLang,
+    configuredProviders: configuredProviders,
+    isNarrowTranslateModel: isNarrowTranslateModel,
+    CACHE_PREFIX: CACHE_PREFIX,
+    TRANSLATE_TIER: TRANSLATE_TIER
+  }
 };

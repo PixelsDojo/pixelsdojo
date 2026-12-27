@@ -4,9 +4,13 @@
   var STORAGE_KEY = 'pd-lang';
   var ALLOWED = { en: 1, tl: 1, es: 1, pt: 1, id: 1, fr: 1, vi: 1, zh: 1, ja: 1, ko: 1 };
   var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, SVG: 1, IFRAME: 1 };
+  var BATCH_SIZE = 25;
+  var BATCH_TIMEOUT_MS = 15000;
   var originals = typeof WeakMap === 'function' ? new WeakMap() : null;
   var originalList = [];
   var busy = false;
+  var generation = 0;
+  var inflight = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -135,62 +139,110 @@
   }
 
   function setBusy(on) {
-    busy = on;
+    busy = !!on;
     var sel = $('translate-lang');
-    if (sel) sel.disabled = !!on;
+    if (sel) sel.disabled = false;
     var wrap = document.querySelector('.header-translate');
     if (wrap) wrap.classList.toggle('is-busy', !!on);
   }
 
+  function abortInflight() {
+    if (!inflight) return;
+    try { inflight.abort(); } catch (e) { /* already aborted */ }
+    inflight = null;
+  }
+
+  function fetchBatch(lang, batch, parentSignal) {
+    var ac = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = null;
+    function onParentAbort() { if (ac) ac.abort(); }
+    if (parentSignal && ac) {
+      if (parentSignal.aborted) ac.abort();
+      else if (parentSignal.addEventListener) parentSignal.addEventListener('abort', onParentAbort);
+    }
+    if (ac) timer = setTimeout(function() { ac.abort(); }, BATCH_TIMEOUT_MS);
+    var opts = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: lang, texts: batch })
+    };
+    if (ac) opts.signal = ac.signal;
+    return fetch('/api/translate', opts).then(function(r) {
+      return r.json();
+    }).then(function(data) {
+      if (timer) clearTimeout(timer);
+      if (parentSignal && ac && parentSignal.removeEventListener) parentSignal.removeEventListener('abort', onParentAbort);
+      return data;
+    }).catch(function(err) {
+      if (timer) clearTimeout(timer);
+      if (parentSignal && ac && parentSignal.removeEventListener) parentSignal.removeEventListener('abort', onParentAbort);
+      throw err;
+    });
+  }
+
   function translateTo(lang) {
     if (!ALLOWED[lang]) lang = 'en';
+    generation += 1;
+    var myGen = generation;
+    abortInflight();
     saveLang(lang);
     var sel = $('translate-lang');
+    if (sel) sel.disabled = false;
     if (sel && sel.value !== lang) sel.value = lang;
     document.documentElement.setAttribute('lang', lang === 'zh' ? 'zh-Hans' : lang);
 
     restoreEnglish();
-    if (lang === 'en') return Promise.resolve();
+    if (lang === 'en') {
+      setBusy(false);
+      return Promise.resolve();
+    }
 
     var nodes = collectNodes();
     var cores = uniqueCores(nodes);
-    if (!cores.length) return Promise.resolve();
+    if (!cores.length) {
+      setBusy(false);
+      return Promise.resolve();
+    }
 
     setBusy(true);
+    inflight = typeof AbortController === 'function' ? new AbortController() : null;
+    var signal = inflight ? inflight.signal : null;
     var batches = [];
-    for (var i = 0; i < cores.length; i += 60) batches.push(cores.slice(i, i + 60));
+    for (var i = 0; i < cores.length; i += BATCH_SIZE) batches.push(cores.slice(i, i + BATCH_SIZE));
 
     var map = {};
     var chain = Promise.resolve();
     batches.forEach(function(batch) {
       chain = chain.then(function() {
-        return fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lang: lang, texts: batch })
-        }).then(function(r) { return r.json(); }).then(function(data) {
+        if (myGen !== generation) return;
+        return fetchBatch(lang, batch, signal).then(function(data) {
+          if (myGen !== generation) return;
           var list = data && Array.isArray(data.translations) ? data.translations : batch;
           batch.forEach(function(src, idx) {
             map[src] = typeof list[idx] === 'string' ? list[idx] : src;
           });
+          applyMap(nodes, map);
         }).catch(function() {
+          if (myGen !== generation) return;
           batch.forEach(function(src) { map[src] = src; });
+          applyMap(nodes, map);
         });
       });
     });
     return chain.then(function() {
-      applyMap(nodes, map);
-      setBusy(false);
-    }).catch(function() { setBusy(false); });
+      if (myGen === generation) setBusy(false);
+    }).catch(function() {
+      if (myGen === generation) setBusy(false);
+    });
   }
 
   function bind() {
     var sel = $('translate-lang');
     if (!sel) return;
+    sel.disabled = false;
     var lang = savedLang();
     sel.value = lang;
     sel.addEventListener('change', function() {
-      if (busy) return;
       translateTo(sel.value);
     });
     if (lang !== 'en') {
