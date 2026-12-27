@@ -136,6 +136,20 @@ db.serialize(() => {
     'hash TEXT NOT NULL, lang TEXT NOT NULL, translated_text TEXT NOT NULL, ' +
     'updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (hash, lang))');
 
+  // Verified Pixels creators and their in-game creator codes. Pixin reads the active rows
+  // through GET /api/pixin/creator-codes so event wikis can credit every player and code. Additive only.
+  db.run('CREATE TABLE IF NOT EXISTS creator_codes (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, ' +
+    'x_handle TEXT NOT NULL UNIQUE, ' +
+    'display_name TEXT, ' +
+    'creator_code TEXT, ' +
+    "platform TEXT DEFAULT 'x', " +
+    "notes TEXT DEFAULT '', " +
+    'active INTEGER DEFAULT 1, ' +
+    'created_at DATETIME DEFAULT CURRENT_TIMESTAMP, ' +
+    'updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_creator_codes_active ON creator_codes(active, x_handle)');
+
   // Likes
   db.run(`CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

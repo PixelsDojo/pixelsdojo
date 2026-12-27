@@ -39,6 +39,15 @@
     .pill { font-size: 0.72rem; padding: 0.15rem 0.45rem; border-radius: 999px; }
     .pill-draft { background: rgba(255,200,0,0.2); color: #ffc800; }
     .pill-pub { background: rgba(65,225,20,0.15); color: #41e114; }
+    .pill-off { background: rgba(255,90,90,0.15); color: #ff8a8a; }
+    .code-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 0 1.25rem; }
+    .code-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 0; min-width: 520px; }
+    .code-table th, .code-table td { text-align: left; padding: 0.55rem 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.08); vertical-align: top; }
+    .code-table th { font-size: 0.72rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+    .code-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .code-actions form { margin: 0; }
+    input.code-input { width: 100%; padding: 0.7rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 0.88rem; font-family: inherit; box-sizing: border-box; }
+    .mini-del { color: #ff8a8a; border: 1px solid #ff8a8a; }
   </style>
 </head>
 <body>
@@ -300,6 +309,89 @@
     <button type="submit" class="send-btn">Send voice examples</button>
     <p class="hint" style="margin-top:1rem;">Pixin uses them to write the voice guide (the same as sending "voice: ..." in Telegram, but many at once).</p>
   </form>
+
+  <div class="panel">
+    <h2 class="sec">Creator Codes</h2>
+    <p class="hint" style="margin-top:0;">Verified Pixels creators and their in-game creator codes. Pixin reads the active rows so multi-creator event wikis can credit every player and code.</p>
+    <% if (!creatorCodes || !creatorCodes.length) { %>
+      <p class="hint">No creator codes yet. Add the first one below.</p>
+    <% } else { %>
+      <div class="code-table-wrap">
+      <table class="code-table">
+        <thead>
+          <tr>
+            <th>Handle</th>
+            <th>Display name</th>
+            <th>Creator code</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% creatorCodes.forEach(function(row) { %>
+            <tr>
+              <td>@<%= row.x_handle %></td>
+              <td><%= row.display_name || '' %></td>
+              <td><%= row.creator_code || '' %></td>
+              <td><span class="pill <%= row.active ? 'pill-pub' : 'pill-off' %>"><%= row.active ? 'Active' : 'Inactive' %></span></td>
+              <td>
+                <div class="code-actions">
+                  <a class="mini-btn mini-edit" href="/admin/pixin?edit_code=<%= row.id %>">Edit</a>
+                  <form method="POST" action="/admin/pixin/creator-codes/<%= row.id %>/active">
+                    <input type="hidden" name="active" value="<%= row.active ? '0' : '1' %>">
+                    <button type="submit" class="mini-btn <%= row.active ? 'mini-unpub' : 'mini-pub' %>"><%= row.active ? 'Deactivate' : 'Activate' %></button>
+                  </form>
+                  <form method="POST" action="/admin/pixin/creator-codes/<%= row.id %>/delete" onsubmit="return confirm('Delete the creator code for @<%= row.x_handle %>?');">
+                    <button type="submit" class="mini-btn mini-del">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+      </div>
+    <% } %>
+
+    <% var codeForm = (typeof editCreatorCode !== 'undefined' && editCreatorCode) ? editCreatorCode : ((typeof draftCreatorCode !== 'undefined' && draftCreatorCode) ? draftCreatorCode : {}); %>
+    <% var editingCode = !!(typeof editCreatorCode !== 'undefined' && editCreatorCode && editCreatorCode.id); %>
+    <% var codeIsActive = true; %>
+    <% if (codeForm && Object.prototype.hasOwnProperty.call(codeForm, 'active')) { codeIsActive = !(String(codeForm.active) === '0' || codeForm.active === 0 || codeForm.active === false); } %>
+    <form method="POST" action="<%= editingCode ? ('/admin/pixin/creator-codes/' + editCreatorCode.id) : '/admin/pixin/creator-codes' %>">
+      <h2 class="sec"><%= editingCode ? 'Edit creator code' : 'Add a creator code' %></h2>
+      <div class="form-group">
+        <label for="cc_handle">X handle</label>
+        <input id="cc_handle" class="code-input" type="text" name="x_handle" maxlength="60" required placeholder="@pixelsdojo" value="<%= (codeForm && codeForm.x_handle) ? codeForm.x_handle : '' %>">
+      </div>
+      <div class="form-group">
+        <label for="cc_name">Display name</label>
+        <input id="cc_name" class="code-input" type="text" name="display_name" maxlength="80" required placeholder="Pixels Dojo" value="<%= (codeForm && codeForm.display_name) ? codeForm.display_name : '' %>">
+      </div>
+      <div class="form-group">
+        <label for="cc_code">Creator code</label>
+        <input id="cc_code" class="code-input" type="text" name="creator_code" maxlength="40" required placeholder="PIXELSDOJO" value="<%= (codeForm && codeForm.creator_code) ? codeForm.creator_code : '' %>">
+      </div>
+      <div class="form-group">
+        <label for="cc_platform">Platform</label>
+        <input id="cc_platform" class="code-input" type="text" name="platform" maxlength="20" placeholder="x" value="<%= (codeForm && codeForm.platform) ? codeForm.platform : 'x' %>">
+      </div>
+      <div class="form-group">
+        <label for="cc_notes">Notes (optional)</label>
+        <input id="cc_notes" class="code-input" type="text" name="notes" maxlength="400" placeholder="Shown to Pixin, not on the public site" value="<%= (codeForm && codeForm.notes) ? codeForm.notes : '' %>">
+      </div>
+      <div class="form-group">
+        <label for="cc_active">Status</label>
+        <select id="cc_active" name="active">
+          <option value="1" <%= codeIsActive ? 'selected' : '' %>>Active</option>
+          <option value="0" <%= codeIsActive ? '' : 'selected' %>>Inactive</option>
+        </select>
+      </div>
+      <button type="submit" class="send-btn"><%= editingCode ? 'Save changes' : 'Add creator code' %></button>
+      <% if (editingCode) { %>
+        <p class="hint" style="margin-top:1rem;"><a href="/admin/pixin" class="back-link" style="margin:0;">Cancel edit</a></p>
+      <% } %>
+    </form>
+  </div>
 
   <form class="panel" method="POST" action="/admin/pixin/creators">
     <h2 class="sec">Creators to follow</h2>

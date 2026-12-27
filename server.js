@@ -2020,27 +2020,37 @@ function renderPixinAdmin(req, res, extra) {
               var publishedToday = countRow && countRow.n ? countRow.n : 0;
               db.all("SELECT p.id, p.slug, p.title, COALESCE(p.status, 'published') AS status, p.created_at, p.updated_at FROM pages p JOIN users u ON u.id = p.author_id WHERE u.email = ? ORDER BY p.id DESC LIMIT 40",
                 ['pixin@bot.invalid'], function(pageErr, pixinPages) {
-                res.render('admin-pixin', {
-                  user: req.session.user,
-                  amas: amas,
-                  allAmas: allAmas,
-                  creators: Array.isArray(creators) ? creators : [],
-                  questions: Array.isArray(questions) ? questions : [],
-                  pending: pending,
-                  pendingBy: pendingBy,
-                  sent: extra.sent || '',
-                  saved: extra.saved || '',
-                  error: extra.error || '',
-                  chosen: extra.chosen || '',
-                  dateError: extra.dateError || '',
-                  chosenDate: extra.chosenDate || '',
-                  draftCreators: extra.draftCreators || '',
-                  draftVoice: extra.draftVoice || '',
-                  readyPosts: Array.isArray(readyPosts) ? readyPosts : [],
-                  publishMode: publishMode,
-                  dailyPublishLimit: pixinDailyPublishLimit(),
-                  publishedToday: publishedToday,
-                  pixinPages: Array.isArray(pixinPages) ? pixinPages : []
+                db.all('SELECT id, x_handle, display_name, creator_code, platform, notes, active, created_at, updated_at FROM creator_codes ORDER BY x_handle ASC', [], function(codeErr, codeRows) {
+                  var creatorCodes = Array.isArray(codeRows) ? codeRows : [];
+                  var editCreatorCode = extra.editCreatorCode || null;
+                  if (!editCreatorCode && extra.editCodeId) {
+                    creatorCodes.forEach(function(row) { if (row.id === extra.editCodeId) editCreatorCode = row; });
+                  }
+                  res.render('admin-pixin', {
+                    user: req.session.user,
+                    amas: amas,
+                    allAmas: allAmas,
+                    creators: Array.isArray(creators) ? creators : [],
+                    questions: Array.isArray(questions) ? questions : [],
+                    pending: pending,
+                    pendingBy: pendingBy,
+                    sent: extra.sent || '',
+                    saved: extra.saved || '',
+                    error: extra.error || '',
+                    chosen: extra.chosen || '',
+                    dateError: extra.dateError || '',
+                    chosenDate: extra.chosenDate || '',
+                    draftCreators: extra.draftCreators || '',
+                    draftVoice: extra.draftVoice || '',
+                    readyPosts: Array.isArray(readyPosts) ? readyPosts : [],
+                    publishMode: publishMode,
+                    dailyPublishLimit: pixinDailyPublishLimit(),
+                    publishedToday: publishedToday,
+                    pixinPages: Array.isArray(pixinPages) ? pixinPages : [],
+                    creatorCodes: creatorCodes,
+                    editCreatorCode: editCreatorCode,
+                    draftCreatorCode: extra.draftCreatorCode || null
+                  });
                 });
               });
             });
@@ -2071,9 +2081,95 @@ function pixinQueue(req, res, kind, ref, title, body, okMessage, extraOnError) {
   });
 }
 app.get('/admin/pixin', requireAdmin, function(req, res) {
+  var editCodeId = parseInt(req.query.edit_code, 10);
   renderPixinAdmin(req, res, {
     sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '',
-    saved: req.query.saved ? String(req.query.saved).slice(0, 200) : ''
+    saved: req.query.saved ? String(req.query.saved).slice(0, 200) : '',
+    editCodeId: editCodeId > 0 ? editCodeId : 0
+  });
+});
+function pixinCreatorCodeFail(req, res, message, draft) {
+  renderPixinAdmin(req, res, { error: message, draftCreatorCode: draft || null, editCreatorCode: draft && draft.id ? draft : null });
+}
+app.post('/admin/pixin/creator-codes', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var parsed = pixinDoorHelpers.parseCreatorCodeInput(req.body);
+  if (parsed.errors) return pixinCreatorCodeFail(req, res, parsed.errors[0], req.body || {});
+  var d = parsed.value;
+  db.get('SELECT id FROM creator_codes WHERE x_handle = ?', [d.x_handle], function(err, row) {
+    if (err) {
+      console.error('creator_codes lookup failed:', err.message);
+      return pixinCreatorCodeFail(req, res, 'Could not save that creator code. Please try again.', req.body || {});
+    }
+    if (row) return pixinCreatorCodeFail(req, res, 'That X handle is already in the creator codes directory.', req.body || {});
+    db.run('INSERT INTO creator_codes (x_handle, display_name, creator_code, platform, notes, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+      [d.x_handle, d.display_name, d.creator_code, d.platform, d.notes, d.active], function(insErr) {
+      if (insErr) {
+        if (String(insErr.message || '').indexOf('UNIQUE') !== -1) {
+          return pixinCreatorCodeFail(req, res, 'That X handle is already in the creator codes directory.', req.body || {});
+        }
+        console.error('creator_codes insert failed:', insErr.message);
+        return pixinCreatorCodeFail(req, res, 'Could not save that creator code. Please try again.', req.body || {});
+      }
+      res.redirect('/admin/pixin?saved=' + encodeURIComponent('Creator code saved for @' + d.x_handle + '.'));
+    });
+  });
+});
+app.post('/admin/pixin/creator-codes/:id', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var id = parseInt(req.params.id, 10);
+  if (!(id > 0)) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', req.body || {});
+  var parsed = pixinDoorHelpers.parseCreatorCodeInput(req.body);
+  var draft = Object.assign({ id: id }, req.body || {});
+  if (parsed.errors) return pixinCreatorCodeFail(req, res, parsed.errors[0], draft);
+  var d = parsed.value;
+  db.get('SELECT id FROM creator_codes WHERE id = ?', [id], function(err, existing) {
+    if (err || !existing) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', draft);
+    db.get('SELECT id FROM creator_codes WHERE x_handle = ? AND id != ?', [d.x_handle, id], function(dupErr, dup) {
+      if (dupErr) {
+        console.error('creator_codes update lookup failed:', dupErr.message);
+        return pixinCreatorCodeFail(req, res, 'Could not save that creator code. Please try again.', draft);
+      }
+      if (dup) return pixinCreatorCodeFail(req, res, 'That X handle is already in the creator codes directory.', draft);
+      db.run('UPDATE creator_codes SET x_handle = ?, display_name = ?, creator_code = ?, platform = ?, notes = ?, active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        [d.x_handle, d.display_name, d.creator_code, d.platform, d.notes, d.active, id], function(updErr) {
+        if (updErr) {
+          if (String(updErr.message || '').indexOf('UNIQUE') !== -1) {
+            return pixinCreatorCodeFail(req, res, 'That X handle is already in the creator codes directory.', draft);
+          }
+          console.error('creator_codes update failed:', updErr.message);
+          return pixinCreatorCodeFail(req, res, 'Could not save that creator code. Please try again.', draft);
+        }
+        res.redirect('/admin/pixin?saved=' + encodeURIComponent('Creator code updated for @' + d.x_handle + '.'));
+      });
+    });
+  });
+});
+app.post('/admin/pixin/creator-codes/:id/active', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var id = parseInt(req.params.id, 10);
+  if (!(id > 0)) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', null);
+  var active = String((req.body && req.body.active) || '').trim() === '1' ? 1 : 0;
+  db.run('UPDATE creator_codes SET active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [active, id], function(err) {
+    if (err) {
+      console.error('creator_codes active toggle failed:', err.message);
+      return pixinCreatorCodeFail(req, res, 'Could not update that creator code. Please try again.', null);
+    }
+    if (!this.changes) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', null);
+    res.redirect('/admin/pixin?saved=' + encodeURIComponent(active ? 'Creator code activated.' : 'Creator code deactivated.'));
+  });
+});
+app.post('/admin/pixin/creator-codes/:id/delete', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var id = parseInt(req.params.id, 10);
+  if (!(id > 0)) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', null);
+  db.run('DELETE FROM creator_codes WHERE id = ?', [id], function(err) {
+    if (err) {
+      console.error('creator_codes delete failed:', err.message);
+      return pixinCreatorCodeFail(req, res, 'Could not delete that creator code. Please try again.', null);
+    }
+    if (!this.changes) return pixinCreatorCodeFail(req, res, 'That creator code is not in the directory.', null);
+    res.redirect('/admin/pixin?saved=' + encodeURIComponent('Creator code deleted.'));
   });
 });
 app.post('/admin/pixin/settings', requireAdmin, function(req, res) {
