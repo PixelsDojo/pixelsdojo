@@ -217,6 +217,15 @@ db.serialize(() => {
           else console.log('announcement setting ready');
         }
       );
+      // Pixin site publishing: default is 1-tap Telegram approval. Allowed: off | approval | auto
+      db.run(
+        `INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)`,
+        ['pixin_publish_mode', 'approval'],
+        (err) => {
+          if (err) console.error('Error seeding pixin_publish_mode setting:', err.message);
+          else console.log('pixin_publish_mode setting ready');
+        }
+      );
     }
   });
 

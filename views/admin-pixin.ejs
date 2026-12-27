@@ -29,6 +29,16 @@
     textarea.short { min-height: 70px; }
     .qrow { border-top: 1px solid rgba(255,255,255,0.08); padding: 1rem 0; }
     .qrow:first-of-type { border-top: 0; }
+    .draft-row { border-top: 1px solid rgba(255,255,255,0.08); padding: 0.9rem 0; display: flex; gap: 0.75rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+    .draft-row:first-of-type { border-top: 0; }
+    .draft-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .mini-btn { background: transparent; border-radius: 8px; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    .mini-edit { color: var(--cyan); border: 1px solid var(--cyan); }
+    .mini-pub { color: #41e114; border: 1px solid #41e114; background: rgba(65,225,20,0.12); }
+    .mini-unpub { color: #ffc800; border: 1px solid #ffc800; background: rgba(255,200,0,0.12); }
+    .pill { font-size: 0.72rem; padding: 0.15rem 0.45rem; border-radius: 999px; }
+    .pill-draft { background: rgba(255,200,0,0.2); color: #ffc800; }
+    .pill-pub { background: rgba(65,225,20,0.15); color: #41e114; }
   </style>
 </head>
 <body>
@@ -39,6 +49,9 @@
   <h1>Pixin 🐰</h1>
   <p class="sub">Everything long goes to Pixin from here. He collects it within a minute and confirms each one on Telegram. Telegram is only for short commands.</p>
 
+  <% if (saved) { %>
+    <div class="ok"><%= saved %></div>
+  <% } %>
   <% if (sent) { %>
     <div class="ok">Sent ✅ <strong><%= sent %></strong>. Pixin confirms on Telegram within a minute.</div>
   <% } %>
@@ -48,6 +61,46 @@
   <% if (pending) { %>
     <p class="hint"><strong><%= pending %> sent, waiting for Pixin to pick up.</strong></p>
   <% } %>
+
+  <form class="panel" method="POST" action="/admin/pixin/settings">
+    <h2 class="sec">Site Publishing</h2>
+    <p class="hint" style="margin-top:0;">Pixin can put his own drafts live. Default is 1-tap Telegram approval: he asks you, you tap once, then he publishes. You can switch this anytime.</p>
+    <div class="form-group">
+      <label for="publish_mode">How Pixin may publish</label>
+      <select id="publish_mode" name="publish_mode">
+        <option value="off" <%= publishMode === 'off' ? 'selected' : '' %>>Off (manual only)</option>
+        <option value="approval" <%= publishMode === 'approval' ? 'selected' : '' %>>1-tap Telegram approval</option>
+        <option value="auto" <%= publishMode === 'auto' ? 'selected' : '' %>>Auto-publish</option>
+      </select>
+    </div>
+    <p class="hint">Published today: <strong><%= publishedToday %></strong> of <strong><%= dailyPublishLimit %></strong>.</p>
+    <button type="submit" class="send-btn">Save</button>
+  </form>
+
+  <div class="panel">
+    <h2 class="sec">Pixin Drafts</h2>
+    <% if (!pixinPages || !pixinPages.length) { %>
+      <p class="hint">Pixin has not written any wiki pages yet.</p>
+    <% } else { %>
+      <% pixinPages.forEach(function(page) { %>
+        <div class="draft-row">
+          <div>
+            <strong><%= page.title %></strong>
+            <span class="pill <%= page.status === 'draft' ? 'pill-draft' : 'pill-pub' %>"><%= page.status === 'draft' ? 'Draft' : 'Published' %></span>
+            <p class="hint" style="margin:0.35rem 0 0;"><%= page.slug %></p>
+          </div>
+          <div class="draft-actions">
+            <a class="mini-btn mini-edit" href="/admin?edit=<%= page.id %>">Edit</a>
+            <% if (page.status === 'draft') { %>
+              <button type="button" class="mini-btn mini-pub" onclick="setPixinPageStatus(<%= page.id %>, 'publish')">Publish</button>
+            <% } else { %>
+              <button type="button" class="mini-btn mini-unpub" onclick="setPixinPageStatus(<%= page.id %>, 'unpublish')">Unpublish</button>
+            <% } %>
+          </div>
+        </div>
+      <% }); %>
+    <% } %>
+  </div>
 
   <form class="panel" method="POST" action="/admin/pixin/article" enctype="multipart/form-data">
     <h2 class="sec">My article</h2>
@@ -147,7 +200,7 @@
       </div>
     </div>
     <button type="submit" class="send-btn">Send article</button>
-    <p class="hint" style="margin-top:1rem;">Pixin makes a wiki DRAFT (not public), sends you the link on Telegram, and puts an X share post in the next list. You publish in /admin when you are happy. Pictures are kept safe and placed in the article once the picture upload is switched on.</p>
+    <p class="hint" style="margin-top:1rem;">Pixin makes a wiki draft, sends you the link on Telegram, and puts an X share post in the next list. Pictures are placed in the article. Publishing follows the Site Publishing setting above.</p>
   </form>
 
   <div class="panel">
@@ -276,6 +329,16 @@
     });
   };
 })();
+function setPixinPageStatus(id, action) {
+  if (action === 'unpublish' && !confirm('Unpublish this page? It disappears from the public site and becomes a draft again.')) return;
+  fetch('/admin/pages/' + id + '/' + action, { method: 'POST' })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.success) location.reload();
+    else alert(d.error || 'Failed');
+  })
+  .catch(function(err) { alert('Error: ' + err.message); });
+}
 function addPicRow() {
   for (var n = 1; n <= 10; n++) {
     var row = document.getElementById('picrow' + n);

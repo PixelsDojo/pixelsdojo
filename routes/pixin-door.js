@@ -2,15 +2,18 @@
 // routes/pixin-door.js — the Pixin wiki door  (/api/pixin/*)
 // ─────────────────────────────────────────────────────────────
 // Lets Pixin (the Pixels Dojo AI wiki assistant, a separate Railway service) read the wiki and the game
-// knowledge, and create wiki DRAFTS. Nothing else.
+// knowledge, create wiki DRAFTS, and publish his own drafts when the owner allows it.
 //
 //   READ   GET  /wiki/search   published pages only (empty q = list them)
 //          GET  /wiki/page/:slug   one published page as plain text + headings + links
 //          GET  /game/lookup?q=    the site's own game-knowledge engine, code-written answers only (no language
 //                                  model), with named sources
 //   WRITE  POST /wiki/drafts   create a draft. The server forces status='draft' and the author (the "Pixin" user,
-//                              is_admin=0). Any "status"/"author" field is refused. No publish, edit or delete exists.
+//                              is_admin=0). Any "status"/"author" field is refused. PUT/PATCH/DELETE stay blocked.
 //          GET  /wiki/drafts   Pixin's own pages and their status (so he can see what was approved)
+//          GET  /settings      publish_mode (off | approval | auto), daily_publish_limit, published_today
+//          POST /wiki/drafts/:id/publish   publish ONE of Pixin's own drafts, gated by publish_mode and the daily cap.
+//                              Never publishes or changes a page authored by anyone else.
 //   EDITS  POST /wiki/suggestions   a SUGGESTED edit to an existing page (exact-text replace / insert / summary). Stored as pending; nothing on the page changes until the owner
 //          approves it in /admin/suggestions. GET /wiki/suggestions lists Pixin's own with their status. At most 5 a day, 2 pending per page.
 //   IMAGES POST /images   a picture for an article draft (checked, renamed, stored in the page-image folder); drafts use it in an img block
@@ -42,6 +45,9 @@ var IMG_SRC_RE = /^\/images\/pages\/pixin-[0-9a-f]{16}\.(jpg|png|webp|gif)$/;
 var MAX_IMAGES_PER_DRAFT = 12;
 var YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 var MAX_VIDEOS_PER_DRAFT = 3;
+var PUBLISH_MODES = ['off', 'approval', 'auto'];
+var PUBLISH_MODE_KEY = 'pixin_publish_mode';
+var APPROVED_BY = ['telegram', 'auto'];
 
 var RESERVED_SLUGS = ['terravilla-map-guide', 'start-here', 'planting-guide', 'recipes', 'unlock-guide', 'home', 'index'];
 var RESERVED_SLUG_PREFIXES = ['ama-'];
@@ -163,6 +169,16 @@ function slugify(title) {
   var s = String(title || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   s = s.slice(0, 70).replace(/-+$/g, '');
   return s || 'pixin-draft';
+}
+
+function normalizePublishMode(value) {
+  var s = String(value === undefined || value === null ? '' : value).trim().toLowerCase();
+  return PUBLISH_MODES.indexOf(s) !== -1 ? s : 'approval';
+}
+
+function dailyPublishLimitFrom(env) {
+  var n = parseInt((env || {}).PIXIN_DAILY_PUBLISH_LIMIT, 10);
+  return n > 0 ? n : 10;
 }
 
 function isReservedSlug(slug) {
@@ -350,6 +366,7 @@ function createPixinDoor(opts) {
   var pixinUserId = null;
   var imageDir = String(opts.imageDir || env.PIXIN_PAGE_IMAGES_DIR || '/app/data/images/pages');
   var dailyImages = parseInt(env.PIXIN_DOOR_DAILY_IMAGES, 10) > 0 ? parseInt(env.PIXIN_DOOR_DAILY_IMAGES, 10) : 60;
+  var dailyPublishes = dailyPublishLimitFrom(env);
   try { fs.mkdirSync(imageDir, { recursive: true }); } catch (e) { /* the upload then answers with an error */ }
   function imgOk(src) {
     if (!IMG_SRC_RE.test(src)) return false;
@@ -410,6 +427,18 @@ function createPixinDoor(opts) {
   function categoriesList() {
     return dbAll("SELECT DISTINCT category FROM pages WHERE category IS NOT NULL AND category != '' ORDER BY category", []).then(function(rows) {
       return rows.map(function(r) { return r.category; });
+    });
+  }
+
+  function readPublishMode() {
+    return dbGet('SELECT value FROM site_settings WHERE key = ?', [PUBLISH_MODE_KEY]).then(function(row) {
+      return normalizePublishMode(row && row.value);
+    }).catch(function() { return 'approval'; });
+  }
+
+  function publishedToday() {
+    return dbGet("SELECT COUNT(*) AS n FROM pixin_door_audit WHERE action = 'draft_publish' AND ok = 1 AND ts > datetime('now', '-1 day')", []).then(function(r) {
+      return r && r.n ? r.n : 0;
     });
   }
 
@@ -609,7 +638,7 @@ function createPixinDoor(opts) {
       if (allowed.indexOf(req.method) !== -1 || (req.method === 'HEAD' && allowed.indexOf('GET') !== -1)) return next();
       res.set('Allow', allowed.join(', '));
       var msg = req.method === 'DELETE' || req.method === 'PUT' || req.method === 'PATCH'
-        ? 'drafts are create-only: nothing can be edited, published or deleted through this door'
+        ? 'drafts cannot be edited or deleted through this door'
         : 'method not allowed';
       return res.status(405).json({ error: msg });
     };
@@ -792,11 +821,50 @@ function createPixinDoor(opts) {
             [r[1], d.title, d.html, d.category, d.difficulty, d.summary, r[0], d.keywords || null]).then(function(ins) {
             audit('draft_create', ins.lastID + ':' + r[1], ip, true, d.idem || null);
             res.status(201).json({ ok: true, id: ins.lastID, slug: r[1], status: 'draft', admin_edit_path: '/admin?edit=' + ins.lastID, preview_path: '/pages/' + r[1],
-              note: 'Saved as a draft. It is not public. The owner approves it in /admin.' });
+              note: 'Saved as a draft. It is not public until it is published under the site publishing mode.' });
           });
         });
       });
     }
+  });
+
+  // ── READ: publishing mode and today's publish count (Pixin checks this before asking for a 1-tap approval) ──
+  router.all('/settings', onlyMethods(['GET']), function(req, res) {
+    Promise.all([readPublishMode(), publishedToday()]).then(function(r) {
+      audit('settings', r[0], req.ip, true);
+      res.json({ publish_mode: r[0], daily_publish_limit: dailyPublishes, published_today: r[1] });
+    }).catch(function(err) { fail(res, err, 'settings', req.ip); });
+  });
+
+  // ── WRITE: publish ONE of Pixin's own drafts. Never a page authored by anyone else. PUT/PATCH/DELETE stay blocked. ──
+  router.all('/wiki/drafts/:id/publish', onlyMethods(['POST']), function(req, res) {
+    var ip = req.ip;
+    var id = parseInt(req.params.id, 10);
+    if (!(id > 0)) { audit('publish_refused', 'bad id', ip, false); return res.status(404).json({ error: 'not found' }); }
+    var approvedBy = req.body && typeof req.body.approved_by === 'string' ? req.body.approved_by : '';
+    if (approvedBy && APPROVED_BY.indexOf(approvedBy) === -1) approvedBy = '';
+
+    dbGet('SELECT id FROM users WHERE email = ?', [PIXIN_EMAIL]).then(function(pixin) {
+      return dbGet('SELECT id, slug, status, author_id FROM pages WHERE id = ?', [id]).then(function(page) {
+        if (!page) { audit('publish_refused', 'no such page', ip, false); return res.status(404).json({ error: 'not found' }); }
+        if (!pixin || page.author_id !== pixin.id) { audit('publish_refused', 'not pixin page ' + id, ip, false); return res.status(403).json({ error: 'not_pixin_page' }); }
+        if (page.status !== 'draft') { audit('publish_refused', 'not a draft ' + id, ip, false); return res.status(403).json({ error: 'not_a_draft' }); }
+        return Promise.all([readPublishMode(), publishedToday()]).then(function(st) {
+          var mode = st[0];
+          var today = st[1];
+          if (mode === 'off') { audit('publish_refused', 'publishing_disabled', ip, false); return res.status(403).json({ error: 'publishing_disabled' }); }
+          if (mode === 'approval' && approvedBy !== 'telegram') { audit('publish_refused', 'approval_required', ip, false); return res.status(403).json({ error: 'approval_required' }); }
+          if (mode === 'auto' && approvedBy !== 'telegram' && approvedBy !== 'auto') { audit('publish_refused', 'approval_required', ip, false); return res.status(403).json({ error: 'approval_required' }); }
+          if (today >= dailyPublishes) { audit('publish_refused', 'daily limit', ip, false); return res.status(429).json({ error: 'daily publish limit reached (' + dailyPublishes + '); try tomorrow' }); }
+          return dbRun("UPDATE pages SET status = 'published', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'draft' AND author_id = ?", [id, pixin.id]).then(function(upd) {
+            if (!upd.changes) { audit('publish_refused', 'race ' + id, ip, false); return res.status(403).json({ error: 'not_a_draft' }); }
+            audit('draft_publish', id + ':' + page.slug + ':' + approvedBy, ip, true);
+            if (typeof opts.onWikiChanged === 'function') { try { opts.onWikiChanged(); } catch (e) { /* index refresh must never undo a publish */ } }
+            res.json({ ok: true, id: page.id, slug: page.slug, url: siteBase + '/pages/' + page.slug, status: 'published' });
+          });
+        });
+      });
+    }).catch(function(err) { fail(res, err, 'draft_publish', ip); });
   });
 
   // ── SUGGESTED EDITS to existing pages: stored as pending, applied only by the owner in /admin/suggestions ──
@@ -847,5 +915,8 @@ function createPixinDoor(opts) {
   return out;
 }
 
-module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SLUGS, _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
-  htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, IMG_SRC_RE: IMG_SRC_RE, isReservedSlug: isReservedSlug } };
+module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SLUGS, PUBLISH_MODES: PUBLISH_MODES, PUBLISH_MODE_KEY: PUBLISH_MODE_KEY,
+  normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom,
+  _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
+  htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, IMG_SRC_RE: IMG_SRC_RE, isReservedSlug: isReservedSlug,
+  normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom } };

@@ -172,7 +172,7 @@ test('the admin publishes and unpublishes it; visitors only ever see it while it
   assert.strictEqual((await request('POST', '/admin/pages/99999/publish', null, Object.assign({ Cookie: cookie }, BROWSER))).status, 404);
 });
 
-test('only an admin on this site can change a status; Pixin\'s door cannot publish', async function() {
+test('only an admin on this site can change a status; Pixin\'s door cannot publish through the old admin path', async function() {
   assert.strictEqual((await request('POST', '/admin/pages/' + draft.id + '/publish', null, BROWSER)).status, 401);                                   // a visitor
   assert.strictEqual((await request('POST', '/admin/pages/' + draft.id + '/publish', null, Object.assign({ Cookie: cookie }, { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' }))).status, 403);
   await register('plainuser');
