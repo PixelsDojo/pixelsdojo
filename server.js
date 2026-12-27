@@ -126,7 +126,8 @@ app.post('/api/pixin/answer', express.json({ limit: '256kb' }), function(req, re
 app.locals.companionApiBase = COMPANION_LOCAL ? COMPANION_BASE_PATH : CONTENT_HQ_PUBLIC_URL;
 
 // ─── Pixin wiki door (/api/pixin) ────────────────────────────────────────────
-// Read the wiki + game knowledge, create wiki DRAFTS. Bearer token PIXIN_WIKI_TOKEN (32+ characters).
+// Read the wiki + game knowledge, create wiki DRAFTS, and publish Pixin's own drafts when the owner allows it.
+// Bearer token PIXIN_WIKI_TOKEN (32+ characters).
 // Not mounted at all unless the token is set. Mounted HERE, above the maintenance page, helmet, xss-clean (which
 // would mangle bodies), the site rate limiters and sessions: the door brings its own parser, limits and auth.
 // A-Ads: the unit number comes from a Railway variable (AADS_UNIT_ID); empty = no ads, no CSP change
@@ -151,7 +152,8 @@ var pixinDoor = require('./routes/pixin-door').createPixinDoor({
   loadProviders: function() {
     if (!COMPANION_LOCAL) return null;
     try { return require('./companion/dist/services/llmProviders'); } catch (e) { return null; }
-  }
+  },
+  onWikiChanged: pixinWikiChanged
 });
 // Which key does each language-model provider use? One line per provider with a SHORT fingerprint (the first 6 hex characters of the
 // key's SHA-256: it cannot be turned back into the key). Pixin prints the same fingerprint for his keys, so the two can be compared by eye.
@@ -1993,6 +1995,10 @@ function pixinDateOk(text) {                     // YYYY-MM-DD, a real day, not 
   if (d.getTime() > now + 2 * 86400000 || d.getTime() < now - 400 * 86400000) return '';
   return m[1] + '-' + m[2] + '-' + m[3];
 }
+var pixinDoorHelpers = require('./routes/pixin-door');
+function pixinDailyPublishLimit() {
+  return pixinDoorHelpers.dailyPublishLimitFrom(process.env);
+}
 function renderPixinAdmin(req, res, extra) {
   extra = extra || {};
   pixinAmasAll(function(allAmas) {
@@ -2004,22 +2010,36 @@ function renderPixinAdmin(req, res, extra) {
           var pendingBy = {};
           var pending = 0;
           (rows || []).forEach(function(r) { pendingBy[r.kind] = r.n; pending += r.n; });
-          res.render('admin-pixin', {
-            user: req.session.user,
-            amas: amas,
-            allAmas: allAmas,
-            creators: Array.isArray(creators) ? creators : [],
-            questions: Array.isArray(questions) ? questions : [],
-            pending: pending,
-            pendingBy: pendingBy,
-            sent: extra.sent || '',
-            error: extra.error || '',
-            chosen: extra.chosen || '',
-            dateError: extra.dateError || '',
-            chosenDate: extra.chosenDate || '',
-            draftCreators: extra.draftCreators || '',
-            draftVoice: extra.draftVoice || '',
-            readyPosts: Array.isArray(readyPosts) ? readyPosts : []
+          db.get('SELECT value FROM site_settings WHERE key = ?', ['pixin_publish_mode'], function(modeErr, modeRow) {
+            var publishMode = pixinDoorHelpers.normalizePublishMode(modeRow && modeRow.value);
+            db.get("SELECT COUNT(*) AS n FROM pixin_door_audit WHERE action = 'draft_publish' AND ok = 1 AND ts > datetime('now', '-1 day')", [], function(countErr, countRow) {
+              var publishedToday = countRow && countRow.n ? countRow.n : 0;
+              db.all("SELECT p.id, p.slug, p.title, COALESCE(p.status, 'published') AS status, p.created_at, p.updated_at FROM pages p JOIN users u ON u.id = p.author_id WHERE u.email = ? ORDER BY p.id DESC LIMIT 40",
+                ['pixin@bot.invalid'], function(pageErr, pixinPages) {
+                res.render('admin-pixin', {
+                  user: req.session.user,
+                  amas: amas,
+                  allAmas: allAmas,
+                  creators: Array.isArray(creators) ? creators : [],
+                  questions: Array.isArray(questions) ? questions : [],
+                  pending: pending,
+                  pendingBy: pendingBy,
+                  sent: extra.sent || '',
+                  saved: extra.saved || '',
+                  error: extra.error || '',
+                  chosen: extra.chosen || '',
+                  dateError: extra.dateError || '',
+                  chosenDate: extra.chosenDate || '',
+                  draftCreators: extra.draftCreators || '',
+                  draftVoice: extra.draftVoice || '',
+                  readyPosts: Array.isArray(readyPosts) ? readyPosts : [],
+                  publishMode: publishMode,
+                  dailyPublishLimit: pixinDailyPublishLimit(),
+                  publishedToday: publishedToday,
+                  pixinPages: Array.isArray(pixinPages) ? pixinPages : []
+                });
+              });
+            });
           });
         });
        });
@@ -2047,7 +2067,26 @@ function pixinQueue(req, res, kind, ref, title, body, okMessage, extraOnError) {
   });
 }
 app.get('/admin/pixin', requireAdmin, function(req, res) {
-  renderPixinAdmin(req, res, { sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '' });
+  renderPixinAdmin(req, res, {
+    sent: req.query.sent ? String(req.query.sent).slice(0, 200) : '',
+    saved: req.query.saved ? String(req.query.saved).slice(0, 200) : ''
+  });
+});
+app.post('/admin/pixin/settings', requireAdmin, function(req, res) {
+  if (!pixinSameOrigin(req, res)) return;
+  var mode = pixinDoorHelpers.normalizePublishMode(req.body && req.body.publish_mode);
+  var raw = req.body && typeof req.body.publish_mode === 'string' ? req.body.publish_mode.trim().toLowerCase() : '';
+  if (['off', 'approval', 'auto'].indexOf(raw) === -1) {
+    return renderPixinAdmin(req, res, { error: 'Choose Off, 1-tap Telegram approval, or Auto-publish.' });
+  }
+  db.run("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
+    ['pixin_publish_mode', mode], function(err) {
+    if (err) {
+      console.error('pixin_publish_mode save failed:', err.message);
+      return renderPixinAdmin(req, res, { error: 'Could not save the publishing setting. Please try again.' });
+    }
+    res.redirect('/admin/pixin?saved=' + encodeURIComponent('Site publishing saved.'));
+  });
 });
 app.get('/admin/pixin-transcript', requireAdmin, function(req, res) { res.redirect('/admin/pixin'); });
 app.post('/admin/pixin-transcript', requireAdmin, function(req, res) {
@@ -2338,7 +2377,7 @@ app.get('/admin/pages/:id/edit', requireAdmin, (req, res) => {
   });
 });
 
-// Publish / unpublish a page (admin only; any page, including Pixin's drafts). The wiki door can only create drafts and still cannot do this.
+// Publish / unpublish a page (admin only; any page, including Pixin's drafts). The wiki door can publish only Pixin's own drafts, and only when publish_mode allows it.
 function adminSetPageStatus(req, res, status) {
   if (!pixinSameOrigin(req, res)) return;
   db.run('UPDATE pages SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, req.params.id], function(err) {

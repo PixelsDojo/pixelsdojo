@@ -5,7 +5,7 @@
 //   - the door is off unless PIXIN_WIKI_TOKEN is set (32+ characters); auth, bad-token lockout, request limit
 //   - reads: published pages only; game lookup answers "where do I get Clayum" from code, no language model, with sources
 //   - writes: drafts only. The server forces status='draft' and the author (Pixin, is_admin=0); "status"/"author" are refused;
-//     nothing can be published, edited or deleted through the door
+//     PUT/PATCH/DELETE stay blocked. Publishing Pixin's own drafts is a separate gated route (tests/pixin-publish.test.js)
 //   - a draft is invisible everywhere the public can look (crawl of every public GET route, search, sitemap, wiki-index,
 //     /pages/:slug, as anonymous and as a logged-in non-author), and the three places that showed drafts are fixed
 //   - the site still answers on IPv4 (and on IPv6 where the machine has it) after the listen address change
@@ -58,14 +58,18 @@ async function ready(site) {
   await waitFor(site, function() { return site.log.indexOf('Server running on port') !== -1 && site.log.indexOf('[companion] mounted') !== -1; }, 'site start');
   site.sql = new sqlite3.Database(path.join(site.dir, 'pixels-dojo.db'));
   await waitFor(site, function() { return site.log.indexOf('Analytics tables created') !== -1; }, 'database tables');
-  for (var i = 0; i < 50; i++) {                                    // the audit table exists once the schema ran
-    var t = await q(site, "SELECT name FROM sqlite_master WHERE name = 'pixin_door_audit'");
-    if (t.length) break;
+  for (var i = 0; i < 150; i++) {                                   // the audit table exists once the schema ran
+    try {
+      var t = await q(site, "SELECT name FROM sqlite_master WHERE name = 'pixin_door_audit'");
+      if (t.length) break;
+    } catch (e) { /* the DB file can still be empty while companion starts */ }
     await sleep(100);
   }
   for (var j = 0; j < 600; j++) {                                   // the site seeds its admin user a moment after the tables exist
-    var u = await q(site, "SELECT id FROM users WHERE username = 'lizzysims'");
-    if (u.length) break;
+    try {
+      var u = await q(site, "SELECT id FROM users WHERE username = 'lizzysims'");
+      if (u.length) break;
+    } catch (e) { /* users table is not there yet */ }
     await sleep(100);
   }
 }
