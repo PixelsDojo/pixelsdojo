@@ -21,6 +21,7 @@
 //          creators, answers, articles with files); nothing here can touch the wiki
 //   PICKS  GET  /picks   recent Dojo Picks (so Pixin does not nominate a duplicate)
 //          POST /picks   feature one X post after the same pixin_publish_mode gate as wiki publishing
+//   CODES  GET  /creator-codes   active verified creators and their in-game codes (read-only)
 //
 // Auth: Authorization: Bearer <PIXIN_WIKI_TOKEN>. Off (not mounted) unless the token is set and at least 32 chars.
 // Constant-time compare, stray spaces/quotes tolerated, bad-token limiter, request limiter, audit table.
@@ -176,6 +177,44 @@ function slugify(title) {
 function normalizePublishMode(value) {
   var s = String(value === undefined || value === null ? '' : value).trim().toLowerCase();
   return PUBLISH_MODES.indexOf(s) !== -1 ? s : 'approval';
+}
+
+// X handle: strip every leading @, trim, lowercase. Stored without @.
+function normalizeXHandle(raw) {
+  var s = String(raw === undefined || raw === null ? '' : raw).trim();
+  while (s.charAt(0) === '@') s = s.slice(1).trim();
+  return s.toLowerCase();
+}
+
+function isValidXHandle(handle) {
+  return /^[a-z0-9_]{1,50}$/.test(String(handle || ''));
+}
+
+function cleanCreatorField(raw, max) {
+  return stripControl(String(raw === undefined || raw === null ? '' : raw)).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function parseCreatorCodeInput(body) {
+  var errors = [];
+  var src = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  var handle = normalizeXHandle(has(src, 'x_handle') ? src.x_handle : '');
+  if (!handle) errors.push('X handle is required');
+  else if (!isValidXHandle(handle)) errors.push('X handle must be 1 to 50 letters, digits or underscores');
+  var displayName = cleanCreatorField(has(src, 'display_name') ? src.display_name : '', 80);
+  if (!displayName) errors.push('Display name is required');
+  var creatorCode = cleanCreatorField(has(src, 'creator_code') ? src.creator_code : '', 40);
+  if (!creatorCode) errors.push('Creator code is required');
+  else if (!/^[A-Za-z0-9_-]{1,40}$/.test(creatorCode)) errors.push('Creator code must be 1 to 40 letters, digits, hyphens or underscores');
+  var platform = cleanCreatorField(has(src, 'platform') ? src.platform : 'x', 20).toLowerCase() || 'x';
+  if (!/^[a-z0-9_-]{1,20}$/.test(platform)) errors.push('Platform must be 1 to 20 letters, digits, hyphens or underscores');
+  var notes = cleanCreatorField(has(src, 'notes') ? src.notes : '', 400);
+  var active = 1;
+  if (has(src, 'active')) {
+    var a = String(src.active).trim().toLowerCase();
+    active = (a === '0' || a === 'false' || a === 'off' || a === '') ? 0 : 1;
+  }
+  if (errors.length) return { errors: errors };
+  return { value: { x_handle: handle, display_name: displayName, creator_code: creatorCode, platform: platform, notes: notes, active: active } };
 }
 
 function dailyPublishLimitFrom(env) {
@@ -869,6 +908,26 @@ function createPixinDoor(opts) {
     }).catch(function(err) { fail(res, err, 'draft_publish', ip); });
   });
 
+  // ── Creator codes: active verified creators Pixin credits on multi-creator event wikis ──
+  router.all('/creator-codes', onlyMethods(['GET']), function(req, res) {
+    var ip = req.ip;
+    dbAll('SELECT x_handle, display_name, creator_code, platform, notes FROM creator_codes WHERE active = 1 ORDER BY x_handle ASC', []).then(function(rows) {
+      audit('creator_codes_list', String(rows.length), ip, true);
+      res.json({
+        ok: true,
+        creators: rows.map(function(r) {
+          return {
+            x_handle: r.x_handle || '',
+            display_name: r.display_name || '',
+            creator_code: r.creator_code || '',
+            platform: r.platform || 'x',
+            notes: r.notes || ''
+          };
+        })
+      });
+    }).catch(function(err) { fail(res, err, 'creator_codes_list', ip); });
+  });
+
   // ── Dojo Picks: list recent featured tweets, and add one after the publish-mode gate ──
   var PICK_LANGS = ['en', 'tl', 'es', 'pt', 'id', 'fr', 'vi', 'zh', 'ja', 'ko'];
   function parseTweetUrl(raw) {
@@ -1004,9 +1063,11 @@ function createPixinDoor(opts) {
 
 module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SLUGS, PUBLISH_MODES: PUBLISH_MODES, PUBLISH_MODE_KEY: PUBLISH_MODE_KEY,
   normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom,
+  normalizeXHandle: normalizeXHandle, isValidXHandle: isValidXHandle, parseCreatorCodeInput: parseCreatorCodeInput,
   _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
   htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, IMG_SRC_RE: IMG_SRC_RE, isReservedSlug: isReservedSlug,
   normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom,
+  normalizeXHandle: normalizeXHandle, isValidXHandle: isValidXHandle, parseCreatorCodeInput: parseCreatorCodeInput,
   parseTweetUrl: function(raw) {
     var s = String(raw || '').trim();
     var m = /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,50})\/status\/([0-9]{1,25})(?:[/?#].*)?$/i.exec(s);
