@@ -11,10 +11,22 @@
     </div>
 
     <!-- COL 2: Translate -->
-    <div class="header-translate">
-      <a id="translate-link" href="#" target="_blank" rel="noopener noreferrer" class="translate-btn">
-        🌍 Translate
-      </a>
+    <div class="header-translate notranslate" data-no-translate="1">
+      <label class="translate-btn" for="translate-lang">
+        <span aria-hidden="true">🌍</span>
+        <select id="translate-lang" class="translate-select" aria-label="Translate this page">
+          <option value="en">English</option>
+          <option value="tl">Filipino (Tagalog)</option>
+          <option value="es">Español</option>
+          <option value="pt">Português</option>
+          <option value="id">Bahasa Indonesia</option>
+          <option value="fr">Français</option>
+          <option value="vi">Tiếng Việt</option>
+          <option value="zh">中文</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+        </select>
+      </label>
     </div>
 
     <!-- COL 3: Auth Buttons -->
@@ -194,6 +206,7 @@
 </div>
 <% } %>
 
+<script src="/js/translate.js" defer></script>
 
 <script>
   window.addEventListener('load', function() {
@@ -202,16 +215,6 @@
   });
 
   (function() {
-    // Translate link
-    var link = document.getElementById('translate-link');
-    if (link) {
-      var pageUrl = encodeURIComponent(window.location.href);
-      link.href = 'https://translate.google.com/translate?sl=en&tl=auto&u=' + pageUrl;
-      link.addEventListener('click', function() {
-        this.href = 'https://translate.google.com/translate?sl=en&tl=auto&u=' + encodeURIComponent(window.location.href);
-      });
-    }
-
     // Mobile nav pill toggle
     var btn = document.getElementById('navToggle');
     var menu = document.getElementById('navMenu');

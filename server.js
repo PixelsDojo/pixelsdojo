@@ -374,6 +374,10 @@ const apiLimiter = rateLimit({
 app.use('/api/', apiLimiter);
 app.use(generalLimiter);
 
+// In-page Translate: POST /api/translate { lang, texts }. Cached in SQLite after the first translation.
+var translateRoutes = require('./routes/translate');
+app.use('/api/translate', translateRoutes.createTranslateRouter({ db: db, env: process.env }));
+
 // ✅ FIX: Increased body size limit to allow longer wiki posts with screenshots (default was 100kb)
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -3123,6 +3127,8 @@ db.run(`
     tweet_snippet  TEXT DEFAULT '',
     is_winner     INTEGER DEFAULT 0,
     display_order INTEGER DEFAULT 0,
+    language      TEXT DEFAULT 'en',
+    english_summary TEXT DEFAULT '',
     created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
   )
 `, function(err) {
@@ -3133,6 +3139,8 @@ db.run(`
 // Add new columns to existing deployments (safe — ignored if already exist)
 db.run("ALTER TABLE featured_tweets ADD COLUMN tweet_username TEXT DEFAULT ''", function() {});
 db.run("ALTER TABLE featured_tweets ADD COLUMN tweet_snippet TEXT DEFAULT ''", function() {});
+db.run("ALTER TABLE featured_tweets ADD COLUMN language TEXT DEFAULT 'en'", function() {});
+db.run("ALTER TABLE featured_tweets ADD COLUMN english_summary TEXT DEFAULT ''", function() {});
 
 // ─── Comments Table ───────────────────────────────────────────────────────────
 db.run(`

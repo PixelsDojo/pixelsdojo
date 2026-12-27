@@ -131,6 +131,11 @@ db.serialize(() => {
     'created_at DATETIME DEFAULT CURRENT_TIMESTAMP, decided_at DATETIME)');
   db.run('CREATE INDEX IF NOT EXISTS idx_page_suggestions_status ON page_suggestions(status, created_at)');
 
+  // In-page Translate cache: each unique English chunk is translated once per language. Additive only.
+  db.run('CREATE TABLE IF NOT EXISTS page_translations (' +
+    'hash TEXT NOT NULL, lang TEXT NOT NULL, translated_text TEXT NOT NULL, ' +
+    'updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (hash, lang))');
+
   // Likes
   db.run(`CREATE TABLE IF NOT EXISTS likes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

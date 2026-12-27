@@ -19,6 +19,8 @@
 //   IMAGES POST /images   a picture for an article draft (checked, renamed, stored in the page-image folder); drafts use it in an img block
 //   INBOX  POST /inbox/amas  POST /inbox/state  GET /inbox/pending  GET /inbox/file/:id  POST /inbox/ack   what the owner sends from /admin (transcripts, voice examples,
 //          creators, answers, articles with files); nothing here can touch the wiki
+//   PICKS  GET  /picks   recent Dojo Picks (so Pixin does not nominate a duplicate)
+//          POST /picks   feature one X post after the same pixin_publish_mode gate as wiki publishing
 //
 // Auth: Authorization: Bearer <PIXIN_WIKI_TOKEN>. Off (not mounted) unless the token is set and at least 32 chars.
 // Constant-time compare, stray spaces/quotes tolerated, bad-token limiter, request limiter, audit table.
@@ -867,6 +869,91 @@ function createPixinDoor(opts) {
     }).catch(function(err) { fail(res, err, 'draft_publish', ip); });
   });
 
+  // ── Dojo Picks: list recent featured tweets, and add one after the publish-mode gate ──
+  var PICK_LANGS = ['en', 'tl', 'es', 'pt', 'id', 'fr', 'vi', 'zh', 'ja', 'ko'];
+  function parseTweetUrl(raw) {
+    var s = String(raw || '').trim();
+    var m = /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,50})\/status\/([0-9]{1,25})(?:[/?#].*)?$/i.exec(s);
+    if (!m) return null;
+    return { username: m[1], id: m[2], url: s.replace(/\?.*$/, '').replace(/#.*$/, '') };
+  }
+  function findPickByStatus(statusId) {
+    return dbAll('SELECT id, tweet_url, tweet_username, week_number, is_winner, language, english_summary FROM featured_tweets', []).then(function(rows) {
+      for (var i = 0; i < rows.length; i++) {
+        var parsed = parseTweetUrl(rows[i].tweet_url);
+        if (parsed && parsed.id === statusId) return rows[i];
+      }
+      return null;
+    });
+  }
+  router.all('/picks', onlyMethods(['GET', 'POST']), function(req, res) {
+    var ip = req.ip;
+    if (req.method === 'GET') {
+      return dbAll('SELECT id, tweet_url, tweet_username, tweet_snippet, week_number, week_dates, is_winner, language, english_summary, created_at FROM featured_tweets ORDER BY week_number DESC, id DESC LIMIT 100', []).then(function(rows) {
+        audit('picks_list', String(rows.length), ip, true);
+        res.json({ ok: true, picks: rows.map(function(r) {
+          return {
+            id: r.id,
+            tweet_url: r.tweet_url,
+            tweet_username: r.tweet_username || '',
+            tweet_snippet: r.tweet_snippet || '',
+            week_number: r.week_number,
+            week_dates: r.week_dates || '',
+            is_winner: !!r.is_winner,
+            language: r.language || 'en',
+            english_summary: r.english_summary || '',
+            created_at: r.created_at
+          };
+        }) });
+      }).catch(function(err) { fail(res, err, 'picks_list', ip); });
+    }
+
+    var body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
+    if (!body) { audit('picks_refused', 'bad body', ip, false); return res.status(400).json({ error: 'invalid pick' }); }
+    var parsed = parseTweetUrl(body.tweet_url);
+    if (!parsed) { audit('picks_refused', 'bad tweet_url', ip, false); return res.status(400).json({ error: 'tweet_url must be a valid x.com or twitter.com status URL' }); }
+    var username = typeof body.tweet_username === 'string' ? stripControl(body.tweet_username).trim().replace(/^@/, '').slice(0, 50) : parsed.username;
+    var snippet = typeof body.tweet_snippet === 'string' ? stripControl(body.tweet_snippet).trim().slice(0, 280) : '';
+    var language = typeof body.language === 'string' ? body.language.trim().toLowerCase() : 'en';
+    if (PICK_LANGS.indexOf(language) === -1) { audit('picks_refused', 'bad language', ip, false); return res.status(400).json({ error: 'language must be one of ' + PICK_LANGS.join(', ') }); }
+    var englishSummary = typeof body.english_summary === 'string' ? stripControl(body.english_summary).trim().slice(0, 400) : '';
+    var weekNumber = parseInt(body.week_number, 10);
+    var weekDates = typeof body.week_dates === 'string' ? stripControl(body.week_dates).trim().slice(0, 80) : '';
+    var isWinner = body.is_winner ? 1 : 0;
+    var approvedBy = typeof body.approved_by === 'string' ? body.approved_by : '';
+    if (approvedBy && APPROVED_BY.indexOf(approvedBy) === -1) approvedBy = '';
+
+    readPublishMode().then(function(mode) {
+      if (mode === 'off') { audit('picks_refused', 'publishing_disabled', ip, false); return res.status(403).json({ error: 'publishing_disabled' }); }
+      if (mode === 'approval' && approvedBy !== 'telegram') { audit('picks_refused', 'approval_required', ip, false); return res.status(403).json({ error: 'approval_required' }); }
+      if (mode === 'auto' && approvedBy !== 'telegram' && approvedBy !== 'auto') { audit('picks_refused', 'approval_required', ip, false); return res.status(403).json({ error: 'approval_required' }); }
+      return findPickByStatus(parsed.id).then(function(dup) {
+        if (dup) {
+          audit('picks_duplicate', String(dup.id), ip, true);
+          return res.json({ ok: true, duplicate: true, id: dup.id, url: siteBase + '/tweets' });
+        }
+        var weekChain = weekNumber > 0 ? Promise.resolve(weekNumber) : dbGet('SELECT MAX(week_number) AS latest FROM featured_tweets', []).then(function(row) {
+          return row && row.latest ? row.latest : 1;
+        });
+        return weekChain.then(function(week) {
+          var datesChain = weekDates ? Promise.resolve(weekDates) : dbGet('SELECT week_dates FROM featured_tweets WHERE week_number = ? ORDER BY id DESC LIMIT 1', [week]).then(function(row) {
+            return row && row.week_dates ? row.week_dates : ('Week ' + week);
+          });
+          return datesChain.then(function(dates) {
+            return dbGet('SELECT MAX(display_order) AS m FROM featured_tweets WHERE week_number = ?', [week]).then(function(ord) {
+              var display = ord && ord.m ? ord.m + 1 : 0;
+              return dbRun('INSERT INTO featured_tweets (week_number, week_dates, tweet_url, tweet_username, tweet_snippet, is_winner, display_order, language, english_summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [week, dates, parsed.url, username, snippet, isWinner, display, language, englishSummary]).then(function(ins) {
+                audit('picks_create', ins.lastID + ':' + parsed.id + ':' + approvedBy, ip, true);
+                res.status(201).json({ ok: true, id: ins.lastID, url: siteBase + '/tweets' });
+              });
+            });
+          });
+        });
+      });
+    }).catch(function(err) { fail(res, err, 'picks_create', ip); });
+  });
+
   // ── SUGGESTED EDITS to existing pages: stored as pending, applied only by the owner in /admin/suggestions ──
   var dailySuggestions = parseInt(env.PIXIN_DOOR_DAILY_SUGGESTIONS, 10) > 0 ? parseInt(env.PIXIN_DOOR_DAILY_SUGGESTIONS, 10) : 5;
   router.all('/wiki/suggestions', onlyMethods(['GET', 'POST']), function(req, res) {
@@ -919,4 +1006,10 @@ module.exports = { createPixinDoor: createPixinDoor, RESERVED_SLUGS: RESERVED_SL
   normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom,
   _test: { cleanToken: cleanToken, safeEqual: safeEqual, slugify: slugify, validateDraft: validateDraft,
   htmlToText: htmlToText, inlineHtml: inlineHtml, buildBody: buildBody, IMG_SRC_RE: IMG_SRC_RE, isReservedSlug: isReservedSlug,
-  normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom } };
+  normalizePublishMode: normalizePublishMode, dailyPublishLimitFrom: dailyPublishLimitFrom,
+  parseTweetUrl: function(raw) {
+    var s = String(raw || '').trim();
+    var m = /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,50})\/status\/([0-9]{1,25})(?:[/?#].*)?$/i.exec(s);
+    if (!m) return null;
+    return { username: m[1], id: m[2], url: s.replace(/\?.*$/, '').replace(/#.*$/, '') };
+  } } };
