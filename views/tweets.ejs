@@ -154,10 +154,31 @@
       border-radius: 12px;
       overflow: hidden;
       display: flex;
+      flex-direction: column;
       align-items: flex-start;
       justify-content: center;
       padding: 0.5rem;
       min-height: 200px;
+    }
+    .tweet-lang-badge {
+      align-self: flex-start;
+      background: rgba(0,255,255,0.08);
+      border: 1px solid rgba(0,255,255,0.28);
+      color: var(--cyan);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 0.18rem 0.55rem;
+      border-radius: 50px;
+      margin: 0.15rem 0.2rem 0.45rem;
+    }
+    .tweet-en-summary {
+      width: 100%;
+      box-sizing: border-box;
+      color: rgba(255,255,255,0.62);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      margin: 0 0.2rem 0.5rem;
     }
 
     /* Twitter embed override — make it fill the card */
@@ -339,6 +360,12 @@
                       <button class="winner-copy-link" onclick="copyPicksLink(this)">Copy Link</button>
                     </div>
                   </div>
+                <% } %>
+                <% if (tweet.language && tweet.language !== 'en') { %>
+                  <span class="tweet-lang-badge notranslate"><%= tweet.language === 'tl' ? 'Filipino' : tweet.language === 'es' ? 'Español' : tweet.language === 'pt' ? 'Português' : tweet.language === 'id' ? 'Bahasa Indonesia' : tweet.language === 'fr' ? 'Français' : tweet.language === 'vi' ? 'Tiếng Việt' : tweet.language === 'zh' ? '中文' : tweet.language === 'ja' ? '日本語' : tweet.language === 'ko' ? '한국어' : tweet.language %></span>
+                  <% if (tweet.english_summary) { %>
+                    <p class="tweet-en-summary"><%= tweet.english_summary %></p>
+                  <% } %>
                 <% } %>
                 <blockquote class="twitter-tweet" data-theme="dark" data-dnt="true">
                   <a href="<%= tweet.tweet_url.replace('x.com','twitter.com') %>"></a>

@@ -186,6 +186,8 @@
         <% wk.items.forEach(function(t) { %>
           <div class="tweet-row <%= t.is_winner ? 'is-winner' : '' %>" id="tweet-<%= t.id %>">
             <a class="tweet-url" href="<%= t.tweet_url %>" target="_blank"><%= t.tweet_url %></a>
+            <% if (t.language && t.language !== 'en') { %><span class="winner-badge" style="background:rgba(0,255,255,0.15);color:var(--cyan);"><%= t.language %></span><% } %>
+            <% if (t.english_summary) { %><span style="flex:1;font-size:0.75rem;color:rgba(255,255,255,0.5);"><%= t.english_summary %></span><% } %>
             <% if (t.is_winner) { %><span class="winner-badge">🏆 WINNER</span><% } %>
             <div class="row-actions">
               <button class="btn-sm btn-winner" onclick="toggleWinner(<%= t.id %>)">🏆</button>

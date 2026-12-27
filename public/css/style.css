@@ -117,6 +117,25 @@ header {
     transition: background 0.2s;
 }
 .translate-btn:hover { background: rgba(65,225,20,0.2); }
+.translate-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: none;
+    color: #41e114;
+    font-size: 0.78rem;
+    font-family: inherit;
+    cursor: pointer;
+    max-width: 11.5rem;
+    padding: 0 0.9rem 0 0;
+    background-image: linear-gradient(45deg, transparent 50%, #41e114 50%), linear-gradient(135deg, #41e114 50%, transparent 50%);
+    background-position: calc(100% - 8px) 55%, calc(100% - 3px) 55%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+}
+.translate-select:focus { outline: none; }
+.translate-select option { color: #edff84; background: #0d1117; }
+.header-translate.is-busy .translate-btn { opacity: 0.7; }
 .header-price { flex-shrink: 0; max-width: 180px; overflow: hidden; }
 .header-auth {
     display: flex;
@@ -2127,29 +2146,6 @@ div:has(> #sub-frame-error-details) {
     font-size: 1.3rem;
   }
 }
-
-/* ─── Google Translate Widget ─────────────────────────────────── */
-#google_translate_element {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-.goog-te-gadget-simple {
-  background: rgba(65, 225, 20, 0.1) !important;
-  border: 1px solid rgba(65, 225, 20, 0.4) !important;
-  border-radius: 6px !important;
-  padding: 4px 10px !important;
-  font-size: 0.82rem !important;
-  cursor: pointer !important;
-  white-space: nowrap !important;
-}
-.goog-te-gadget-simple span,
-.goog-te-gadget-simple .goog-te-menu-value span {
-  color: #41e114 !important;
-}
-.goog-te-gadget-simple img { display: none !important; }
-.goog-te-banner-frame.skiptranslate { display: none !important; }
-body { top: 0 !important; }
 
 /* ═══════════════════════════════════════════════════════════════
    MOBILE HEADER — single authoritative block, wins everything
