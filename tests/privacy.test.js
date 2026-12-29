@@ -28,6 +28,11 @@ test('privacy page covers the Companion extension and was updated on 29 December
   assert.ok(html.indexOf('does not send the session token to Pixels Dojo') !== -1);
   assert.ok(html.indexOf('does not click the final Buy confirm') !== -1);
   assert.ok(html.indexOf('used to help answer other players') !== -1);
+  assert.ok(html.indexOf('Marketplace prices collected by the extension') !== -1);
+  assert.ok(html.indexOf('lands you visit') === -1);
+  assert.ok(html.indexOf('Land reports') === -1);
+  assert.ok(html.indexOf('land permissions, industries, and soil') === -1);
+  assert.ok(html.indexOf('questions about lands and prices') === -1);
   assert.ok(html.indexOf('does not automatically delete that data after a set time') !== -1);
   assert.ok(html.indexOf('read-only') === -1);
   assert.ok(html.indexOf('never automates clicks') === -1);

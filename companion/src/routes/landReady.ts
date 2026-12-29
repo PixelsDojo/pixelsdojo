@@ -1,123 +1,16 @@
 import { debugKeyMatches } from "../services/debugAuth";
 import { Router, Request, Response } from "express";
 import { db } from "../db/database";
-import {
-  findReadyLands, resolveIndustry, resolveLandType,
-  isPlayerThrottled, recordPlayerSearch, getThrottleSecondsLeft,
-  THROTTLE_MS, CACHE_TTL_MS,
-} from "../services/landReadyFinder";
 
 const router = Router();
 
-const VALID_LAND_TYPES = new Set(["water", "land", "space", "soil", "grass"]);
-
-// GET /api/lands/ready
-// Query params:
-//   industry  — required: "mine", "mining", "woodwork", "farm", "cook", "stone", "fish"
-//   tier      — optional: integer e.g. 3
-//   landType  — optional: "water" | "land" | "space" | "soil" (soil maps to land)
-//   playerKey — optional: wallet/playerId for throttle tracking (no PII stored)
-//   limit     — optional: 1–20, default 8
-router.get("/api/lands/ready", async (req: Request, res: Response) => {
-  const { industry: rawIndustry, tier: rawTier, landType: rawLandType, playerKey, limit: rawLimit } = req.query;
-
-  if (!rawIndustry || typeof rawIndustry !== "string") {
-    res.status(400).json({ error: "industry is required (e.g. mine, woodwork, farm, cook, stone, fish)" });
-    return;
-  }
-
-  const industry = resolveIndustry(rawIndustry);
-  if (!industry) {
-    res.status(400).json({
-      error: `Unknown industry "${rawIndustry}". Valid values: mine/mining, woodwork/forestry/chop, farm/farming, cook/cooking, stoneshaping/stone, fish/fishing, metalwork, animalcare`,
-    });
-    return;
-  }
-
-  let tier: number | undefined;
-  if (rawTier !== undefined) {
-    tier = parseInt(String(rawTier), 10);
-    if (!Number.isInteger(tier) || tier < 1 || tier > 10) {
-      res.status(400).json({ error: "tier must be an integer 1–10" });
-      return;
-    }
-  }
-
-  let landType: string | undefined;
-  if (rawLandType !== undefined) {
-    if (typeof rawLandType !== "string" || !VALID_LAND_TYPES.has(rawLandType.toLowerCase())) {
-      res.status(400).json({ error: "landType must be one of: water, land, space, soil" });
-      return;
-    }
-    landType = resolveLandType(rawLandType) ?? undefined;
-  }
-
-  const limit = rawLimit !== undefined
-    ? Math.min(20, Math.max(1, parseInt(String(rawLimit), 10) || 8))
-    : 8;
-
-  // Per-player throttle
-  const pkey = typeof playerKey === "string" && playerKey.length > 0 ? playerKey : null;
-  if (pkey && isPlayerThrottled(pkey)) {
-    const secs = getThrottleSecondsLeft(pkey);
-    res.status(429).json({
-      error: `Search throttled — please wait ${secs}s before searching again.`,
-      retryAfterSeconds: secs,
-    });
-    return;
-  }
-  if (pkey) recordPlayerSearch(pkey);
-
-  try {
-    // Count total DB candidates for the response metadata.
-    // Tree spots live in tree_count column, not entities; use tiers_available for tier filter.
-    const isTreeIndustry = industry === "tree";
-    const conditions: string[] = [];
-    const bindParams: (string | number)[] = [];
-
-    if (isTreeIndustry) {
-      conditions.push("tree_count IS NOT NULL AND tree_count > 0");
-      if (tier !== undefined) {
-        conditions.push("EXISTS (SELECT 1 FROM json_each(tiers_available) WHERE value = ?)");
-        bindParams.push(`tier${tier}`);
-      }
-    } else {
-      conditions.push("EXISTS (SELECT 1 FROM json_each(entities) WHERE value LIKE ?)");
-      bindParams.push(`%${industry}%`);
-      if (tier !== undefined) {
-        const tierPad = String(tier).padStart(2, "0");
-        conditions.push("EXISTS (SELECT 1 FROM json_each(entities) WHERE value GLOB ? OR value GLOB ?)");
-        bindParams.push(`*_t${tier}`, `*_${tierPad}`);
-      }
-    }
-    if (landType) {
-      conditions.push("land_type = ?");
-      bindParams.push(landType);
-    }
-
-    const where = `WHERE ${conditions.join(" AND ")}`;
-    const countRow = db.prepare<unknown[]>(
-      `SELECT COUNT(*) as total FROM land_placements ${where}`
-    ).get(...bindParams) as { total: number } | undefined;
-    const totalInDB = countRow?.total ?? 0;
-
-    const lands = await findReadyLands({ industry, tier, landType, limit });
-
-    res.json({
-      industry: rawIndustry,
-      tier:     tier ?? null,
-      landType: landType ?? null,
-      total:    totalInDB,
-      count:    lands.length,
-      cacheTtlSeconds: CACHE_TTL_MS / 1000,
-      throttleSeconds: THROTTLE_MS / 1000,
-      lands,
-    });
-  } catch (err) {
-    console.error("[landReady] error:", err);
-    res.status(500).json({ error: "Internal error searching lands" });
-  }
+// Companion land finder is retired. Pixels now has its own in-game land finder.
+router.get("/api/lands/ready", (_req: Request, res: Response) => {
+  res.status(410).json({
+    error: "Companion land finder has been retired. Use the land finder in Pixels.",
+  });
 });
+
 
 // GET /debug/lands?key=<debug_key>&land=<land_number>
 // Shows the full decision trail for one land: DB row, live check, filter reasons.

@@ -228,15 +228,15 @@ export const ANSWER_TEST_CASES: AnswerTestCase[] = [
   },
   {
     question: "where can i do tier 3 stoneshaping",
-    checks:   [/\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "tier 3 stoneshaping — lists lands",
+    checks:   [/land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "tier 3 stoneshaping — points at the in-game land finder",
   },
   {
     question: "where can i farm tier 4",
-    checks:   [/\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "tier 4 farming — lists lands",
+    checks:   [/land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "tier 4 farming — points at the in-game land finder",
   },
   {
     question: "where can i buy UGCs",
@@ -256,9 +256,9 @@ export const ANSWER_TEST_CASES: AnswerTestCase[] = [
   },
   {
     question: "where can i make bedrock bricks",
-    checks:   [/bedrock powder|stoneshaping/i, /\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "bedrock bricks — shows recipe + stoneshaping lands",
+    checks:   [/bedrock powder|stoneshaping/i, /land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "bedrock bricks — shows recipe + in-game land finder",
   },
   {
     question: "how can i earn coins",
@@ -273,15 +273,15 @@ export const ANSWER_TEST_CASES: AnswerTestCase[] = [
   },
   {
     question: "where can i bbq",
-    checks:   [/\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "bbq — lists lands with BBQ entity",
+    checks:   [/land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "bbq — points at the in-game land finder",
   },
   {
     question: "where can i chop tier 4 trees",
-    checks:   [/\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "tier 4 tree chopping — lists lands",
+    checks:   [/land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "tier 4 tree chopping — points at the in-game land finder",
   },
   // ---- Issue B: Genesis Runners retired ----
   {
@@ -306,22 +306,22 @@ export const ANSWER_TEST_CASES: AnswerTestCase[] = [
   // ---- Issue D: grass land type resolves correctly ----
   {
     question: "where do i mine magnetite ore",
-    checks:   [/grass|land \d+/i],
-    notChecks: [/no public lands.*found/i],
-    label:    "magnetite ore — grass land type resolves, finds lands",
+    checks:   [/grass/i],
+    notChecks: [/no public lands.*found/i, /\bLand \d+\b/i],
+    label:    "magnetite ore — grass land type resolves, no stored land list",
   },
   {
     question: "where can i mine on grass land",
-    checks:   [/\bLand \d+\b/i],
-    notChecks: [/no public lands/i],
-    label:    "grass land mining — lists lands with mine",
+    checks:   [/land finder/i],
+    notChecks: [/\bLand \d+\b/i, /no public lands/i],
+    label:    "grass land mining — points at the in-game land finder",
   },
   // ---- Issue E: forge routes to land finder ----
   {
     question: "where can i use a forge",
-    checks:   [/\bLand \d+\b|metalwork/i],
-    notChecks: [/alchemic forge.*craft|how to craft.*forge/i],
-    label:    "where can i use a forge — finds metalwork lands, not craft guide",
+    checks:   [/land finder/i],
+    notChecks: [/alchemic forge.*craft|how to craft.*forge/i, /\bLand \d+\b/i],
+    label:    "where can i use a forge — points at the in-game land finder, not craft guide",
   },
   // ---- Issue F: raw products rank before decor/dishes ----
   {
