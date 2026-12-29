@@ -270,12 +270,36 @@ interface AskContext {
 // Keyword extraction + wiki search
 // ---------------------------------------------------------------------------
 
+// Generic question words that match almost every wiki page and blow the prompt
+// up to 4–5k tokens. Keep game nouns such as "craft", "pixels", "taskboard".
+const WIKI_STOPWORDS = new Set([
+  "what", "whats", "should", "first", "when", "where", "which", "whose", "whom",
+  "why", "the", "and", "for", "with", "from", "that", "this", "have", "has",
+  "had", "was", "were", "are", "you", "your", "can", "how", "does", "did",
+  "any", "some", "more", "please", "tell", "about", "into", "just", "like",
+  "want", "need", "know", "give", "get", "could", "would", "will", "than",
+  "then", "them", "they", "their", "there", "here", "also", "only", "very",
+]);
+
+const WIKI_ENTRY_CHARS = 1400;
+
+function clipWiki(text: string, max = WIKI_ENTRY_CHARS): string {
+  const t = String(text || "").trim();
+  if (t.length <= max) return t;
+  return t.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
+
+function wikiHasKeyword(haystack: string, kw: string): boolean {
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(?:^|[^a-z0-9])" + escaped + "(?:[^a-z0-9]|$)").test(haystack);
+}
+
 function extractKeywords(question: string): string[] {
   const words = question
     .toLowerCase()
     .split(/\s+/)
     .map((w) => w.replace(/[^a-z0-9]/g, ""))
-    .filter((w) => w.length >= 3);
+    .filter((w) => w.length >= 3 && !WIKI_STOPWORDS.has(w));
   return [...new Set(words)];
 }
 
@@ -285,10 +309,10 @@ function searchWiki(keywords: string[]): WikiEntry[] {
   const liveMatches: Array<{ entry: WikiEntry; score: number }> = [];
   for (const page of getLiveWikiDocs()) {
     const haystack = `${page.title} ${page.slug} ${page.summary} ${page.text}`.toLowerCase();
-    const score = keywords.filter((kw) => haystack.includes(kw)).length;
+    const score = keywords.filter((kw) => wikiHasKeyword(haystack, kw)).length;
     if (score > 0) {
       liveMatches.push({
-        entry: { id: 0, topic: "live:" + page.slug, content: page.title + ". " + page.text },
+        entry: { id: 0, topic: "live:" + page.slug, content: clipWiki(page.title + ". " + page.text) },
         score: score + 1,
       });
     }
@@ -304,9 +328,9 @@ function searchWiki(keywords: string[]): WikiEntry[] {
   const liveTopics = new Set(liveMatches.map((m) => m.entry.topic.replace(/^live:/, "").replace(/-/g, "_")));
   const scored = matches.map((entry) => {
     const haystack = `${entry.topic} ${entry.content}`.toLowerCase();
-    const score = keywords.filter((kw) => haystack.includes(kw)).length;
-    return { entry, score };
-  }).filter((row) => !liveTopics.has(row.entry.topic));
+    const score = keywords.filter((kw) => wikiHasKeyword(haystack, kw)).length;
+    return { entry: { ...entry, content: clipWiki(entry.content) }, score };
+  }).filter((row) => row.score > 0 && !liveTopics.has(row.entry.topic));
   scored.sort((a, b) => b.score - a.score);
 
   const merged = liveMatches.concat(scored);
@@ -1922,7 +1946,7 @@ async function buildPrompt(
 ): Promise<{ prompt: string; debug: Record<string, string> }> {
   const wikiSection =
     wikiEntries.length > 0
-      ? wikiEntries.map((e) => `[topic: ${e.topic}]\n${e.content}`).join("\n\n")
+      ? wikiEntries.map((e) => `[topic: ${e.topic}]\n${clipWiki(e.content)}`).join("\n\n")
       : "(No relevant wiki entries found.)";
   const historySection = formatHistoryForPrompt(history || []);
 

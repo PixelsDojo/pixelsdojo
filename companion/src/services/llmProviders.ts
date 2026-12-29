@@ -323,21 +323,91 @@ export function pickCandidates(p: ProviderConfig, models: ModelInfo[], maxDefaul
 // One chat call
 // ---------------------------------------------------------------------------
 
-export interface ChatOptions { maxTokens: number; temperature: number; timeoutMs: number; signal?: AbortSignal }
+export interface ChatOptions {
+  maxTokens: number;
+  temperature: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+  /** Provider-reported context window, when known. Headroom is capped to what still fits. */
+  contextLen?: number;
+}
+
+// Reasoning models spend completion tokens on hidden thinking before any answer
+// text. A 300-token cap often ends with HTTP 200 and empty content. Headroom is
+// a cap, not a target: models that finish early still stop early.
+export const REASONING_HEADROOM = 1024;
+const CONTEXT_MARGIN = 16;
+
+export function estimateTokens(text: string): number {
+  return Math.ceil(String(text || "").length / 4);
+}
+
+export function completionBudget(answerTokens: number, prompt?: string, contextLen?: number): number {
+  const n = Number.isFinite(answerTokens) && answerTokens > 0 ? Math.floor(answerTokens) : 300;
+  const want = n + REASONING_HEADROOM;
+  if (typeof contextLen !== "number" || !Number.isFinite(contextLen) || contextLen <= 0) return want;
+  const room = contextLen - estimateTokens(prompt || "") - CONTEXT_MARGIN;
+  if (room < n) return n;
+  return Math.min(want, room);
+}
+
+export function contextFits(contextLen: number | undefined, prompt: string, completionTokens: number): boolean {
+  if (typeof contextLen !== "number" || !Number.isFinite(contextLen) || contextLen <= 0) return true;
+  return estimateTokens(prompt) + completionTokens + CONTEXT_MARGIN <= contextLen;
+}
+
+const learnedContext = new Map<string, number>();
+function contextKey(provider: string, model: string): string { return provider + "/" + model; }
+
+export function rememberContextLimit(provider: string, model: string, limit: number): void {
+  if (Number.isFinite(limit) && limit >= 512) learnedContext.set(contextKey(provider, model), Math.floor(limit));
+}
+
+export function knownContextLen(provider: string, model: string, listed?: number): number | undefined {
+  if (typeof listed === "number" && Number.isFinite(listed) && listed > 0) return listed;
+  return learnedContext.get(contextKey(provider, model));
+}
+
+export function parseContextLimit(detail: string | undefined): number | undefined {
+  if (!detail) return undefined;
+  const m = detail.match(/limit is (\d+)/i)
+    || detail.match(/context(?:_length| window)?(?: is| of|:)?\s*(\d{3,})/i)
+    || detail.match(/maximum(?: context)?(?: length)?(?: is)?\s*(\d{3,})/i);
+  if (!m) return undefined;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) && n >= 512 ? n : undefined;
+}
+
+export function isContextOverflow(detail: string | undefined): boolean {
+  return !!detail && /context_length|context window|reduce the length|too many tokens|maximum context/i.test(detail);
+}
+
+export function _resetLearnedContextForTests(): void { learnedContext.clear(); }
 
 function stripThinking(s: string): string {
   return s.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return (content as Array<{ text?: string }>).map((x) => x.text ?? "").join("");
+  return "";
+}
+
+async function readSnippet(resp: Response): Promise<string> {
+  try { return (await resp.clone().text()).slice(0, 400); } catch { return ""; }
+}
+
 export async function chat(p: ProviderConfig, model: string, prompt: string, o: ChatOptions): Promise<string> {
   const key = providerKey(p);
   if (!key) throw new CallError("http-auth");
+  const budget = completionBudget(o.maxTokens, prompt, o.contextLen);
 
   if (p.kind === "gemini") {
     const url = p.baseUrl + "/models/" + encodeURIComponent(model) + ":generateContent";
     const body = {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: Math.max(o.maxTokens, 1024), temperature: o.temperature },
+      generationConfig: { maxOutputTokens: Math.max(budget, 1024), temperature: o.temperature },
     };
     const resp = await http(url, { method: "POST", headers: authHeaders(p, key), body: JSON.stringify(body) }, o.timeoutMs, o.signal);
     if (!resp.ok) throw await failFromResponse(resp, key);
@@ -348,29 +418,49 @@ export async function chat(p: ProviderConfig, model: string, prompt: string, o: 
     return text;
   }
 
-  const send = async (tokenParam: "max_tokens" | "max_completion_tokens"): Promise<Response> => {
+  const send = async (
+    tokenParam: "max_tokens" | "max_completion_tokens",
+    reasoningEffort?: string,
+  ): Promise<Response> => {
     const body: Record<string, unknown> = {
       model,
       messages: [{ role: "user", content: prompt }],
       temperature: o.temperature,
     };
-    body[tokenParam] = o.maxTokens;
+    body[tokenParam] = budget;
+    if (reasoningEffort) body.reasoning_effort = reasoningEffort;
     return http(p.baseUrl + "/chat/completions", { method: "POST", headers: authHeaders(p, key), body: JSON.stringify(body) }, o.timeoutMs, o.signal);
   };
-  let resp = await send("max_tokens");
-  if (resp.status === 400) {
-    // Some newer models only accept max_completion_tokens: retry once with it
-    let snippet = "";
-    try { snippet = (await resp.clone().text()).slice(0, 400); } catch { /* ignore */ }
-    if (/max_completion_tokens|max_tokens/i.test(snippet)) resp = await send("max_completion_tokens");
+
+  const complete = async (reasoningEffort?: string): Promise<string> => {
+    let resp = await send("max_tokens", reasoningEffort);
+    if (resp.status === 400) {
+      const snippet = await readSnippet(resp);
+      // Some newer models only accept max_completion_tokens: retry once with it
+      if (/max_completion_tokens|max_tokens/i.test(snippet)) resp = await send("max_completion_tokens", reasoningEffort);
+      else if (reasoningEffort && /reasoning_effort|reasoning effort/i.test(snippet)) {
+        resp = await send("max_tokens");
+      }
+    }
+    if (!resp.ok) {
+      const err = await failFromResponse(resp, key);
+      if (err.cls === "http-4xx" && isContextOverflow(err.detail)) {
+        const limit = parseContextLimit(err.detail);
+        if (limit) rememberContextLimit(p.name, model, limit);
+      }
+      throw err;
+    }
+    const data = await readJson(resp, o.timeoutMs, o.signal) as { choices?: Array<{ message?: { content?: unknown } }> };
+    return stripThinking(messageText(data.choices?.[0]?.message?.content));
+  };
+
+  let text = await complete();
+  if (!text) {
+    // Empty content usually means the completion budget was spent on reasoning.
+    // Ask once more with low effort; if the model rejects that field, complete()
+    // already retries without it.
+    text = await complete("low");
   }
-  if (!resp.ok) throw await failFromResponse(resp, key);
-  const data = await readJson(resp, o.timeoutMs, o.signal) as { choices?: Array<{ message?: { content?: unknown } }> };
-  const content = data.choices?.[0]?.message?.content;
-  let text = "";
-  if (typeof content === "string") text = content;
-  else if (Array.isArray(content)) text = (content as Array<{ text?: string }>).map((x) => x.text ?? "").join("");
-  text = stripThinking(text);
   if (!text) throw new CallError("empty");
   return text;
 }
