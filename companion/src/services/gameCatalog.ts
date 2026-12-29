@@ -1312,8 +1312,7 @@ function generateSourceAnswer(
       const ownedNorm = (playerOwnedLandType ?? "").toUpperCase();
       const needsSpecial = cropLandType === "WATER" || cropLandType === "SPACE";
       if (needsSpecial && ownedNorm !== cropLandType) {
-        // Marker replaced at enrichFastAnswer time with actual public land list
-        answer += ` Use [[FIND_PUBLIC_LANDS:${cropLandType.toLowerCase()}:farm]] to find a public ${LAND_TYPE_LABELS[cropLandType] ?? cropLandType.toLowerCase()} with soil.`;
+        answer += ` Use the land finder in Pixels to find a public ${LAND_TYPE_LABELS[cropLandType] ?? cropLandType.toLowerCase()} with soil.`;
       } else if (needsSpecial && ownedNorm === cropLandType && !isCanPlantQuestion) {
         // Only append ownership note if not already in the yes/no lead
         answer += ` You own ${LAND_TYPE_LABELS[cropLandType] ?? cropLandType.toLowerCase()} ✓.`;
@@ -1440,10 +1439,10 @@ function generateSourceAnswer(
       const needsSpecial = itemLandType === "WATER" || itemLandType === "SPACE";
       if (needsSpecial && ownedNorm !== itemLandType) {
         const landName = LAND_TYPE_LABELS[itemLandType] ?? itemLandType.toLowerCase();
-        answer += ` Use [[FIND_PUBLIC_LANDS:${itemLandType.toLowerCase()}:mine]] to find a public ${landName} with mining spots.`;
+        answer += ` Use the land finder in Pixels to find a public ${landName} with mining spots.`;
       } else if (!needsSpecial && !(ownedNorm === "GRASS" || ownedNorm === "LAND")) {
         const landName = LAND_TYPE_LABELS[itemLandType] ?? itemLandType.toLowerCase();
-        answer += ` Use [[FIND_PUBLIC_LANDS:${itemLandType.toLowerCase()}:mine]] to find a public ${landName} with mining spots.`;
+        answer += ` Use the land finder in Pixels to find a public ${landName} with mining spots.`;
       }
     }
 

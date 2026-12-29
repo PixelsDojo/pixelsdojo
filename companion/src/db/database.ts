@@ -51,7 +51,8 @@ db.exec(`
   )
 `);
 
-// One row per land — upserted on every extension report.
+// Retired land-report table. Kept so existing deployments are not dropped or
+// wiped. Companion no longer writes to or reads from this table.
 // observed_at: epoch ms from the extension snapshot (when the player saw the state).
 // updated_at:  epoch ms when the server received the report.
 // permissions / industries: JSON-encoded blobs from the Colyseus room state.
@@ -69,49 +70,6 @@ db.exec(`
 
 // Migration: add soil_tiers column if missing (for existing deployments).
 try { db.exec("ALTER TABLE land_reports ADD COLUMN soil_tiers TEXT NOT NULL DEFAULT '{}'"); } catch { /* exists */ }
-
-// ---------------------------------------------------------------------------
-// Land report helpers
-// ---------------------------------------------------------------------------
-
-export interface LandReportRow {
-  land_id:     string;
-  observed_at: number;
-  permissions: string; // JSON
-  industries:  string; // JSON
-  soil_tiers:  string; // JSON: {tier: count}, e.g. {"4": 62, "3": 10}
-  updated_at:  number;
-}
-
-const upsertLandReportStmt = db.prepare<
-  [string, number, string, string, string, number]
->(`
-  INSERT INTO land_reports (land_id, observed_at, permissions, industries, soil_tiers, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?)
-  ON CONFLICT(land_id) DO UPDATE SET
-    observed_at = excluded.observed_at,
-    permissions = excluded.permissions,
-    industries  = excluded.industries,
-    soil_tiers  = excluded.soil_tiers,
-    updated_at  = excluded.updated_at
-`);
-
-export function upsertLandReport(params: {
-  landId:      string;
-  observedAt:  number;
-  permissions: unknown;
-  industries:  unknown;
-  soilTiers?:  unknown;
-}): void {
-  upsertLandReportStmt.run(
-    params.landId,
-    params.observedAt,
-    JSON.stringify(params.permissions ?? {}),
-    JSON.stringify(params.industries  ?? []),
-    JSON.stringify(params.soilTiers   ?? {}),
-    Date.now(),
-  );
-}
 
 // ---------------------------------------------------------------------------
 // land_placements — full-coverage map metadata from the background crawler.

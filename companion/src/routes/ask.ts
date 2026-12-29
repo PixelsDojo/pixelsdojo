@@ -12,7 +12,6 @@ import { getCatalogRow, countCatalogRows, getMarketPrice, getCatalogRowsByDispla
 import { generateFastAnswer, fuzzyResolveName, fuzzyResolveNameStrict, queryCatalog, rebuildCatalogIfNeeded } from "../services/gameCatalog";
 import { computeCoinStrategy } from "../services/coinStrategy";
 import { rephraseWithValidation } from "../services/rephraseValidator";
-import { findReadyLands, resolveIndustry, resolveLandType, formatReadyLandsAnswer, isPlayerThrottled, recordPlayerSearch, getThrottleSecondsLeft } from "../services/landReadyFinder";
 import { getLiveWikiDocs } from "../services/liveWiki";
 import {
   assembleStrategyEventContext, isStrategyOrEventQuestion, overlappingItemNames, orderMatchesOverlap,
@@ -21,10 +20,6 @@ import { sanitizeHistory, formatHistoryForPrompt, ChatTurn } from "../services/c
 import { PERSONA_INTROS as SHARED_PERSONA_INTROS, PERSONA_VOICES as SHARED_PERSONA_VOICES, resolveVerbosity, verbosityInstruction, PERSONA_PUNS } from "../services/pixinPersona";
 
 const router = Router();
-
-// Per-player pending land-query memory for follow-up replies (lost on restart)
-const pendingLandQueryMap = new Map<string, { timestamp: number }>();
-const PENDING_LAND_QUERY_TTL = 5 * 60_000; // 5 minutes
 
 // Per-player last-item context for cost/follow-up questions (lost on restart)
 const lastItemContextMap = new Map<string, { itemId: string; displayName: string; ingredients?: Array<{name: string; qty: number}>; timestamp: number }>();
@@ -1240,9 +1235,8 @@ const LAND_READY_RE =
     "i"
   );
 
-// Short follow-up after a clarification prompt — "mine tier 3", "chop tier 2", "fish"
-const LAND_FOLLOWUP_RE =
-  /^\s*(?:i(?:'d)?\s+(?:want|like)\s+to\s+|let'?s?\s+)?(?:mine|mining|woodwork(?:ing)?|forestry|chop(?:ping)?|trees?|logs?|farm(?:ming)?|cook(?:ing)?|bbq|stoneshaping?|kiln|fish(?:ing)?|metalwork(?:ing)?|animalcare|petcare|catch(?:ing)?|ponds?|winery|windmill|textile|apiary|coop|slug)\b/i;
+const LAND_FINDER_ANSWER =
+  "Pixels has a land finder built into the game. Open it there to look up available lands for mining, farming, fishing, chopping, or a station. I no longer keep Companion land reports.";
 
 // Skill XP recipe fast path — "what should I craft to level Stoneshaping",
 // "how do I level up stoneshaping", "best woodwork recipe for me", "level up mining"
@@ -1413,32 +1407,6 @@ function formatMinutes(mins: number | null): string {
     return m > 0 ? `${h}h ${m}m` : `${h}h`;
   }
   return `${Math.round(mins)} min`;
-}
-
-// Extract land-finder params from a query string
-function parseLandReadyQuery(q: string): {
-  industry: string | null;
-  tier: number | null;
-  landType: string | null;
-} {
-  const lq = q.toLowerCase();
-
-  // Industry — includes pond/catch as fishing aliases, bbq, winery, windmill, textile, apiary, coop, slug, petcare
-  const industryMatch = lq.match(/\b(mine|mining|woodwork|woodworking|forestry|chop(?:ping)?|trees?|logs?|farm(?:ming)?|cook(?:ing)?|stoneshapin?g?|kiln|fish(?:ing)?|metalwork(?:ing)?|forge|anvil|animalcare|animal\s+care|petcare|pet\s+care|ponds?|catch(?:ing)?|bbq|barb[ae]cue|winery|wine|windmill|textile(?:\s+mill)?|apiary|bee|coop|chicken\s+coop|slug(?:\s+ranch)?|soil|grass)\b/);
-  const rawIndustry = industryMatch ? industryMatch[1].replace(/\s+/g, "") : null;
-  const industry = rawIndustry ? resolveIndustry(rawIndustry) : null;
-
-  // Tier
-  const tierMatch = lq.match(/\btier\s*(\d+)\b/);
-  const tier = tierMatch ? parseInt(tierMatch[1], 10) : null;
-
-  // Land type — only match explicit land type words the player named — "land" alone is ambiguous.
-  // "soil" and "grass" resolve industry→farm but do NOT restrict land type (soil exists on all land types).
-  // Match "water"/"space" alone, or "grass land"/"soil land" when the player explicitly names the type.
-  const typeMatch = lq.match(/\b(water|space)\b|\b(grass|soil|land)\s+land\b/);
-  const landType = typeMatch ? resolveLandType(typeMatch[1] ?? typeMatch[2]) : null;
-
-  return { industry, tier, landType };
 }
 
 // Questions where injecting computed taskboard/stacked opportunities is relevant.
@@ -1752,6 +1720,7 @@ Hard factual constraints — never make these claims:
 - Never describe HearthHall as a steady, reliable, or passive income source.
 - Never claim Stacked App reward amounts scale with player level unless the Stacked data in the current context explicitly states the amounts.
 - Always use the name "Merchant Boat Contracts", never "Merchant Ships".
+- Never list specific public land numbers or claim a land is free, ready, or available. Pixels has a built-in land finder. If the player asks where to mine, farm, fish, chop, or find a public land, tell them to use that in-game land finder.
 
 When no fast-path data covers the question:
 - Do not invent item names, recipe steps, drop rates, order rewards, coin amounts, or game mechanics not present in the injected data above.
@@ -1867,70 +1836,26 @@ function formatCacheMetadata(player: AskContext["player"]): string | null {
   return lines.length > 0 ? `Data freshness:\n${lines.join("\n")}` : null;
 }
 
-// Station ID → land industry for Fix 10 ("where can I make X" → public land search)
-const STATION_INDUSTRY_MAP: Record<string, string> = {
-  textile_mill: "textile",  textilemill: "textile",
-  kiln: "stone",            stoneshaping_kiln: "stone",  stoneshaping: "stone",
-  cooking_fire: "cook",     campfire: "cook",             stove: "cook",
-  bbq: "bbq",               bbq_station: "bbq",
-  anvil: "metalwork",       forge: "metalwork",
-  workbench: "woodwork",    carpentry_bench: "woodwork",
-  windmill: "windmill",
-  apiary: "apiary",
-  coop: "coop",             chicken_coop: "coop",
-  slug_ranch: "slug",       slugranch: "slug",
-  winery: "wine",           wine_press: "wine",
-};
-
-function stationToIndustry(stationId: string | null | undefined): string | null {
-  if (!stationId) return null;
-  const key = stationId.toLowerCase().replace(/\s+/g, "_");
-  return STATION_INDUSTRY_MAP[key] ?? null;
-}
-
-// Post-process a fast answer: replace [[FIND_PUBLIC_LANDS:type]] with actual land list (Fix 13)
-// and appends land list for "where can I make X" when station industry is known (Fix 10).
+// Post-process a fast answer: leftover land-finder markers become a pointer to
+// the in-game land finder. "Where can I make X" also points there instead of
+// listing stored Companion land reports.
 async function enrichFastAnswer(
   rawAnswer: string,
   catalogRow: { item_id: string; category: string | null; recipe_station: string | null; level_required: number | null } | null,
   question: string,
-  guildHandle?: string | null,
+  _guildHandle?: string | null,
 ): Promise<string> {
   let answer = rawAnswer;
 
-  // Fix 13: resolve [[FIND_PUBLIC_LANDS:type:industry]] marker
-  // Format: [[FIND_PUBLIC_LANDS:water:mine]] or [[FIND_PUBLIC_LANDS:space:farm]]
-  // Industry is optional — defaults to "farm" for backwards compat.
-  // landType from the marker may be "grass" (from LAND_LOCKED_ITEMS) — resolve to "land"
-  // so the SQL query matches the DB value stored by the land-report extension.
   const MARKER_RE = /\s*[Uu]se \[\[FIND_PUBLIC_LANDS:(\w+)(?::(\w+))?\]\] to find[^.]*\.?/;
   const markerMatch = answer.match(MARKER_RE);
   if (markerMatch) {
-    const rawLandType  = markerMatch[1];
-    const markerIndustry = markerMatch[2] ?? "farm";
-    const resolvedLandType = resolveLandType(rawLandType) ?? rawLandType;
-    try {
-      const lands = await findReadyLands({ industry: markerIndustry, landType: resolvedLandType, limit: 5, guildHandle: guildHandle ?? undefined });
-      const landList = formatReadyLandsAnswer({ lands, industry: markerIndustry, landType: resolvedLandType, totalInDB: 0 });
-      answer = answer.replace(MARKER_RE, ` ${landList}`);
-    } catch {
-      answer = answer.replace(MARKER_RE, ` Search for public ${rawLandType} lands with ${markerIndustry} spots.`);
-    }
+    answer = answer.replace(MARKER_RE, ` ${LAND_FINDER_ANSWER}`);
   }
 
-  // Fix 10: "where can I make X" — append public lands with that station
   const isMakeQuery = /\bwhere\s+can\s+i\s+make\b|\bwhere\s+do\s+i\s+(?:make|craft)\b|\bwhere\s+can\s+i\s+craft\b/i.test(question);
   if (isMakeQuery && catalogRow?.recipe_station) {
-    const industry = stationToIndustry(catalogRow.recipe_station);
-    if (industry) {
-      try {
-        const lands = await findReadyLands({ industry, limit: 5, guildHandle: guildHandle ?? undefined });
-        const landList = formatReadyLandsAnswer({ lands, industry, totalInDB: 0 });
-        answer += `\n\n${landList}`;
-      } catch {
-        // land search failed — skip
-      }
-    }
+    answer += `\n\n${LAND_FINDER_ANSWER}`;
   }
 
   return answer;
@@ -5105,119 +5030,12 @@ router.post("/ask", async (req: Request, res: Response) => {
   }
 
   // ---------------------------------------------------------------------------
-  // Land ready-finder fast path — "where can I mine gravelglass", "find me a land"
+  // Land questions — Companion land finder is retired. Point at the in-game finder.
   // ---------------------------------------------------------------------------
-  {
-    const landPkey = playerId ?? strOrNull(ctx?.walletAddress);
-    let landIndustry: string | null = null;
-    let landTier:     number | null = null;
-    let landLandType: string | null = null;
-    let isLandQuery = false;
-
-    // Follow-up: player answered "mine tier 3" after a previous clarification prompt
-    if (landPkey) {
-      const pending = pendingLandQueryMap.get(landPkey);
-      if (pending && Date.now() - pending.timestamp <= PENDING_LAND_QUERY_TTL && LAND_FOLLOWUP_RE.test(cleanQuestion)) {
-        pendingLandQueryMap.delete(landPkey);
-        const fp = parseLandReadyQuery(cleanQuestion);
-        if (fp.industry) {
-          landIndustry = fp.industry;
-          landTier     = fp.tier;
-          landLandType = fp.landType;
-          isLandQuery  = true;
-        }
-      }
-    }
-
-    if (!isLandQuery && LAND_READY_RE.test(cleanQuestion)) {
-      const lp = parseLandReadyQuery(cleanQuestion);
-      landIndustry = lp.industry;
-      landTier     = lp.tier;
-      landLandType = lp.landType;
-      isLandQuery  = true;
-    }
-
-    if (isLandQuery) {
-      // Item-based catalog lookup: fill in missing tier / industry / landType from item name
-      if (landTier === null) {
-        const itemFragment = cleanQuestion
-          .replace(/\b(?:is\s+there|find(?:ing)?|me|a|an|the|some|any|free|public|open|ready|available|lands?|ponds?|to|for|on|at|where|can|i|there|with|that|is|are|want|do|somewhere)\b/gi, " ")
-          .replace(/\b(?:mine|mining|woodwork(?:ing)?|forestry|chop(?:ping)?|farm(?:ming)?|cook(?:ing)?|stoneshaping?|kiln|fish(?:ing)?|metalwork(?:ing)?|animalcare|petcare|catch(?:ing)?|bbq|barb[ae]cue|winery|wine|windmill|textile(?:\s+mill)?|apiary|coop|slug)\b/gi, "")
-          .replace(/\btier\s*\d+\b/gi, "")
-          .replace(/\b(?:water|soil|grass|space)\s+land\b/gi, "")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        if (itemFragment.length >= 3) {
-          const [fiNameMapL, fiItemsL, fiAchsL] = await Promise.all([
-            fetchLocaleNameMap(),
-            fetchItems() as Promise<Record<string, any>>,
-            fetchAchievements() as Promise<Record<string, any>>,
-          ]);
-          const resolvedL = resolveItemName(itemFragment, fiNameMapL, fiItemsL, fiAchsL);
-          if (resolvedL.kind === "found") {
-            const catRow = getCatalogRow(resolvedL.itemId);
-            if (catRow) {
-              if (!landIndustry && catRow.industry) landIndustry = catRow.industry;
-              if (landTier === null && catRow.tier)  landTier    = catRow.tier;
-              if (!landLandType && catRow.land_type) {
-                const resolved = resolveLandType(catRow.land_type.toLowerCase());
-                // Only restrict by land type for truly land-locked items (water/space),
-                // not for "land" (soil/grass), which is the generic default land type.
-                if (resolved === "water" || resolved === "space") landLandType = resolved;
-              }
-            }
-          }
-        }
-      }
-
-      if (landIndustry) {
-        // Per-player throttle — when throttled, skip re-recording but still serve from cache
-        const isThrottled = landPkey ? isPlayerThrottled(landPkey) : false;
-        if (landPkey && !isThrottled) recordPlayerSearch(landPkey);
-
-        // Tree spots live in tree_count column; all others use entity strings.
-        const isTreeSearch = landIndustry === "tree";
-        let countRow: { total: number } | undefined;
-        if (isTreeSearch) {
-          const tierCond  = landTier !== null
-            ? `AND EXISTS (SELECT 1 FROM json_each(tiers_available) WHERE value = 'tier${landTier}')`
-            : "";
-          const typeCond  = landLandType !== null ? `AND land_type = '${landLandType}'` : "";
-          countRow = db
-            .prepare(`SELECT COUNT(*) as total FROM land_placements WHERE tree_count IS NOT NULL AND tree_count > 0 ${tierCond} ${typeCond}`)
-            .get() as { total: number } | undefined;
-        } else {
-          const tierCond  = landTier !== null
-            ? `AND EXISTS (SELECT 1 FROM json_each(entities) WHERE value GLOB '*_t${landTier}' OR value GLOB '*_${String(landTier).padStart(2, "0")}')`
-            : "";
-          const typeCond  = landLandType !== null ? `AND land_type = '${landLandType}'` : "";
-          countRow = db
-            .prepare(`SELECT COUNT(*) as total FROM land_placements WHERE EXISTS (SELECT 1 FROM json_each(entities) WHERE value LIKE ?) ${tierCond} ${typeCond}`)
-            .get(`%${landIndustry}%`) as { total: number } | undefined;
-        }
-        const totalInDB = countRow?.total ?? 0;
-
-        const guildHandle = typeof ctx?.player?.guildHandle === "string" ? ctx!.player!.guildHandle : undefined;
-        const lands = await findReadyLands({ industry: landIndustry, tier: landTier ?? undefined, landType: landLandType ?? undefined, guildHandle, limit: 8 })
-          .catch(() => []);
-
-        const finalAnswerLand = formatReadyLandsAnswer({
-          lands, industry: landIndustry, tier: landTier ?? undefined,
-          landType: landLandType ?? undefined, totalInDB,
-        });
-
-        console.log(`[route] fast:land-ready industry=${landIndustry} tier=${landTier} landType=${landLandType} found=${lands.length}`);
-        res.json({ answer: finalAnswerLand, debug: { landReadyPath: true, industry: landIndustry, tier: landTier, landType: landLandType, totalInDB, landCount: lands.length } });
-        return;
-      } else {
-        // No industry: ask clarification and remember the player asked
-        if (landPkey) pendingLandQueryMap.set(landPkey, { timestamp: Date.now() });
-        const clarifyMsg = `What would you like to do — mine, chop, farm or fish? (Add the tier too, e.g. "mine tier 3", if you know it.)`;
-        res.json({ answer: clarifyMsg, debug: { landReadyPath: true, clarification: true } });
-        return;
-      }
-    }
+  if (LAND_READY_RE.test(cleanQuestion)) {
+    console.log(`[route] fast:land-finder-retired query="${cleanQuestion}"`);
+    res.json({ answer: LAND_FINDER_ANSWER, debug: { landFinderRetired: true } });
+    return;
   }
 
   // Coin strategy early-return: code computes the answer; LLM only rephrases.
@@ -5250,25 +5068,13 @@ router.post("/ask", async (req: Request, res: Response) => {
         chestContents:    p2?.storageChests,
       });
 
-      // Fix 14b: for space/water land items in top results (not already-owned stock), append public lands.
+      // Space/water items still need a matching land; point at the in-game finder.
       let coinAnswerWithLands = stratResult.codeAnswer;
-      const guildHandleForCoins = strOrNull(ctx?.player?.guildHandle);
       const restrictedOpts = stratResult.topCraftOptions.filter(
         o => !o.isOwnedStock && o.landType && (o.landType.toUpperCase() === "SPACE" || o.landType.toUpperCase() === "WATER")
       );
-      for (const opt of restrictedOpts.slice(0, 2)) {
-        try {
-          const lt = opt.landType!.toLowerCase();
-          // Use opt.industry (e.g. "mine" for salt, "farm" for watermint) not a hardcoded guess
-          const industry = opt.industry || (lt === "space" ? "mine" : "farm");
-          const lands = await findReadyLands({ industry, landType: lt, limit: 3, guildHandle: guildHandleForCoins ?? undefined });
-          if (lands.length > 0) {
-            const landList = formatReadyLandsAnswer({ lands, industry, landType: lt, totalInDB: 0 });
-            coinAnswerWithLands += `\n\n[Public ${lt} lands for ${opt.itemName}]\n${landList}`;
-          }
-        } catch {
-          // land lookup failed — skip
-        }
+      if (restrictedOpts.length > 0) {
+        coinAnswerWithLands += `\n\n${LAND_FINDER_ANSWER}`;
       }
 
       const persona2     = resolvePersona(ctx?.persona);
@@ -6690,7 +6496,6 @@ router.get("/api/debug/answer-tests", (req: Request, res: Response) => {
   // ── Instant DB queries (no LLM) ───────────────────────────────────────────
   type DiagRow          = { land_id: string; tiers_available: string; entities: string };
   type FarmDiagRow      = DiagRow & { soil_count: number | null };
-  type LandReportDiagRow = { land_id: string; observed_at: number; soil_tiers: string; industries_preview: string };
 
   const stoneRows = db.prepare<[], DiagRow>(`
     SELECT land_id, tiers_available, entities FROM land_placements
@@ -6702,14 +6507,6 @@ router.get("/api/debug/answer-tests", (req: Request, res: Response) => {
     WHERE soil_count IS NOT NULL AND soil_count > 0
     ORDER BY last_crawled DESC LIMIT 5
   `).all();
-  const landReportRows = db.prepare<[], LandReportDiagRow>(`
-    SELECT land_id, observed_at, soil_tiers, substr(industries, 1, 800) as industries_preview
-    FROM land_reports ORDER BY observed_at DESC LIMIT 8
-  `).all();
-  const land486Row = db.prepare<[], LandReportDiagRow>(`
-    SELECT land_id, observed_at, soil_tiers, substr(industries, 1, 800) as industries_preview
-    FROM land_reports WHERE land_id = 'pixelsNFTFarm-486'
-  `).get() ?? null;
 
   function diagStoneTable(rows: DiagRow[]): string {
     if (rows.length === 0) return `<p><em>No stoneshaping lands in DB</em></p>`;
@@ -6723,39 +6520,11 @@ router.get("/api/debug/answer-tests", (req: Request, res: Response) => {
 
   function diagFarmTable(rows: FarmDiagRow[]): string {
     if (rows.length === 0) return `<p><em>No farming lands in DB (soil_count &gt; 0)</em></p>`;
-    return `<p><em>Soil spots come from soil_count column. Soil tier inferred from tiers_available labels only (until companion data arrives).</em></p>` +
+    return `<p><em>Soil spots come from soil_count column. Soil tier inferred from tiers_available labels only.</em></p>` +
       `<table><thead><tr><th>Land ID</th><th>soil_count</th><th>tiers_available</th></tr></thead><tbody>` +
       rows.map(r =>
         `<tr><td>${r.land_id}</td><td>${r.soil_count ?? "null"}</td><td><code>${escHtml(r.tiers_available)}</code></td></tr>`
       ).join("") + `</tbody></table>`;
-  }
-
-  function diagLandReportsTable(rows: LandReportDiagRow[], spotlight: LandReportDiagRow | null): string {
-    const soilNote = `<p><em>soil_tiers: per-tier soil count from room.state.entities (companion extension). {} = land not yet visited by a companion user, or no soil entities detected.</em></p>`;
-    if (rows.length === 0 && !spotlight) return soilNote + `<p><em>No land_reports rows yet.</em></p>`;
-    const spotlightHtml = spotlight
-      ? `<p><strong>Land 486:</strong> soil_tiers = <code>${escHtml(spotlight.soil_tiers)}</code> &nbsp;·&nbsp; observed ${new Date(spotlight.observed_at).toISOString()}<br>
-         industries (soil): <code>${escHtml((() => {
-           try {
-             const ind = JSON.parse(spotlight.industries_preview) as Array<{entityTypeId?: string}>;
-             return JSON.stringify(ind.filter(e => e.entityTypeId?.toLowerCase().includes("soil")));
-           } catch { return spotlight.industries_preview; }
-         })())}</code></p>`
-      : `<p><em>Land 486 not yet visited by a companion user.</em></p>`;
-
-    const tableHtml = rows.length === 0 ? "" :
-      `<table><thead><tr><th>Land ID</th><th>Observed</th><th>soil_tiers (total)</th><th>Soil entityTypeIds in industries[]</th></tr></thead><tbody>` +
-      rows.map(r => {
-        const tierTotal = (() => { try { return Object.values(JSON.parse(r.soil_tiers) as Record<string, number>).reduce((s, n) => s + n, 0); } catch { return "?"; } })();
-        const soilIds   = (() => {
-          try {
-            const ind = JSON.parse(r.industries_preview) as Array<{entityTypeId?: string}>;
-            return ind.filter(e => e.entityTypeId?.toLowerCase().includes("soil")).map(e => e.entityTypeId).join(", ");
-          } catch { return "(parse error)"; }
-        })();
-        return `<tr><td>${r.land_id}</td><td>${new Date(r.observed_at).toISOString().slice(0, 19)}</td><td><code>${escHtml(r.soil_tiers)}</code> (${tierTotal})</td><td><code>${escHtml(soilIds || "none")}</code></td></tr>`;
-      }).join("") + `</tbody></table>`;
-    return soilNote + spotlightHtml + tableHtml;
   }
 
   // ── Background run trigger ─────────────────────────────────────────────────
@@ -6890,9 +6659,6 @@ router.get("/api/debug/answer-tests", (req: Request, res: Response) => {
 </style>
 </head><body>
 <h1>Answer regression tests</h1>
-
-<h2>Step 1 — land_reports: companion-visited lands with soil tier data</h2>
-${diagLandReportsTable(landReportRows, land486Row)}
 
 <h2>Land-tier diagnostics — stoneshaping lands (raw DB)</h2>
 ${diagStoneTable(stoneRows)}
