@@ -162,6 +162,12 @@ test('retired land finder: old POSTs are ignored, search is gone, Pixin features
     assert.ok(/land finder/i.test(askBody.answer), askBody.answer);
     assert.ok(!/\bLand \d+\b/.test(askBody.answer), 'must not list stored land numbers: ' + askBody.answer);
 
+    var landing = await (await req(srv, '/companion')).text();
+    assert.ok(landing.indexOf('find public lands') === -1, 'landing page must not advertise Companion land search');
+    assert.ok(landing.indexOf('and a land finder') === -1, 'landing screenshot alt must not advertise the old land finder');
+    assert.ok(landing.indexOf('coins and land') === -1, 'landing meta must not advertise land finding');
+    assert.ok(landing.indexOf('land finder built into Pixels') !== -1, 'landing page points players to the in-game land finder');
+
     var chat = await jsonReq(srv, '/api/chat', 'POST', {
       question: 'how do I plant popberry'
     });
