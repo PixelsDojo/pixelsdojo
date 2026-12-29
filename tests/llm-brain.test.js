@@ -292,12 +292,17 @@ test('a provider that answers 429 is skipped at once, the next one answers, and 
   var r = await llm.askLLM('Say hello.', { tier: 'fast', budgetMs: 4000 });
   assert.ok(r.model.indexOf('fakea/') !== 0, 'answered by ' + r.model);
   assert.ok(Date.now() - started < 1500, 'failover was quick');
-  var fakeaCalls = function() { return (fake.calls['alpha-fast'] || 0) + (fake.calls['zeta-good'] || 0) + (fake.calls['five-mid'] || 0); };
-  var after1 = fakeaCalls();
-  assert.ok(after1 >= 1, 'the limited provider was tried once');
-  await llm.askLLM('Say hello again.', { tier: 'fast', budgetMs: 4000 });
-  assert.strictEqual(fakeaCalls(), after1, 'and then not again');
-  assert.ok(llm.getBreakers().some(function(b) { return b.key === 'fakea' && b.why === 'http-429'; }));
+  var fakeaModels = ['alpha-fast', 'zeta-good', 'five-mid'];
+  var tried = fakeaModels.filter(function(m) { return (fake.calls[m] || 0) > 0; });
+  assert.ok(tried.length >= 1, 'the limited provider was tried once');
+  var after1 = {};
+  tried.forEach(function(m) { after1[m] = fake.calls[m]; });
+  var r2 = await llm.askLLM('Say hello again.', { tier: 'fast', budgetMs: 4000 });
+  assert.ok(r2.model.indexOf('fakea/') !== 0, 'second answer came from ' + r2.model);
+  tried.forEach(function(m) {
+    assert.strictEqual(fake.calls[m], after1[m], m + ' already 429d and must not be retried');
+  });
+  assert.ok(llm.getBreakers().some(function(b) { return b.key.indexOf('fakea/') === 0 && b.why === 'http-429'; }));
 });
 
 test('when every provider hangs, the call ends inside its time budget (no waiting for ever)', async function() {

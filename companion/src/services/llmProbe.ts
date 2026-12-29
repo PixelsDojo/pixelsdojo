@@ -25,6 +25,7 @@ export interface ModelResult {
   error?:    string;        // error class (timeout, wrong-answer, http-429 …)
   detail?:   string;        // the provider's own message for a 4xx, with keys removed (status page only)
   carried?:  boolean;       // result kept from an earlier probe (this run did not re-test it)
+  contextLen?: number;      // provider-reported context window, when known
   fast:      boolean;       // in the fast tier
   strong:    boolean;       // in the strong tier
 }
@@ -43,7 +44,7 @@ export interface ProviderStatus {
   results:     ModelResult[];
 }
 
-export interface TierEntry { provider: string; model: string; ms: number }
+export interface TierEntry { provider: string; model: string; ms: number; contextLen?: number }
 
 interface ProbeState {
   running:    boolean;
@@ -158,8 +159,8 @@ function markRateLimited(status: ProviderStatus, provider: string, err: unknown)
   status.retryAt = Date.now() + nextRetryDelayMs(provider);
 }
 
-function emptyResult(provider: string, model: string): ModelResult {
-  return { provider, model, easyOk: false, easyMs: 0, hardTested: false, hardScore: 0, hardOk: false, hardFull: false, hardMs: 0, fast: false, strong: false };
+function emptyResult(provider: string, model: string, contextLen?: number): ModelResult {
+  return { provider, model, easyOk: false, easyMs: 0, hardTested: false, hardScore: 0, hardOk: false, hardFull: false, hardMs: 0, contextLen, fast: false, strong: false };
 }
 
 async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undefined): Promise<ProviderStatus> {
@@ -197,7 +198,7 @@ async function probeProvider(p: ProviderConfig, previous: ProviderStatus | undef
 
   for (const m of candidates) {
     if (stoppedEarly) break;
-    const r = emptyResult(p.name, m.id);
+    const r = emptyResult(p.name, m.id, m.contextLen);
 
     if (!spend()) break;
     const easy = await timed(() => chat(p, m.id, EASY_PROMPT, { maxTokens: 200, temperature: 0, timeoutMs }));
@@ -264,8 +265,8 @@ function rank(providers: ProviderStatus[]): { fast: TierEntry[]; strong: TierEnt
     .sort((a, b) => a.hardMs - b.hardMs).slice(0, TIER_SIZE);
   for (const r of all) { r.fast = fast.some((f) => f.provider === r.provider && f.model === r.model); r.strong = strong.some((s) => s.provider === r.provider && s.model === r.model); }
   return {
-    fast:   fast.map((r) => ({ provider: r.provider, model: r.model, ms: r.easyMs })),
-    strong: strong.map((r) => ({ provider: r.provider, model: r.model, ms: r.hardMs })),
+    fast:   fast.map((r) => ({ provider: r.provider, model: r.model, ms: r.easyMs, contextLen: r.contextLen })),
+    strong: strong.map((r) => ({ provider: r.provider, model: r.model, ms: r.hardMs, contextLen: r.contextLen })),
   };
 }
 

@@ -1,5 +1,6 @@
 import {
   CallError, ErrorClass, loadProviders, providerKey, chat, ProviderConfig,
+  contextFits, knownContextLen, _resetLearnedContextForTests,
 } from "./llmProviders";
 import {
   runProbe, hasProbed, probeRunning, getTiers, TierEntry, lastProbeAgeMs, _resetProbeForTests,
@@ -70,7 +71,7 @@ function isBlocked(e: TierEntry): boolean {
 function recordFailure(e: TierEntry, cls: ErrorClass): void {
   const minutes = (n: number) => n * 60_000;
   const now = Date.now();
-  if (cls === "http-429")      blockedUntil.set(providerKeyOf(e.provider), { until: now + minutes(5), why: cls });
+  if (cls === "http-429")      blockedUntil.set(modelKeyOf(e.provider, e.model), { until: now + minutes(5), why: cls });
   else if (cls === "http-auth") blockedUntil.set(providerKeyOf(e.provider), { until: now + minutes(30), why: cls });
   else if (cls === "timeout")   blockedUntil.set(modelKeyOf(e.provider, e.model), { until: now + minutes(3), why: cls });
   else if (cls === "http-5xx" || cls === "network") blockedUntil.set(modelKeyOf(e.provider, e.model), { until: now + minutes(2), why: cls });
@@ -133,11 +134,14 @@ export async function askLLM(prompt: string, options?: AskOptions): Promise<LLMR
   }
 
   const tiers = getTiers();
-  const list = tier === "fast" ? ordered(tiers.fast, tiers.strong) : ordered(tiers.strong, tiers.fast);
+  const ranked = tier === "fast" ? ordered(tiers.fast, tiers.strong) : ordered(tiers.strong, tiers.fast);
+  // Skip a model only when the prompt plus the answer itself cannot fit. Reasoning
+  // headroom is added later and capped to whatever room the window still has.
+  const list = ranked.filter((e) => contextFits(knownContextLen(e.provider, e.model, e.contextLen), prompt, numPredict));
   if (list.length === 0) {
     // Everything blocked or nothing verified: re-test soon (at most every 10 minutes)
     if (hasProbed() && lastProbeAgeMs() > 10 * 60_000) void runProbe();
-    throw new LLMUnavailableError("no verified model available");
+    throw new LLMUnavailableError(ranked.length === 0 ? "no verified model available" : "no verified model fits this prompt");
   }
 
   const providers = new Map<string, ProviderConfig>(loadProviders().map((p) => [p.name, p]));
@@ -176,6 +180,7 @@ export async function askLLM(prompt: string, options?: AskOptions): Promise<LLMR
       chat(cfg, entry.model, prompt, {
         maxTokens: numPredict, temperature: 0.3,
         timeoutMs: Math.max(100, Math.min(attemptCap, remaining - 20)), signal: ac.signal,
+        contextLen: knownContextLen(entry.provider, entry.model, entry.contextLen),
       }).then((text) => {
         _lastUsedModel = entry.provider + "/" + entry.model;
         console.log("[llm] " + entry.provider + "/" + entry.model + " ok " + (Date.now() - started) + "ms tier=" + tier);
@@ -214,5 +219,6 @@ export function _clearBreakersForTests(): void { blockedUntil.clear(); }
 export function _resetLlmForTests(): void {
   blockedUntil.clear();
   _lastUsedModel = "none";
+  _resetLearnedContextForTests();
   _resetProbeForTests();
 }
