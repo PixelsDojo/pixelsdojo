@@ -12,7 +12,9 @@ test('privacy page covers the Companion extension and was updated on 29 December
   assert.ok(html.indexOf('Last updated: 29 December 2026') !== -1);
   assert.ok(html.indexOf('legal-section') !== -1);
   assert.ok(html.indexOf('Pixels Dojo Companion Chrome Extension') !== -1);
-  assert.ok(html.indexOf('version 0.3.5') !== -1);
+  assert.ok(html.indexOf('version 0.3.6') !== -1);
+  assert.ok(html.indexOf('Version 0.3.6 does not send the session token to Pixels Dojo') !== -1);
+  assert.ok(html.indexOf('0.3.5') === -1);
   assert.ok(html.indexOf('v0.3.4') === -1);
   assert.ok(html.indexOf('chrome.storage.local') !== -1);
   assert.ok(html.indexOf('https://www.pixelsdojo.xyz/api/companion') !== -1);
